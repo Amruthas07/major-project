@@ -15,6 +15,21 @@ service cloud.firestore {
       allow read, write: if isOwner(userId);
     }
 
+    // User Calendar Records Subcollection
+    match /users/{userId}/calendar_records/{date} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // User Meal Schedules Subcollection
+    match /users/{userId}/meal_schedules/{scheduleId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    // Daily Meal Logs Collection
+    match /daily_meal_logs/{logId} {
+      allow read, write: if isAuthenticated();
+    }
+
     // Maternal Clinical Data
     match /appointments_data/{userId} {
       allow read, write: if isOwner(userId);

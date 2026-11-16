@@ -15,6 +15,8 @@ interface HeaderProps {
   onOpenAuth?: () => void;
   onLogout?: () => void;
   onOpenSos?: () => void;
+  activeTab?: string;
+  onNavigateTab?: (tab: string) => void;
 }
 
 const HEADER_LOCATION_NAMES: Record<string, Record<string, string>> = {
@@ -53,7 +55,9 @@ export const Header: React.FC<HeaderProps> = ({
   currentUser,
   onOpenAuth,
   onLogout,
-  onOpenSos
+  onOpenSos,
+  activeTab,
+  onNavigateTab
 }) => {
   const { currentLanguage, setLanguage, isEnglish, t } = useLanguage();
   const locLang = currentLanguage.code;
@@ -110,29 +114,48 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="bg-[#223030] text-[#EFEFE9] border-b border-[#523D35]/60 sticky top-0 z-40 shadow-md">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex items-center justify-between min-h-20 py-2.5 flex-wrap gap-y-2">
-          {/* Left Side: Brand Logo & Title */}
+          {/* Left Side: Brand Logo & Title (Clickable to Dashboard) */}
           <div className="flex items-center space-x-3.5">
-            <div className="w-11 h-11 rounded-2xl bg-[#523D35] border border-[#BBA58F]/40 flex items-center justify-center shadow-md text-[#EFEFE9] font-extrabold text-2xl tracking-tighter shrink-0">
-              P
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <span className="font-extrabold text-xl sm:text-2xl tracking-tight text-[#EFEFE9] flex items-center gap-1.5">
-                  PregNutri <span className="text-[#BBA58F]">AI</span>
-                </span>
-                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#523D35] text-[#E8D9CD] border border-[#BBA58F]/40">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#BBA58F] mr-1"></span>
-                  {t('header.preview', 'PREVIEW')}
-                </span>
+            <button
+              type="button"
+              onClick={() => onNavigateTab?.('dashboard')}
+              className="flex items-center space-x-3.5 text-left cursor-pointer group focus:outline-hidden"
+              title="PregNutri AI - Back to Dashboard"
+            >
+              <div className="w-11 h-11 rounded-2xl bg-[#523D35] border border-[#BBA58F]/40 flex items-center justify-center shadow-md text-[#EFEFE9] font-extrabold text-2xl tracking-tighter shrink-0 group-hover:scale-105 group-hover:bg-[#523D35]/90 transition">
+                P
               </div>
-              <div className="text-[11px] sm:text-xs text-amber-100 tracking-normal font-semibold mt-0.5 leading-tight block">
-                <DualText textKey="app.tagline" fallback="Clinical Maternal Nutrition & Smart Logs Companion" className="text-[11px] sm:text-xs text-amber-100 font-semibold" />
+              <div>
+                <div className="flex items-center space-x-2">
+                  <span className="font-extrabold text-xl sm:text-2xl tracking-tight text-[#EFEFE9] flex items-center gap-1.5 group-hover:text-amber-100 transition">
+                    PregNutri <span className="text-[#BBA58F]">AI</span>
+                  </span>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-[#523D35] text-[#E8D9CD] border border-[#BBA58F]/40">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#BBA58F] mr-1"></span>
+                    {t('header.preview', 'PREVIEW')}
+                  </span>
+                </div>
+                <div className="text-[11px] sm:text-xs text-amber-100 tracking-normal font-semibold mt-0.5 leading-tight block">
+                  <DualText textKey="app.tagline" fallback="Clinical Maternal Nutrition & Smart Logs Companion" className="text-[11px] sm:text-xs text-amber-100 font-semibold" />
+                </div>
               </div>
-            </div>
+            </button>
           </div>
 
           {/* Right Side: Location Pill, Language, Profile, Week Info, Logout */}
           <div className="flex items-center space-x-2 sm:space-x-3">
+            {/* Quick Back to Dashboard Button when visiting subpages */}
+            {activeTab && activeTab !== 'dashboard' && (
+              <button
+                type="button"
+                onClick={() => onNavigateTab?.('dashboard')}
+                className="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-[#BBA58F] hover:bg-[#E8D9CD] text-[#223030] text-xs font-black transition shadow-sm cursor-pointer animate-in fade-in"
+                title="Return to Main Dashboard"
+              >
+                <span>←</span>
+                <span>{t('dashboard.backToDashboard', 'Dashboard')}</span>
+              </button>
+            )}
             {/* Profile Location Indicator (Single Source of Truth in Edit Profile) */}
             <button
               type="button"

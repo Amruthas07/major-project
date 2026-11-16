@@ -17,6 +17,9 @@ import {
 import { useLanguage } from '../services/language_service';
 import { voiceService } from '../services/voice_service';
 import { Maternal3DArt } from './Maternal3DArt';
+import { useAppContext } from '../context/AppContext';
+import { AiNutritionInsightsCard } from './charts';
+
 
 interface AskAiViewProps {
   profile: UserProfile;
@@ -25,6 +28,9 @@ interface AskAiViewProps {
 
 export const AskAiView: React.FC<AskAiViewProps> = ({ profile, globalLocation }) => {
   const { currentLanguageCode, t } = useLanguage();
+  const { getSelectedDayNutrition, trimesterRdaTargets } = useAppContext();
+  const dayNutrition = getSelectedDayNutrition ? getSelectedDayNutrition() : undefined;
+
   const activeState = globalLocation?.state || profile.state || 'Karnataka';
   const activeCity = globalLocation?.city || profile.city || 'Bengaluru';
   const activeRegion = globalLocation?.region || 'South India';
@@ -59,6 +65,17 @@ export const AskAiView: React.FC<AskAiViewProps> = ({ profile, globalLocation })
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const unsub = voiceService.subscribeSpeaking((speaking, activeKey) => {
+      if (!speaking) {
+        setSpeakingMessageId(null);
+      } else if (activeKey) {
+        setSpeakingMessageId(activeKey);
+      }
+    });
+    return () => unsub();
+  }, []);
 
   useEffect(() => {
     if (messages.length <= 1) {
@@ -375,6 +392,12 @@ Would you like specific recipe ideas or food safety checks for any particular di
           </div>
         </div>
       </div>
+
+      {/* Maternal Nutrition AI Insights & RDA Score */}
+      <AiNutritionInsightsCard
+        dayNutrition={dayNutrition}
+        trimesterRdaTargets={trimesterRdaTargets}
+      />
 
       {/* Main Chat Box */}
       <div className="bg-[#E8D9CD] rounded-3xl border border-[#959D90] shadow-xs flex flex-col h-[520px] overflow-hidden">

@@ -65,6 +65,27 @@ export interface UserProfile {
   rchId?: string;
   allergies: string[];
   medicalConditions: string[];
+  otherMedicalConditionsDescription?: string;
+
+  // Pregnancy History
+  isFirstPregnancy?: boolean;
+  previousPregnanciesCount?: number;
+  previousDeliveriesCount?: number;
+  isFirstBaby?: boolean;
+  previousDeliveryMethod?: 'Normal / Vaginal delivery' | 'Cesarean / C-section' | 'Assisted delivery' | 'Other';
+  previousComplications?: string;
+  pregnancyType?: 'singleton' | 'twins' | 'multiple';
+
+  // Fertility & Treatment (Optional & Sensitive)
+  ivfTreatmentStatus?: 'Yes' | 'No' | 'Prefer not to say';
+  fertilityTreatmentDetails?: string;
+  prescribedSupplements?: string;
+
+  // Additional Dietary Guidance
+  regionalCuisinePreference?: string;
+  doctorAdvisedFoodsToAvoid?: string[];
+  consentToHealthDataStorage?: boolean;
+
   emergencyContact: string;
   emergencyContactName?: string;
   emergencyContactPhone?: string;
@@ -409,4 +430,103 @@ export interface MedicationItem {
   foodInteractionNote: string;
   isTakenToday: boolean;
   category?: string;
+}
+
+export interface DayMealItem {
+  name: string;
+  calories?: number;
+  protein?: number;
+  carbs?: number;
+  fat?: number;
+  fibre?: number;
+  completed?: boolean;
+  image?: string;
+  photoUrl?: string;
+  confidenceScore?: number;
+  actualTime?: string;
+  status?: 'upcoming' | 'pending' | 'completed' | 'skipped';
+  notes?: string;
+}
+
+export type MealSlotType = 'breakfast' | 'midMorningSnack' | 'lunch' | 'eveningSnack' | 'dinner' | 'customSnack';
+export type MealStatus = 'upcoming' | 'pending' | 'completed' | 'skipped';
+
+export interface UserMealSchedule {
+  userId: string;
+  schedule: {
+    breakfast: { time: string; enabled: boolean };
+    midMorningSnack: { time: string; enabled: boolean };
+    lunch: { time: string; enabled: boolean };
+    eveningSnack: { time: string; enabled: boolean };
+    dinner: { time: string; enabled: boolean };
+  };
+  timezone: string;
+  updatedAt: string;
+}
+
+export interface ScheduledMealEntry {
+  id: string;
+  mealType: MealSlotType;
+  customLabel?: string;
+  scheduledTime: string;
+  actualTime?: string;
+  status: MealStatus;
+  foodName?: string;
+  photoUrl?: string;
+  confidenceScore?: number; // 0.0 - 1.0 (or 0 - 100)
+  nutrition?: {
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    fibre: number;
+  };
+  userConfirmed: boolean;
+  notes?: string;
+}
+
+export interface DailyMealLog {
+  userId: string;
+  date: string; // ISO "YYYY-MM-DD"
+  meals: ScheduledMealEntry[];
+  dailyTotals: {
+    calories: number;
+    protein: number;
+    carbs: number;
+    fat: number;
+    fibre: number;
+  };
+  completionCount: number;
+}
+
+export interface DailyCalendarRecord {
+  id?: string;
+  userId: string;
+  date: string; // YYYY-MM-DD
+  weightKg?: number;
+  weightDeltaKg?: number;
+  waterIntakeMl?: number;
+  meals?: {
+    breakfast?: DayMealItem;
+    morningSnack?: DayMealItem;
+    lunch?: DayMealItem;
+    eveningSnack?: DayMealItem;
+    dinner?: DayMealItem;
+  };
+  activities?: {
+    walkingMinutes?: number;
+    prenatalYogaMinutes?: number;
+    otherActivityName?: string;
+    otherActivityMinutes?: number;
+  };
+  appointments?: {
+    doctorName?: string;
+    hospitalClinic?: string;
+    time?: string;
+    notes?: string;
+  }[];
+  personalNotes?: string;
+  gestationalWeek?: number;
+  trimester?: string;
+  updatedAt?: string;
 }

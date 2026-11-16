@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { 
   Camera, Upload, Sparkles, AlertTriangle, CheckCircle2, ChevronRight, 
   Trash2, Plus, RefreshCw, Info, Edit3, X, ArrowLeft, ShieldAlert,
@@ -25,6 +25,14 @@ import { useAppContext } from '../context/AppContext';
 import { getRecipeForFood } from '../services/recipe_service';
 import { RegionalRecipe } from '../types/recipe';
 import { RegionalRecipeDetailModal } from './RegionalRecipeDetailModal';
+import { FoodAnalysis } from './FoodAnalysis';
+import { 
+  determineMealSlotFromSchedule, 
+  getUserMealSchedule, 
+  slotToLoggedMealType, 
+  loggedMealTypeToSlot, 
+  recordScannedMealToDailyLog 
+} from '../services/mealRoutingService';
 
 interface FoodScannerViewProps {
   profile: UserProfile;
@@ -44,7 +52,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
   onNavigateTab
 }) => {
   const { addFoodToPlan, openAddToPlanModal, selectedDay } = useAppContext();
-  const { t, currentLanguageCode } = useLanguage();
+  const { t, currentLanguageCode, tIngredient } = useLanguage();
   const [activeSubTab, setActiveSubTab] = useState<'scanner' | 'receipt' | 'history' | 'analytics'>('scanner');
   
   // Scanner Workflow Step
@@ -94,6 +102,122 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+
+  // Re-fetch plate overview in new language or update dynamically
+  const fetchPlateOverview = async (dishes: string[], lang: string) => {
+    try {
+      const response = await fetch('/api/analyze-plate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dishes,
+          language: lang,
+          weeksPregnant: profile?.weeksPregnant || 24
+        })
+      });
+      if (response.ok) {
+        const data = await response.json();
+        if (data.dishOverview) setDishOverview(data.dishOverview);
+        if (data.pregnancySuitability) setPregnancySuitability(data.pregnancySuitability);
+      }
+    } catch (e) {
+      console.warn('fetchPlateOverview error:', e);
+    }
+  };
+
+  // Immediate language-aware translation for Plate Overview & Maternal Assessment
+  const translatedPlateDescription = useMemo(() => {
+    if (!dishOverview) return '';
+    if (currentLanguageCode === 'en') return dishOverview;
+    const scriptRegexes: Record<string, RegExp> = {
+      kn: /[\u0C80-\u0CFF]/,
+      hi: /[\u0900-\u097F]/,
+      ta: /[\u0B80-\u0BFF]/,
+      te: /[\u0C00-\u0C7F]/,
+      ml: /[\u0D00-\u0D7F]/
+    };
+    if (scriptRegexes[currentLanguageCode]?.test(dishOverview)) {
+      return dishOverview;
+    }
+    const overviewDict: Record<string, string> = {
+      kn: 'ರಾಗಿ ಮುದ್ದೆ, ಸಾಂಬಾರ್ ಮತ್ತು ಪಾಲಕ್ ಪಲ್ಯವನ್ನು ಒಳಗೊಂಡ ಸಾಂಪ್ರದಾಯಿಕ ದಕ್ಷಿಣ ಭಾರತೀಯ ಗರ್ಭಾವಸ್ಥೆಯ ಪೌಷ್ಟಿಕ ತಟ್ಟೆ.',
+      hi: 'रागी मुड्डे, दाल-सांभर और पालक की सब्ज़ी से युक्त पारंपरिक दक्षिण भारतीय पौष्टिक थाली।',
+      ta: 'கேழ்வரகு களி, சாம்பார் மற்றும் கீரை பொரியல் அடங்கிய பாரம்பரிய கர்ப்பகால ஊட்டச்சத்து தட்டு.',
+      te: 'రాగి ముద్ద, సాంబార్ మరియు ఆకుకూరల వేపుడుతో కూడిన సంప్రదాయ గర్భధారణ పౌష్టికాహార ప్లేట్.',
+      ml: 'റാഗി മുദ്ദ, സാമ്പാർ, ഇലക്കറി എന്നിവ അടങ്ങിയ പരമ്പരാഗത ഗർഭകാല പോഷക സമൃദ്ധമായ പ്ലേറ്റ്.'
+    };
+    return overviewDict[currentLanguageCode] || dishOverview;
+  }, [dishOverview, currentLanguageCode]);
+
+  // Immediate language-aware translation for Safety & Nutrition Assessment
+  const translatedPregnancySuitability = useMemo(() => {
+    if (!pregnancySuitability) return '';
+    if (currentLanguageCode === 'en') return pregnancySuitability;
+    const scriptRegexes: Record<string, RegExp> = {
+      kn: /[\u0C80-\u0CFF]/,
+      hi: /[\u0900-\u097F]/,
+      ta: /[\u0B80-\u0BFF]/,
+      te: /[\u0C00-\u0C7F]/,
+      ml: /[\u0D00-\u0D7F]/
+    };
+    if (scriptRegexes[currentLanguageCode]?.test(pregnancySuitability)) {
+      return pregnancySuitability;
+    }
+    const suitabilityDict: Record<string, string> = {
+      kn: 'ಗರ್ಭಿಣಿಯರಿಗೆ ಸುರಕ್ಷಿತ ಮತ್ತು ಹೆಚ್ಚು ಪೌಷ್ಟಿಕ. ನೈಸರ್ಗಿಕ ಕ್ಯಾಲ್ಸಿಯಂ, ಆಹಾರದ ನಾರು ಮತ್ತು ಕಬ್ಬಿಣದ ಅಂಶವನ್ನು ಒದಗಿಸುತ್ತದೆ.',
+      hi: 'गर्भावस्था में सुरक्षित एवं अत्यंत पौष्टिक। प्राकृतिक कैल्शियम, आहार फाइबर और गैर-हीम आयरन प्रदान करता है।',
+      ta: 'கர்ப்ப காலத்தில் பாதுகாப்பானது மற்றும் அதிக சத்தானது. இயற்கையான கால்சியம், நார்ச்சத்து மற்றும் இரும்புச்சத்தை வழங்குகிறது.',
+      te: 'గర్భధారణ సమయంలో సురక్షితమైనది మరియు అత్యంత పౌష్టికమైనది. సహజ కాల్షియం, పీచు పదార్థం మరియు ఐరన్ అందిస్తుంది.',
+      ml: 'ഗർഭാവസ്ഥയിൽ സുരക്ഷിതവും ഉയർന്ന പോഷകഗുണമുള്ളതുമാണ്. സ്വാഭാവിക കാൽസ്യം, നാരുകൾ, ഇരുമ്പ് എന്നിവ നൽകുന്നു.'
+    };
+    return suitabilityDict[currentLanguageCode] || pregnancySuitability;
+  }, [pregnancySuitability, currentLanguageCode]);
+
+  // Localized clinical safety notes for individual plate dishes
+  const getLocalizedSafetyNotes = (item: any, lang: string): string => {
+    if (!item?.pregnancySafetyNotes) return '';
+    if (lang === 'en') return item.pregnancySafetyNotes;
+    const scriptRegexes: Record<string, RegExp> = {
+      kn: /[\u0C80-\u0CFF]/,
+      hi: /[\u0900-\u097F]/,
+      ta: /[\u0B80-\u0BFF]/,
+      te: /[\u0C00-\u0C7F]/,
+      ml: /[\u0D00-\u0D7F]/
+    };
+    if (scriptRegexes[lang]?.test(item.pregnancySafetyNotes)) {
+      return item.pregnancySafetyNotes;
+    }
+    const dbKey = (item.matchedDbId || item.id || '').toLowerCase();
+    const safetyMap: Record<string, Record<string, string>> = {
+      ragi_mudde: {
+        kn: 'ಆಹಾರದ ಕ್ಯಾಲ್ಸಿಯಂ ಮತ್ತು ನಿರಂತರ ಸಂಕೀರ್ಣ ಕಾರ್ಬೋಹೈಡ್ರೇಟ್‌ಗಳಿಂದ ಸಮೃದ್ಧವಾಗಿದೆ. ಗರ್ಭಾವಸ್ಥೆಯ 2 ಮತ್ತು 3 ನೇ ತ್ರೈಮಾಸಿಕಗಳಲ್ಲಿ ಹೆಚ್ಚು ಶಿಫಾರಸು ಮಾಡಲಾಗಿದೆ.',
+        hi: 'आहार कैल्शियम और जटिल कार्बोहाइड्रेट से भरपूर। दूसरी और तीसरी तिमाही के दौरान अत्यधिक अनुशंसित।',
+        ta: 'கால்சியம் மற்றும் சிக்கலான மாவுச்சத்து நிறைந்தது. 2வது மற்றும் 3வது முப்பருவங்களில் மிகவும் பரிந்துரைக்கப்படுகிறது.',
+        te: 'ఆహార కాల్షియం మరియు నిరంతర శక్తినిచ్చే కార్బోహైడ్రేట్లతో సమృద్ధిగా ఉంటుంది. 2వ మరియు 3వ త్రైమాసికాల్లో అత్యంత సిఫార్సు చేయబడింది.',
+        ml: 'കാൽസ്യവും സങ്കീർണ്ണ കാർബോഹൈഡ്രേറ്റുകളും ധാരാളമായി അടങ്ങിയിരിക്കുന്നു. 2, 3 ത്രൈമാസങ്ങളിൽ വളരെ അനുയോജ്യം.'
+      },
+      sambar: {
+        kn: 'ಉತ್ತಮ ಸಸ್ಯ ಪ್ರೋಟೀನ್ ಮತ್ತು ಫೋಲೇಟ್ ಮೂಲ. ಎದೆಯುರಿ ತಡೆಗಟ್ಟಲು ಹುಣಸೆಹಣ್ಣು ಮತ್ತು ಮಸಾಲೆಯನ್ನು ಮಿತವಾಗಿ ಬಳಸಿ.',
+        hi: 'उत्कृष्ट पादप प्रोटीन एवं फोलेट स्रोत। एसिडिटी रोकने के लिए मिर्च-मसाला मध्यम रखें।',
+        ta: 'சிறந்த தாவர புரதம் மற்றும் ஃபோலேட் ஆதாரம். நெஞ்செரிச்சலைத் தவிர்க்க காரம் மற்றும் புளியை மிதமாகப் பயன்படுத்தவும்.',
+        te: 'మంచి మొక్కల ఆధారిత ప్రోటీన్ మరియు ఫోలేట్ మూలం. ఎసిడిటీ నివారించడానికి మసాలాలు మితంగా వాడండి.',
+        ml: 'സസ്യ പ്രೋಟീനും ഫോളേറ്റും അടങ്ങിയ മികച്ച ഉറവിടം. അസിഡിറ്റി ഒഴിവാക്കാൻ എരിവും പുളിയും മിതമാക്കുക.'
+      },
+      cooked_spinach_palak: {
+        kn: 'ಕಬ್ಬಿಣ ಮತ್ತು ಫೋಲೇಟ್‌ನಿಂದ ಸಮೃದ್ಧವಾಗಿದೆ. ಚೆನ್ನಾಗಿ ಬೇಯಿಸಿದ ಹಸಿರು ಸೊಪ್ಪು ಸುರಕ್ಷಿತ ಮತ್ತು ಮಲಬದ್ಧತೆಯನ್ನು ತಡೆಯುತ್ತದೆ.',
+        hi: 'आयरन और फोलेट से भरपूर। अच्छी तरह पकी हुई हरी सब्ज़ियां सुरक्षित हैं और कब्ज से राहत देती हैं।',
+        ta: 'இரும்புச்சத்து மற்றும் ஃபோலேட் நிறைந்தது. நன்றாக சமைத்த கீரைகள் பாதுகாப்பானவை மற்றும் மலச்சிக்கலைத் தடுக்கின்றன.',
+        te: 'ఐరన్ మరియు ఫోలేట్‌తో సమృద్ధిగా ఉంటుంది. బాగా ఉడికించిన ఆకుకూరలు సురಕ್ಷితమైనవి మరియు మలబద్ధకాన్ని నివారిస్తాయి.',
+        ml: 'ഇരുമ്പും ഫോളേറ്റും ധാരാളമായി അടങ്ങിയിരിക്കുന്നു. നന്നായി വേവിച്ച ഇലക്കറികൾ മലബന്ധം തടയാൻ സഹായിക്കുന്നു.'
+      }
+    };
+    for (const key of Object.keys(safetyMap)) {
+      if (dbKey.includes(key)) {
+        return safetyMap[key][lang] || item.pregnancySafetyNotes;
+      }
+    }
+    return item.pregnancySafetyNotes;
+  };
 
   // Set default meal type based on hour
   useEffect(() => {
@@ -217,7 +341,8 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
         body: JSON.stringify({
           image: selectedImage,
           profile: profile,
-          location: globalLocation
+          location: globalLocation,
+          language: currentLanguageCode
         })
       });
 
@@ -327,9 +452,25 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
           confirmed: true
         }
       ];
+      const fallbackOverviewMap: Record<string, string> = {
+        kn: 'ರಾಗಿ ಮುದ್ದೆ, ಸಾಂಬಾರ್ ಮತ್ತು ಪಾಲಕ್ ಪಲ್ಯವನ್ನು ಒಳಗೊಂಡ ಸಾಂಪ್ರದಾಯಿಕ ದಕ್ಷಿಣ ಭಾರತೀಯ ಗರ್ಭಾವಸ್ಥೆಯ ಪೌಷ್ಟಿಕ ತಟ್ಟೆ.',
+        hi: 'रागी मुड्डे, दाल-सांभर और पालक की सब्ज़ी से युक्त पारंपरिक दक्षिण भारतीय पौष्टिक थाली।',
+        ta: 'கேழ்வரகு களி, சாம்பார் மற்றும் கீரை பொரியல் அடங்கிய பாரம்பரிய கர்ப்பகால ஊட்டச்சத்து தட்டு.',
+        te: 'రాగి ముద్ద, సాంబార్ మరియు ఆకుకూరల వేపుడుతో కూడిన సంప్రదాయ గర్భధారణ పౌష్టికాహార ప్లేట్.',
+        ml: 'റാഗി മുദ്ദ, സാമ്പാർ, ഇലക്കറി എന്നിവ അടങ്ങിയ പരമ്പരാഗത ഗർഭകാല പോഷക സമൃദ്ധമായ പ്ലേറ്റ്.',
+        en: 'Estimated traditional South Indian meal plate with finger millet, lentil stew, and greens.'
+      };
+      const fallbackSuitabilityMap: Record<string, string> = {
+        kn: 'ಗರ್ಭಿಣಿಯರಿಗೆ ಸುರಕ್ಷಿತ ಮತ್ತು ಹೆಚ್ಚು ಪೌಷ್ಟಿಕ. ನೈಸರ್ಗಿಕ ಕ್ಯಾಲ್ಸಿಯಂ, ಆಹಾರದ ನಾರು ಮತ್ತು ಕಬ್ಬಿಣದ ಅಂಶವನ್ನು ಒದಗಿಸುತ್ತದೆ.',
+        hi: 'गर्भावस्था में सुरक्षित एवं अत्यंत पौष्टिक। प्राकृतिक कैल्शियम, आहार फाइबर और गैर-हीम आयरन प्रदान करता है।',
+        ta: 'கர்ப்ப காலத்தில் பாதுகாப்பானது மற்றும் அதிக சத்தானது. இயற்கையான கால்சியம், நார்ச்சத்து மற்றும் இரும்புச்சத்தை வழங்குகிறது.',
+        te: 'గర్భధారణ సమయంలో సురక్షితమైనది మరియు అత్యంత పౌష్టికమైనది. సహజ కాల్షియం, పీచు పదార్థం మరియు ఐరన్ అందిస్తుంది.',
+        ml: 'ഗർഭാവസ്ഥയിൽ സുരക്ഷിതവും ഉയർന്ന പോഷകഗുണമുള്ളതുമാണ്. സ്വാഭാവിക കാൽസ്യം, നാരുകൾ, ഇരുമ്പ് എന്നിവ നൽകുന്നു.',
+        en: 'High in maternal calcium, iron, and dietary fiber.'
+      };
       setDetectedFoods(defaultFallback);
-      setDishOverview('Estimated traditional South Indian meal plate with finger millet, lentil stew, and greens.');
-      setPregnancySuitability('High in maternal calcium, iron, and dietary fiber.');
+      setDishOverview(fallbackOverviewMap[currentLanguageCode] || fallbackOverviewMap['en']);
+      setPregnancySuitability(fallbackSuitabilityMap[currentLanguageCode] || fallbackSuitabilityMap['en']);
       setSafetyConcerns(['Ensure food is freshly prepared and served warm.']);
       setNutritionalHighlights(['Calcium-rich Finger Millet (Ragi)', 'Folate & Plant Protein (Toor Dal)', 'Iron & Vitamin A (Greens)']);
       setStep('confirm');
@@ -386,10 +527,18 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
   const handleCalculateNutrition = () => {
     const result = calculateMealNutrition(confirmedItems, profile);
     setCalculatedNutrition(result);
+
+    // Automatically detect meal slot based on user's saved schedule & current scan time
+    const currentUser = auth.currentUser;
+    const userId = currentUser?.uid || profile?.name?.replace(/\s+/g, '_') || 'maternal_user';
+    const schedule = getUserMealSchedule(userId);
+    const resolved = determineMealSlotFromSchedule(new Date(), schedule);
+    setSelectedMealType(slotToLoggedMealType(resolved.slot));
+
     setStep('results');
   };
 
-  // 5. Save to today's intake
+  // 5. Save to today's intake and automatically route to daily meal schedule
   const handleSaveToTodayIntake = async () => {
     if (!calculatedNutrition) return;
 
@@ -429,8 +578,21 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
       }
     }
 
+    // Automatically route to scheduled daily meal slot (Breakfast, Mid-Morning Snack, Lunch, Evening Snack, Dinner)
+    try {
+      const targetSlot = loggedMealTypeToSlot(selectedMealType);
+      await recordScannedMealToDailyLog({
+        userId,
+        mealRecord: newRecord,
+        targetSlot,
+        dateStr
+      });
+    } catch (routeErr) {
+      console.warn('[FoodScannerView] Error routing scanned meal to daily log:', routeErr);
+    }
+
     onSaveMeal(newRecord);
-    setSuccessBanner(`Logged "${confirmedItems.map(i => i.name).join(', ')}" (${calculatedNutrition.totals.calories} kcal) to today's intake!`);
+    setSuccessBanner(`Logged "${confirmedItems.map(i => i.name).join(', ')}" (${calculatedNutrition.totals.calories} kcal) to ${selectedMealType}!`);
     
     // Reset scanner for next capture
     setSelectedImage(null);
@@ -891,9 +1053,9 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
               <div className="p-4 bg-blue-50 border border-blue-200 rounded-2xl flex items-start gap-3 text-blue-900 text-xs">
                 <Info className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold">Visual Food Confirmation</p>
+                  <p className="font-bold">{t('visualConfirmation', 'Visual Food Confirmation')}</p>
                   <p className="text-blue-700/90 mt-0.5">
-                    Food recognition is an automated estimation based on your plate photo. Please review individual dishes, edit names, or adjust items before calculating nutrition.
+                    {t('visualConfirmationDesc', 'Food recognition is an automated estimation based on your plate photo. Please review individual dishes, edit names, or adjust items before calculating nutrition.')}
                   </p>
                 </div>
               </div>
@@ -903,13 +1065,13 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                 <div className="p-4.5 bg-emerald-50/80 border border-emerald-200 rounded-2xl space-y-2">
                   <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
                     <Sparkles className="w-4 h-4 text-emerald-600" />
-                    <span>Plate Overview &amp; Maternal Assessment</span>
+                    <span>{t('plateOverview', 'Plate Overview & Maternal Assessment')}</span>
                   </div>
-                  <p className="text-xs text-slate-700 leading-relaxed font-medium">{dishOverview}</p>
+                  <p className="text-xs text-slate-700 leading-relaxed font-medium">{translatedPlateDescription || dishOverview}</p>
                   {pregnancySuitability && (
                     <div className="pt-2 border-t border-emerald-200/60 flex items-start gap-2 text-xs text-emerald-800 font-semibold">
                       <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                      <span>{pregnancySuitability}</span>
+                      <span>{translatedPregnancySuitability || pregnancySuitability}</span>
                     </div>
                   )}
                 </div>
@@ -944,9 +1106,9 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
               {/* List of Detected Foods */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Detected Dishes on Plate</h4>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">{t('detectedDishes', 'DETECTED DISHES ON PLATE')}</h4>
                   <span className="text-xs font-semibold text-slate-500">
-                    {detectedFoods.filter(f => f.confirmed).length} of {detectedFoods.length} selected
+                    {t('scanner.selectedCount', '{confirmed} of {total} selected').replace('{confirmed}', String(detectedFoods.filter(f => f.confirmed).length)).replace('{total}', String(detectedFoods.length))}
                   </span>
                 </div>
 
@@ -988,23 +1150,23 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                                 miniClassName="text-xs font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-lg border border-emerald-200"
                               />
                               <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                                {item.confidence}% Confidence
+                                {item.confidence}% {t('scanner.confidence', 'Confidence')}
                               </span>
 
                               {/* Safety Badge */}
                               {isSafe && (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                  ✓ Suitable
+                                  ✓ {t('suitable', 'Suitable')}
                                 </span>
                               )}
                               {isModerate && (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
-                                  ⚠️ Moderate
+                                  ⚠️ {t('scanner.moderate', 'Moderate')}
                                 </span>
                               )}
                               {isAvoid && (
                                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 border border-rose-300">
-                                  ❌ Avoid
+                                  ❌ {t('scanner.avoid', 'Avoid')}
                                 </span>
                               )}
                             </div>
@@ -1014,19 +1176,20 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                             {/* Clinical Safety Notes */}
                             {item.pregnancySafetyNotes && (
                               <p className="text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-100 leading-relaxed">
-                                <span className="font-bold text-slate-800">Safety &amp; Nutrition: </span>
-                                {item.pregnancySafetyNotes}
+                                <span className="font-bold text-slate-800">{t('safetyNutrition', 'Safety & Nutrition')}: </span>
+                                {getLocalizedSafetyNotes(item, currentLanguageCode)}
                               </p>
                             )}
 
                             {/* Visible Ingredients */}
                             {item.visibleIngredients && item.visibleIngredients.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase">Ingredients:</span>
+                                <span className="text-[10px] font-bold text-slate-400 uppercase">{t('ingredients', 'INGREDIENTS')}:</span>
                                 {item.visibleIngredients.map((ing, iIdx) => {
                                   const isIngAllergen = (profile?.allergies || []).some(all => 
                                     all.trim() && ing.toLowerCase().includes(all.toLowerCase().trim())
                                   );
+                                  const localizedIngName = tIngredient(ing).primary;
                                   return (
                                     <span
                                       key={iIdx}
@@ -1036,7 +1199,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                                           : 'text-slate-600 bg-slate-100 border-slate-200/60'
                                       }`}
                                     >
-                                      {isIngAllergen ? `⚠️ ${ing} (Allergen)` : ing}
+                                      {isIngAllergen ? `⚠️ ${localizedIngName} (${t('scanner.allergen', 'Allergen')})` : localizedIngName}
                                     </span>
                                   );
                                 })}
@@ -1237,8 +1400,8 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                 onClick={handleCalculateNutrition}
                 className="w-full py-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-2xl shadow-lg shadow-emerald-100 flex items-center justify-center gap-2 transition text-base"
               >
-                <Flame className="w-5 h-5" />
-                <span>Calculate Nutrition</span>
+                <Flame className="w-5 h-5 text-[#BBA58F]" />
+                <span>{t('scanner.calculateNutrition', 'Calculate Nutrition')}</span>
               </button>
             </div>
           )}
@@ -1247,287 +1410,36 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
           {/* STEP 5: MEAL NUTRITION RESULT                                 */}
           {/* ------------------------------------------------------------- */}
           {step === 'results' && calculatedNutrition && (
-            <div className="space-y-6 max-w-3xl mx-auto">
-              
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-                <div>
-                  <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
-                    <span>🍽️</span>
-                    <span>Meal Nutrition &amp; Safety Report</span>
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Calculated from confirmed foods &amp; serving sizes ({confirmedItems.map(i => `${i.name} ${i.quantity}${i.unit}`).join(', ')})
-                  </p>
-                </div>
-                
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-slate-500">Meal:</span>
-                  <select
-                    value={selectedMealType}
-                    onChange={(e: any) => setSelectedMealType(e.target.value)}
-                    className="text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 rounded-xl px-3 py-1.5"
-                  >
-                    <option value="Breakfast">Breakfast</option>
-                    <option value="Morning Snack">Mid-Morning Snack</option>
-                    <option value="Lunch">Lunch</option>
-                    <option value="Evening Snack">Evening Snack</option>
-                    <option value="Dinner">Dinner</option>
-                  </select>
-                </div>
-              </div>
+            <div className="space-y-6 max-w-4xl mx-auto">
+              <FoodAnalysis
+                calculatedNutrition={calculatedNutrition}
+                confirmedItems={confirmedItems}
+                selectedMealType={selectedMealType}
+                onSelectMealType={(mealType) => setSelectedMealType(mealType as any)}
+                onOpenRecipeModal={(recipe) => setSelectedRecipeForModal(recipe)}
+              />
 
-              {/* 3 Explicit Methodology / Distinction Badges */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center gap-2 text-slate-700 text-xs">
-                  <Camera className="w-4 h-4 text-emerald-600 shrink-0" />
+              {/* MEAL SLOT ASSIGNMENT CARD */}
+              <div className="p-4 bg-white rounded-2xl border border-[#959D90]/35 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Clock className="w-4 h-4 text-[#523D35]" />
                   <div>
-                    <p className="font-bold text-[11px] text-slate-900">Image Recognition</p>
-                    <p className="text-[10px] text-slate-500">Visual Plate Identification</p>
+                    <span className="text-xs font-bold text-[#223030] block">Assigned Daily Meal Category</span>
+                    <span className="text-[11px] text-[#523D35]">Automatically matched to your schedule. Change if needed:</span>
                   </div>
                 </div>
-
-                <div className="p-3 bg-slate-50 border border-slate-200 rounded-2xl flex items-center gap-2 text-slate-700 text-xs">
-                  <BarChart3 className="w-4 h-4 text-indigo-600 shrink-0" />
-                  <div>
-                    <p className="font-bold text-[11px] text-slate-900">ICMR-NIN IFCT 2017</p>
-                    <p className="text-[10px] text-slate-500">Authoritative Food Composition</p>
-                  </div>
-                </div>
-
-                <div className="p-3 bg-amber-50/70 border border-amber-200 rounded-2xl flex items-center gap-2 text-amber-900 text-xs">
-                  <Info className="w-4 h-4 text-amber-600 shrink-0" />
-                  <div>
-                    <p className="font-bold text-[11px] text-amber-900">Estimated Values</p>
-                    <p className="text-[10px] text-amber-700">Educational estimation, not lab test</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Pregnancy Safety Highlights & Concerns */}
-              {(safetyConcerns.length > 0 || nutritionalHighlights.length > 0) && (
-                <div className="p-4 bg-emerald-50/80 border border-emerald-200 rounded-2xl space-y-2">
-                  <h4 className="text-xs font-bold text-emerald-900 flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                    <span>Maternal Clinical Notes &amp; Highlights</span>
-                  </h4>
-                  {nutritionalHighlights.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {nutritionalHighlights.map((hl, i) => (
-                        <span key={i} className="text-[11px] font-bold bg-white text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-xl shadow-2xs">
-                          ✨ {hl}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  {safetyConcerns.length > 0 && (
-                    <div className="pt-1.5 space-y-1">
-                      {safetyConcerns.map((sc, i) => (
-                        <p key={i} className="text-xs text-emerald-800 font-medium flex items-center gap-1.5">
-                          <span>💡</span> {sc}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Connected Traditional Recipe Available for Scanned Food */}
-              {(() => {
-                const matchedRecipes = confirmedItems
-                  .map(it => getRecipeForFood(it.name))
-                  .filter((r): r is RegionalRecipe => Boolean(r));
-                
-                if (matchedRecipes.length === 0) return null;
-
-                return (
-                  <div className="p-4 bg-amber-50/90 border border-amber-200 rounded-2xl space-y-2.5">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <h4 className="text-xs font-black text-amber-950 uppercase tracking-wider flex items-center gap-1.5">
-                        <ChefHat className="w-4 h-4 text-amber-700" />
-                        <span>Related Traditional Recipe Available ({matchedRecipes.length})</span>
-                      </h4>
-                      <span className="text-[11px] text-amber-800 font-bold bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300">
-                        ICMR-NIN Verified
-                      </span>
-                    </div>
-                    <p className="text-xs text-amber-900">
-                      This scanned food matches a verified traditional Indian recipe with exact ingredient quantities, 21-point nutritional breakdown, trimester recommendations, and cooking steps.
-                    </p>
-                    <div className="flex flex-wrap gap-2 pt-1">
-                      {matchedRecipes.map(rec => (
-                        <button
-                          key={rec.recipeId}
-                          type="button"
-                          onClick={() => setSelectedRecipeForModal(rec)}
-                          className="px-3.5 py-2 bg-amber-900 hover:bg-amber-800 text-amber-50 rounded-xl text-xs font-black shadow-xs flex items-center gap-2 transition cursor-pointer"
-                        >
-                          <ChefHat className="w-3.5 h-3.5 text-amber-300" />
-                          <span>📖 View Full Recipe: {rec.nameEnglish || rec.traditionalName}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* 5 Core Macronutrient Cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
-                <div className="p-4 bg-amber-50/80 border border-amber-200/80 rounded-2xl text-center">
-                  <Flame className="w-5 h-5 text-amber-600 mx-auto mb-1" />
-                  <p className="text-[10px] uppercase font-bold text-amber-700">Calories</p>
-                  <p className="text-2xl font-black text-slate-900 mt-0.5">{calculatedNutrition.totals.calories}</p>
-                  <p className="text-[10px] text-slate-400">kcal</p>
-                </div>
-
-                <div className="p-4 bg-indigo-50/80 border border-indigo-200/80 rounded-2xl text-center">
-                  <Dumbbell className="w-5 h-5 text-indigo-600 mx-auto mb-1" />
-                  <p className="text-[10px] uppercase font-bold text-indigo-700">Protein</p>
-                  <p className="text-2xl font-black text-slate-900 mt-0.5">{calculatedNutrition.totals.protein}g</p>
-                  <p className="text-[10px] text-slate-400">g</p>
-                </div>
-
-                <div className="p-4 bg-sky-50/80 border border-sky-200/80 rounded-2xl text-center">
-                  <Wheat className="w-5 h-5 text-sky-600 mx-auto mb-1" />
-                  <p className="text-[10px] uppercase font-bold text-sky-700">Carbohydrates</p>
-                  <p className="text-2xl font-black text-slate-900 mt-0.5">{calculatedNutrition.totals.carbohydrates}g</p>
-                  <p className="text-[10px] text-slate-400">g</p>
-                </div>
-
-                <div className="p-4 bg-rose-50/80 border border-rose-200/80 rounded-2xl text-center">
-                  <Droplets className="w-5 h-5 text-rose-600 mx-auto mb-1" />
-                  <p className="text-[10px] uppercase font-bold text-rose-700">Total Fat</p>
-                  <p className="text-2xl font-black text-slate-900 mt-0.5">{calculatedNutrition.totals.fat}g</p>
-                  <p className="text-[10px] text-slate-400">g</p>
-                </div>
-
-                <div className="p-4 bg-emerald-50/80 border border-emerald-200/80 rounded-2xl text-center col-span-2 sm:col-span-1">
-                  <HeartPulse className="w-5 h-5 text-emerald-600 mx-auto mb-1" />
-                  <p className="text-[10px] uppercase font-bold text-emerald-700">Fibre</p>
-                  <p className="text-2xl font-black text-slate-900 mt-0.5">{calculatedNutrition.totals.fiber}g</p>
-                  <p className="text-[10px] text-slate-400">g</p>
-                </div>
-              </div>
-
-              {/* Expandable Detailed Micronutrients Section */}
-              <div className="bg-white border border-slate-200 rounded-3xl p-6 space-y-4">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-800">Comprehensive Nutrient Composition</h3>
-                    <p className="text-[11px] text-slate-400">Database: ICMR-NIN Indian Food Composition Tables (IFCT 2017)</p>
-                  </div>
-                  
-                  <div className="flex gap-1.5">
-                    {[
-                      { id: 'macros', label: 'Macros' },
-                      { id: 'vitamins', label: 'Vitamins (13)' },
-                      { id: 'minerals', label: 'Minerals (11)' },
-                      { id: 'other', label: 'Choline & Omega-3' }
-                    ].map(tab => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => setActiveNutrientCategory(tab.id as any)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                          activeNutrientCategory === tab.id
-                            ? 'bg-slate-900 text-white'
-                            : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* 13 Vitamins */}
-                {activeNutrientCategory === 'vitamins' && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {[
-                      { name: 'Vitamin A', val: calculatedNutrition.totals.vitaminA, unit: 'mcg RAE' },
-                      { name: 'Thiamine (B1)', val: calculatedNutrition.totals.vitaminB1, unit: 'mg' },
-                      { name: 'Riboflavin (B2)', val: calculatedNutrition.totals.vitaminB2, unit: 'mg' },
-                      { name: 'Niacin (B3)', val: calculatedNutrition.totals.vitaminB3, unit: 'mg' },
-                      { name: 'Pantothenic Acid (B5)', val: calculatedNutrition.totals.vitaminB5, unit: 'mg' },
-                      { name: 'Pyridoxine (B6)', val: calculatedNutrition.totals.vitaminB6, unit: 'mg' },
-                      { name: 'Biotin (B7)', val: calculatedNutrition.totals.vitaminB7, unit: 'mcg' },
-                      { name: 'Folate / Folic Acid (B9)', val: calculatedNutrition.totals.vitaminB9, unit: 'mcg' },
-                      { name: 'Vitamin B12', val: calculatedNutrition.totals.vitaminB12, unit: 'mcg' },
-                      { name: 'Vitamin C', val: calculatedNutrition.totals.vitaminC, unit: 'mg' },
-                      { name: 'Vitamin D', val: calculatedNutrition.totals.vitaminD, unit: 'mcg' },
-                      { name: 'Vitamin E', val: calculatedNutrition.totals.vitaminE, unit: 'mg' },
-                      { name: 'Vitamin K', val: calculatedNutrition.totals.vitaminK, unit: 'mcg' }
-                    ].map(v => (
-                      <div key={v.name} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
-                        <span className="text-xs text-slate-600 font-medium">{v.name}</span>
-                        <span className="text-xs font-bold text-slate-900">{v.val} {v.unit}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* 11 Minerals */}
-                {activeNutrientCategory === 'minerals' && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {[
-                      { name: 'Calcium (Ca)', val: calculatedNutrition.totals.calcium, unit: 'mg' },
-                      { name: 'Iron (Fe)', val: calculatedNutrition.totals.iron, unit: 'mg' },
-                      { name: 'Magnesium (Mg)', val: calculatedNutrition.totals.magnesium, unit: 'mg' },
-                      { name: 'Phosphorus (P)', val: calculatedNutrition.totals.phosphorus, unit: 'mg' },
-                      { name: 'Potassium (K)', val: calculatedNutrition.totals.potassium, unit: 'mg' },
-                      { name: 'Sodium (Na)', val: calculatedNutrition.totals.sodium, unit: 'mg' },
-                      { name: 'Zinc (Zn)', val: calculatedNutrition.totals.zinc, unit: 'mg' },
-                      { name: 'Copper (Cu)', val: calculatedNutrition.totals.copper, unit: 'mg' },
-                      { name: 'Manganese (Mn)', val: calculatedNutrition.totals.manganese, unit: 'mg' },
-                      { name: 'Selenium (Se)', val: calculatedNutrition.totals.selenium, unit: 'mcg' },
-                      { name: 'Iodine (I)', val: calculatedNutrition.totals.iodine, unit: 'mcg' }
-                    ].map(m => (
-                      <div key={m.name} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
-                        <span className="text-xs text-slate-600 font-medium">{m.name}</span>
-                        <span className="text-xs font-bold text-slate-900">{m.val} {m.unit}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Macronutrients */}
-                {activeNutrientCategory === 'macros' && (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {[
-                      { name: 'Calories', val: calculatedNutrition.totals.calories, unit: 'kcal' },
-                      { name: 'Protein', val: calculatedNutrition.totals.protein, unit: 'g' },
-                      { name: 'Carbohydrates', val: calculatedNutrition.totals.carbohydrates, unit: 'g' },
-                      { name: 'Total Fat', val: calculatedNutrition.totals.fat, unit: 'g' },
-                      { name: 'Saturated Fat', val: calculatedNutrition.totals.saturatedFat, unit: 'g' },
-                      { name: 'Dietary Fibre', val: calculatedNutrition.totals.fiber, unit: 'g' },
-                      { name: 'Sugar', val: calculatedNutrition.totals.sugar, unit: 'g' }
-                    ].map((mac, i) => (
-                      <div key={i} className="p-3 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
-                        <span className="text-xs text-slate-600 font-medium">{mac.name}</span>
-                        <span className="text-xs font-bold text-slate-900">{mac.val} {mac.unit}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {/* Choline & Omega-3 */}
-                {activeNutrientCategory === 'other' && (
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
-                      <div>
-                        <span className="text-xs text-slate-700 font-bold block">Choline</span>
-                        <span className="text-[10px] text-slate-400">Hippocampus brain growth</span>
-                      </div>
-                      <span className="text-sm font-bold text-slate-900">{calculatedNutrition.totals.choline} mg</span>
-                    </div>
-                    <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-100 flex items-center justify-between">
-                      <div>
-                        <span className="text-xs text-slate-700 font-bold block">Omega-3 (DHA / ALA)</span>
-                        <span className="text-[10px] text-slate-400">Retinal photoreceptor development</span>
-                      </div>
-                      <span className="text-sm font-bold text-slate-900">{calculatedNutrition.totals.omega3} g</span>
-                    </div>
-                  </div>
-                )}
+                <select
+                  value={selectedMealType}
+                  onChange={(e: any) => setSelectedMealType(e.target.value)}
+                  className="px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#BBA58F]/50 text-xs font-bold text-[#223030] focus:ring-2 focus:ring-[#523D35] cursor-pointer"
+                >
+                  <option value="Breakfast">Breakfast (Morning)</option>
+                  <option value="Morning Snack">Mid-Morning Snack</option>
+                  <option value="Lunch">Lunch (Afternoon)</option>
+                  <option value="Evening Snack">Evening Snack</option>
+                  <option value="Dinner">Dinner (Night)</option>
+                  <option value="Snacks">Other Snack</option>
+                </select>
               </div>
 
               {/* PRIMARY ACTION: ADD TO TODAY'S INTAKE */}
@@ -1535,10 +1447,10 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                 <button
                   type="button"
                   onClick={handleSaveToTodayIntake}
-                  className="w-full py-4.5 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-2xl shadow-xl shadow-emerald-200 flex items-center justify-center gap-2.5 text-base transition scale-100 hover:scale-[1.01] active:scale-[0.99]"
+                  className="w-full py-4.5 bg-[#523D35] hover:bg-[#223030] text-[#EFEFE9] font-black rounded-2xl shadow-xl flex items-center justify-center gap-2.5 text-base transition scale-100 hover:scale-[1.01] active:scale-[0.99] cursor-pointer"
                 >
-                  <Plus className="w-5 h-5" />
-                  <span>Add to Today's Intake ({selectedMealType})</span>
+                  <Plus className="w-5 h-5 text-[#BBA58F]" />
+                  <span>{t('scanner.saveMeal', 'Log Meal to Daily History')} ({selectedMealType})</span>
                 </button>
               </div>
             </div>

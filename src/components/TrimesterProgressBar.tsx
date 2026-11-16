@@ -23,6 +23,8 @@ import {
 import { PregnancyTrimester, GlobalLocationState } from '../types';
 import { voiceService, VOICE_LABELS } from '../services/voice_service';
 import { useLanguage, DualText } from '../services/language_service';
+import { TrimesterTimelineChart } from './charts';
+
 
 export interface TrimesterProgressBarProps {
   currentWeek: number;
@@ -406,10 +408,10 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
 }) => {
   const { currentLanguage } = useLanguage();
 
-  // Determine user's actual current trimester from weeks
+  // Determine user's actual current trimester from weeks (T1: 1-12, T2: 13-26, T3: 27-40)
   const actualTrimester: PregnancyTrimester = useMemo(() => {
-    if (currentWeek <= 13) return '1st Trimester';
-    if (currentWeek <= 27) return '2nd Trimester';
+    if (currentWeek <= 12) return '1st Trimester';
+    if (currentWeek <= 26) return '2nd Trimester';
     return '3rd Trimester';
   }, [currentWeek]);
 
@@ -443,12 +445,12 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
   const weeksRemaining = Math.max(0, 40 - boundedWeek);
 
   // Calculate progress within each trimester segment for the 3-part bar
-  // T1: weeks 1-13 (13 weeks total)
-  const t1Progress = boundedWeek >= 13 ? 100 : Math.round((boundedWeek / 13) * 100);
-  // T2: weeks 14-27 (14 weeks total)
-  const t2Progress = boundedWeek < 14 ? 0 : boundedWeek >= 27 ? 100 : Math.round(((boundedWeek - 13) / 14) * 100);
-  // T3: weeks 28-40 (13 weeks total)
-  const t3Progress = boundedWeek < 28 ? 0 : Math.min(100, Math.round(((boundedWeek - 27) / 13) * 100));
+  // T1: weeks 1-12 (12 weeks total)
+  const t1Progress = boundedWeek >= 12 ? 100 : Math.round((boundedWeek / 12) * 100);
+  // T2: weeks 13-26 (14 weeks total)
+  const t2Progress = boundedWeek < 13 ? 0 : boundedWeek >= 26 ? 100 : Math.round(((boundedWeek - 12) / 14) * 100);
+  // T3: weeks 27-40 (14 weeks total)
+  const t3Progress = boundedWeek < 27 ? 0 : Math.min(100, Math.round(((boundedWeek - 26) / 14) * 100));
 
   // Voice readout of the active trimester guidance
   const handleToggleVoice = () => {
@@ -458,12 +460,20 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
       return;
     }
 
-    const narrationText = `PregNutri Trimester Guide for ${activeData.name}. Fetal size is approximately ${activeData.babySizeSummary}. Primary clinical nutrient focus: ${activeData.primaryNutrientTheme}. Key nutrients include: ${activeData.nutrients.map(n => `${n.name}, daily target ${n.rdaTarget}, for ${n.clinicalPurpose}`).join('. ')}. Recommended local food sources: ${activeData.nutrients.flatMap(n => n.sources.slice(0, 2)).join(', ')}. Key developmental milestones: ${activeData.milestones.map(m => `${m.weekRange}, ${m.title}: ${m.description}`).join('. ')}.`;
+    // Voice readout of the active trimester guidance in the selected language
+    const narrationText = voiceService.buildTrimesterVoiceText(activeData, currentLanguage);
 
-    voiceService.speak(narrationText, currentLanguage, () => {
-      setIsSpeaking(false);
-    });
-    setIsSpeaking(true);
+    voiceService.speak(
+      narrationText,
+      currentLanguage,
+      () => {
+        setIsSpeaking(false);
+      },
+      () => {
+        setIsSpeaking(true);
+      },
+      'trimester-progress'
+    );
   };
 
   const labels = VOICE_LABELS[currentLanguage] || VOICE_LABELS.en;
@@ -532,6 +542,12 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
           )}
         </div>
       </div>
+
+      {/* Interactive Trimester Timeline Visualizer */}
+      <TrimesterTimelineChart
+        currentWeek={boundedWeek}
+        expectedDueDate={dueDate}
+      />
 
       {/* 2. Interactive Tri-Part Trimester Progress Bar */}
       <div className="space-y-2.5 bg-white/70 p-4 sm:p-5 rounded-2xl border border-[#959D90]/30 shadow-xs">

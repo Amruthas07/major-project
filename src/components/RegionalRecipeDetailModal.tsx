@@ -75,6 +75,17 @@ export const RegionalRecipeDetailModal: React.FC<RegionalRecipeDetailModalProps>
     }
   }, [recipe?.recipeId, contextSelectedDay]);
 
+  // Lock body scroll while modal is open
+  React.useEffect(() => {
+    if (isOpen) {
+      const prevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      return () => {
+        document.body.style.overflow = prevOverflow;
+      };
+    }
+  }, [isOpen]);
+
   const toggleIngredientCheck = (index: number) => {
     setCheckedIngredients(prev => ({
       ...prev,
@@ -249,8 +260,17 @@ export const RegionalRecipeDetailModal: React.FC<RegionalRecipeDetailModalProps>
   const safetyBadge = getSafetyBadge();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/65 backdrop-blur-xs overflow-y-auto animate-fadeIn">
-      <div className="bg-[#E8D9CD] border border-[#959D90] rounded-3xl w-full max-w-3xl shadow-2xl overflow-hidden my-4 flex flex-col max-h-[92vh]">
+    <div 
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/75 backdrop-blur-xs overscroll-contain animate-fadeIn"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div 
+        className="bg-[#E8D9CD] border border-[#959D90] rounded-3xl w-full max-w-3xl shadow-2xl overflow-hidden my-auto flex flex-col max-h-[90vh] overscroll-contain"
+        role="dialog"
+        aria-modal="true"
+      >
         
         {/* ============================================================ */}
         {/* 1. HEADER: DISH PHOTO & METADATA OVERLAY                     */}
@@ -350,7 +370,7 @@ export const RegionalRecipeDetailModal: React.FC<RegionalRecipeDetailModalProps>
         {/* ============================================================ */}
         {/* 4. MODAL SCROLLABLE CONTENT BODY                             */}
         {/* ============================================================ */}
-        <div className="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
+        <div className="p-5 sm:p-6 overflow-y-auto overscroll-contain flex-1 space-y-6">
 
           {/* Description */}
           {recipe.englishDescription && (

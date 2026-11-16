@@ -2,6 +2,11 @@ import { KaggleFoodItem } from '../types';
 import { RegionalRecipe } from '../types/recipe';
 import { getFoodLocalizedSubtitle } from './food_translations';
 import { LanguageService } from './language_service';
+import {
+  showSpeechToast,
+  cleanTextForSpeech,
+  getLanguageFriendlyName
+} from '../hooks/useMultilingualSpeech';
 
 // Language to BCP-47 tag mapping for SpeechSynthesis and SpeechRecognition
 export const VOICE_LANGUAGE_TAGS: Record<string, string> = {
@@ -58,6 +63,8 @@ export interface ReportVoiceSummaryData {
 class VoiceService {
   private static instance: VoiceService;
   private currentUtterance: SpeechSynthesisUtterance | null = null;
+  private currentAudio: HTMLAudioElement | null = null;
+  private currentAudioUrl: string | null = null;
   private isCurrentlySpeaking: boolean = false;
   private activeSpeakerKey: string | null = null;
   private activeListeners: Set<(speaking: boolean, activeKey?: string | null) => void> = new Set();
@@ -66,10 +73,11 @@ class VoiceService {
 
   private constructor() {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      // Warm up voices cache
-      window.speechSynthesis.onvoiceschanged = () => {
+      const loadVoices = () => {
         window.speechSynthesis.getVoices();
       };
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
     }
   }
 
@@ -152,24 +160,11 @@ class VoiceService {
   }
 
   /**
-   * Checks if an installed speech synthesis voice is available for a language
+   * Checks if voice synthesis is available for a language.
+   * Always true because we support both native device voices and server-side TTS.
    */
   public isVoiceAvailableForLanguage(langCode: string): boolean {
-    if (!this.isSpeechSynthesisSupported()) return false;
-    const cleanLang = (langCode || 'en').toLowerCase().trim();
-    if (cleanLang === 'en') return true;
-    try {
-      const voices = window.speechSynthesis.getVoices();
-      if (!voices || voices.length === 0) return true; // Voices might load asynchronously
-      const langTag = VOICE_LANGUAGE_TAGS[cleanLang] || cleanLang;
-      return voices.some((v) =>
-        v.lang.toLowerCase() === langTag.toLowerCase() ||
-        v.lang.toLowerCase().replace('_', '-') === langTag.toLowerCase() ||
-        v.lang.toLowerCase().startsWith(cleanLang)
-      );
-    } catch (e) {
-      return true;
-    }
+    return true;
   }
 
   /**
@@ -179,6 +174,24 @@ class VoiceService {
     if (this.keepAliveInterval) {
       clearInterval(this.keepAliveInterval);
       this.keepAliveInterval = null;
+    }
+
+    if (this.currentAudio) {
+      try {
+        this.currentAudio.pause();
+        this.currentAudio.currentTime = 0;
+        this.currentAudio.onplay = null;
+        this.currentAudio.onended = null;
+        this.currentAudio.onerror = null;
+      } catch (e) {}
+      this.currentAudio = null;
+    }
+
+    if (this.currentAudioUrl) {
+      try {
+        URL.revokeObjectURL(this.currentAudioUrl);
+      } catch (e) {}
+      this.currentAudioUrl = null;
     }
 
     if (this.currentUtterance) {
@@ -205,7 +218,82 @@ class VoiceService {
   }
 
   /**
-   * Speak arbitrary text in the selected language with precise voice and pace
+   * Plays speech using server-side multilingual TTS endpoint (/api/tts).
+   * Ensures high-fidelity, accurate native pronunciation for kn, hi, ta, te, ml, en, etc.
+   */
+  public async speakViaServerTts(
+    text: string,
+    languageCode: string,
+    onEnd?: () => void,
+    onStart?: () => void,
+    itemKey: string | null = null,
+    onErrorCallback?: () => void
+  ) {
+    try {
+      this.notifyListeners(true, itemKey);
+      onStart?.();
+
+      const response = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          language: languageCode
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`TTS service HTTP error ${response.status}`);
+      }
+
+      const audioBlob = await response.blob();
+      if (!audioBlob || audioBlob.size === 0) {
+        throw new Error('Received empty audio payload from TTS service');
+      }
+
+      const audioUrl = URL.createObjectURL(audioBlob);
+      this.currentAudioUrl = audioUrl;
+
+      const audio = new Audio(audioUrl);
+      this.currentAudio = audio;
+
+      audio.onended = () => {
+        if (this.currentAudioUrl) {
+          try {
+            URL.revokeObjectURL(this.currentAudioUrl);
+          } catch (e) {}
+          this.currentAudioUrl = null;
+        }
+        this.currentAudio = null;
+        this.notifyListeners(false, null);
+        onEnd?.();
+      };
+
+      audio.onerror = (e) => {
+        console.warn('[VoiceService] Audio playback error:', e);
+        if (this.currentAudioUrl) {
+          try {
+            URL.revokeObjectURL(this.currentAudioUrl);
+          } catch (err) {}
+          this.currentAudioUrl = null;
+        }
+        this.currentAudio = null;
+        this.notifyListeners(false, null);
+        onErrorCallback?.();
+      };
+
+      await audio.play();
+    } catch (err: any) {
+      console.error('[VoiceService] Server TTS failed:', err);
+      this.notifyListeners(false, null);
+      showSpeechToast('Voice synthesis is currently unavailable.');
+      onErrorCallback?.();
+    }
+  }
+
+  /**
+   * Speak arbitrary text in the selected language with strict locale matching.
+   * If browser lacks a regional voice (e.g., Kannada kn-IN), seamlessly uses server TTS!
    */
   public speak(
     text: string,
@@ -215,131 +303,140 @@ class VoiceService {
     speakerKeyOrError?: string | (() => void),
     explicitSpeakerKey?: string
   ) {
-    if (!this.isSpeechSynthesisSupported() || !text || !text.trim()) {
+    if (!text || !text.trim()) {
       onEnd?.();
       return;
     }
 
-    // Stop any ongoing utterance
+    // Stop any ongoing speech (browser speech synthesis or HTML5 Audio)
     this.stopSpeaking();
 
     const cleanLangCode = (languageCode || 'en').toLowerCase().trim();
-    const langTag = VOICE_LANGUAGE_TAGS[cleanLangCode] || 'en-IN';
+    const primaryLang = cleanLangCode.split('-')[0].toLowerCase();
+    const langTag = VOICE_LANGUAGE_TAGS[cleanLangCode] || `${primaryLang}-IN`;
+
+    // Strip markdown formatting symbols for natural speech
+    const cleaned = cleanTextForSpeech(text.trim());
 
     // Format units naturally for the spoken language
-    const spokenFormatted = this.formatSpokenUnits(text.trim(), cleanLangCode);
-
-    const utterance = new SpeechSynthesisUtterance(spokenFormatted);
-    utterance.lang = langTag;
-    utterance.rate = 0.92; // Clear, comfortable maternal pace
-    utterance.pitch = 1.0;
-
-    // Pick best matching voice
-    try {
-      const voices = window.speechSynthesis.getVoices();
-      if (voices && voices.length > 0) {
-        const exactMatch = voices.find(
-          (v) =>
-            v.lang.toLowerCase() === langTag.toLowerCase() ||
-            v.lang.toLowerCase().replace('_', '-') === langTag.toLowerCase()
-        );
-        const langPrefixMatch = voices.find(
-          (v) =>
-            v.lang.toLowerCase().replace('_', '-').startsWith(cleanLangCode) ||
-            v.name.toLowerCase().includes(cleanLangCode)
-        );
-
-        const nameKeywords: Record<string, string[]> = {
-          kn: ['kannada', 'ಕನ್ನಡ', 'kn-in', 'kn_in'],
-          hi: ['hindi', 'हिन्दी', 'हिंदी', 'hi-in', 'hi_in'],
-          ta: ['tamil', 'தமிழ்', 'ta-in', 'ta_in'],
-          te: ['telugu', 'తెలుగు', 'te-in', 'te_in'],
-          ml: ['malayalam', 'മലയാളം', 'ml-in', 'ml_in'],
-          mr: ['marathi', 'मराठी', 'mr-in', 'mr_in'],
-          bn: ['bengali', 'বাংলা', 'bn-in', 'bn_in'],
-          gu: ['gujarati', 'ગુજરાતી', 'gu-in', 'gu_in'],
-          pa: ['punjabi', 'ਪੰਜਾਬੀ', 'pa-in', 'pa_in'],
-          or: ['odia', 'oriya', 'ଓଡ଼ିଆ', 'or-in', 'or_in'],
-          ur: ['urdu', 'اردو', 'ur-in', 'ur_in'],
-          as: ['assamese', 'অসমীয়া', 'as-in', 'as_in'],
-          en: ['india', 'english', 'en-in']
-        };
-        const keywords = nameKeywords[cleanLangCode] || [];
-        const keywordMatch = voices.find((v) =>
-          keywords.some(
-            (kw) => v.name.toLowerCase().includes(kw) || v.lang.toLowerCase().includes(kw)
-          )
-        );
-
-        if (exactMatch) {
-          utterance.voice = exactMatch;
-        } else if (langPrefixMatch) {
-          utterance.voice = langPrefixMatch;
-        } else if (keywordMatch) {
-          utterance.voice = keywordMatch;
-        } else if (cleanLangCode !== 'en') {
-          // If browser has voices loaded and NONE match the non-English language
-          // Check if any voice matches
-          const hasAnyMatchingVoice = voices.some(v => v.lang.toLowerCase().startsWith(cleanLangCode));
-          if (!hasAnyMatchingVoice && voices.length > 5) {
-            console.warn(`No native voice found for ${cleanLangCode} on this device.`);
-            this.notifyVoiceUnavailable(cleanLangCode);
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('Error fetching speech synthesis voices:', e);
-    }
+    const spokenFormatted = this.formatSpokenUnits(cleaned, primaryLang);
 
     const itemKey = typeof speakerKeyOrError === 'string'
       ? speakerKeyOrError
       : (explicitSpeakerKey || null);
     const onErrorCallback = typeof speakerKeyOrError === 'function' ? speakerKeyOrError : onEnd;
 
-    utterance.onstart = () => {
-      this.notifyListeners(true, itemKey);
-      onStart?.();
-      // Chrome long-utterance keepalive workaround
-      if (this.keepAliveInterval) clearInterval(this.keepAliveInterval);
-      this.keepAliveInterval = setInterval(() => {
-        if (!window.speechSynthesis.speaking) {
+    // Check if browser has an authentic local voice matching this language
+    let browserHasVoice = false;
+    let selectedVoice: SpeechSynthesisVoice | undefined;
+
+    if (this.isSpeechSynthesisSupported()) {
+      try {
+        const voices = window.speechSynthesis.getVoices();
+
+        if (voices && voices.length > 0) {
+          // 1. Try exact match (e.g. 'kn-IN')
+          // 2. Try prefix match (e.g. any voice starting with 'kn')
+          selectedVoice = voices.find(
+            (v) =>
+              v.lang.toLowerCase() === langTag.toLowerCase() ||
+              v.lang.toLowerCase().replace('_', '-') === langTag.toLowerCase() ||
+              v.lang.toLowerCase() === cleanLangCode
+          ) || voices.find(
+            (v) =>
+              v.lang.toLowerCase().startsWith(primaryLang) ||
+              v.lang.toLowerCase().replace('_', '-').startsWith(primaryLang)
+          );
+
+          // 3. Fallback to name keywords
+          if (!selectedVoice) {
+            const nameKeywords: Record<string, string[]> = {
+              kn: ['kannada', 'ಕನ್ನಡ', 'kn-in', 'kn_in'],
+              hi: ['hindi', 'हिन्दी', 'हिंदी', 'hi-in', 'hi_in'],
+              ta: ['tamil', 'தமிழ்', 'ta-in', 'ta_in'],
+              te: ['telugu', 'తెలుగు', 'te-in', 'te_in'],
+              ml: ['malayalam', 'മലയാളം', 'ml-in', 'ml_in'],
+              mr: ['marathi', 'मराठी', 'mr-in', 'mr_in'],
+              bn: ['bengali', 'বাংলা', 'bn-in', 'bn_in'],
+              gu: ['gujarati', 'ગુજરાતી', 'gu-in', 'gu_in'],
+              pa: ['punjabi', 'ਪੰਜਾਬੀ', 'pa-in', 'pa_in'],
+              or: ['odia', 'oriya', 'ଓଡ଼ಿଆ', 'or-in', 'or_in'],
+              ur: ['urdu', 'اردو', 'ur-in', 'ur_in'],
+              as: ['assamese', 'অসমীয়া', 'as-in', 'as_in'],
+              en: ['india', 'english', 'en-in']
+            };
+            const keywords = nameKeywords[primaryLang] || [];
+            selectedVoice = voices.find((v) =>
+              keywords.some(
+                (kw) => v.name.toLowerCase().includes(kw) || v.lang.toLowerCase().includes(kw)
+              )
+            );
+          }
+
+          if (selectedVoice) {
+            browserHasVoice = true;
+          }
+        }
+      } catch (e) {
+        console.warn('Error reading speechSynthesis voices:', e);
+      }
+    }
+
+    // IF browser has a verified native voice for this language, use SpeechSynthesis
+    if (browserHasVoice && selectedVoice) {
+      const utterance = new SpeechSynthesisUtterance(spokenFormatted);
+      utterance.lang = langTag;
+      utterance.voice = selectedVoice;
+      utterance.rate = 0.92;
+      utterance.pitch = 1.0;
+
+      utterance.onstart = () => {
+        this.notifyListeners(true, itemKey);
+        onStart?.();
+        if (this.keepAliveInterval) clearInterval(this.keepAliveInterval);
+        this.keepAliveInterval = setInterval(() => {
+          if (!window.speechSynthesis.speaking) {
+            clearInterval(this.keepAliveInterval);
+            this.keepAliveInterval = null;
+          } else {
+            window.speechSynthesis.pause();
+            window.speechSynthesis.resume();
+          }
+        }, 10000);
+      };
+
+      utterance.onend = () => {
+        if (this.keepAliveInterval) {
           clearInterval(this.keepAliveInterval);
           this.keepAliveInterval = null;
-        } else {
-          window.speechSynthesis.pause();
-          window.speechSynthesis.resume();
         }
-      }, 10000);
-    };
+        this.notifyListeners(false, null);
+        this.currentUtterance = null;
+        onEnd?.();
+      };
 
-    utterance.onend = () => {
-      if (this.keepAliveInterval) {
-        clearInterval(this.keepAliveInterval);
-        this.keepAliveInterval = null;
+      utterance.onerror = (e) => {
+        if (this.keepAliveInterval) {
+          clearInterval(this.keepAliveInterval);
+          this.keepAliveInterval = null;
+        }
+        console.warn('Browser speech synthesis error, using server TTS:', e);
+        this.currentUtterance = null;
+        // Seamless fallback to server TTS
+        this.speakViaServerTts(spokenFormatted, primaryLang, onEnd, onStart, itemKey, onErrorCallback);
+      };
+
+      this.currentUtterance = utterance;
+      try {
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        console.warn('speechSynthesis.speak threw, using server TTS:', e);
+        this.speakViaServerTts(spokenFormatted, primaryLang, onEnd, onStart, itemKey, onErrorCallback);
       }
-      this.notifyListeners(false, null);
-      this.currentUtterance = null;
-      onEnd?.();
-    };
-
-    utterance.onerror = (e) => {
-      if (this.keepAliveInterval) {
-        clearInterval(this.keepAliveInterval);
-        this.keepAliveInterval = null;
-      }
-      console.warn('Speech synthesis playback event:', e);
-      this.notifyListeners(false, null);
-      this.currentUtterance = null;
-      onErrorCallback?.();
-    };
-
-    this.currentUtterance = utterance;
-    try {
-      window.speechSynthesis.speak(utterance);
-    } catch (e) {
-      console.error('Failed to trigger speechSynthesis.speak:', e);
-      this.notifyListeners(false, null);
-      onEnd?.();
+    } else {
+      // Browser DOES NOT have a native voice for this language:
+      // Instantly synthesize via server-side multilingual TTS!
+      this.speakViaServerTts(spokenFormatted, primaryLang, onEnd, onStart, itemKey, onErrorCallback);
     }
   }
 
@@ -557,6 +654,77 @@ class VoiceService {
         return `${dishName} തയ്യാറാക്കുന്ന വിധം. ചേരുവകൾ: ${ingList}. പാചകക്കുറിപ്പ്: ${steps}.`;
       default:
         return `Recipe for ${dishName}. Ingredients: ${ingList}. Preparation steps: ${steps}.`;
+    }
+  }
+
+  /**
+   * Speaks authentic government welfare scheme details in the selected language
+   */
+  public speakScheme(scheme: any, languageCode: string = 'en', onEnd?: () => void) {
+    const lang = (languageCode || 'en').toLowerCase().trim();
+    const spokenText = this.buildSchemeVoiceText(scheme, lang);
+    const itemKey = 'scheme-' + (scheme.id || scheme.scheme_id || scheme.title);
+    this.speak(spokenText, lang, onEnd, undefined, itemKey);
+  }
+
+  /**
+   * Builds high-quality translated spoken text for Government Schemes
+   */
+  public buildSchemeVoiceText(scheme: any, lang: string): string {
+    const cleanLang = (lang || 'en').toLowerCase().trim();
+    const title = scheme.title || 'Government Scheme';
+    const objective = scheme.objective || scheme.description || '';
+    const eligibility = scheme.eligibility || scheme.eligibility_summary || '';
+    const benefits = scheme.benefits || scheme.main_benefit || '';
+
+    switch (cleanLang) {
+      case 'kn':
+        return `${title}. ಉದ್ದೇಶ: ${objective}. ಅರ್ಹತೆ: ${eligibility}. ಪ್ರಮುಖ ಪ್ರಯೋಜನಗಳು: ${benefits}.`;
+      case 'hi':
+        return `${title}। उद्देश्य: ${objective}। पात्रता: ${eligibility}। मुख्य लाभ: ${benefits}।`;
+      case 'ta':
+        return `${title}. நோக்கம்: ${objective}. தகுதி: ${eligibility}. முக்கிய நன்மைகள்: ${benefits}.`;
+      case 'te':
+        return `${title}. ఉద్దేశ్యం: ${objective}. అర్హత: ${eligibility}. ముఖ్య ప్రయోజనాలు: ${benefits}.`;
+      case 'ml':
+        return `${title}. ലക്ഷ്യം: ${objective}. യോഗ്യത: ${eligibility}. പ്രധാന ആനുകൂല്യങ്ങൾ: ${benefits}.`;
+      case 'mr':
+        return `${title}. उद्दिष्ट: ${objective}. पात्रता: ${eligibility}. मुख्य फायदे: ${benefits}.`;
+      case 'bn':
+        return `${title}। উদ্দেশ্য: ${objective}। যোগ্যতা: ${eligibility}। প্রধান সুবিধাসমূহ: ${benefits}।`;
+      default:
+        return `${title}. Objective: ${objective}. Eligibility: ${eligibility}. Key benefits: ${benefits}.`;
+    }
+  }
+
+  /**
+   * Builds high-quality translated spoken text for Trimester Milestones & Guidance
+   */
+  public buildTrimesterVoiceText(activeData: any, lang: string): string {
+    const cleanLang = (lang || 'en').toLowerCase().trim();
+    const name = activeData.name || 'Trimester';
+    const babySize = activeData.babySizeSummary || '';
+    const theme = activeData.primaryNutrientTheme || '';
+    const nutrients = (activeData.nutrients || [])
+      .map((n: any) => `${n.name} (${n.rdaTarget}): ${n.clinicalPurpose}`)
+      .join('. ');
+    const milestones = (activeData.milestones || [])
+      .map((m: any) => `${m.title}: ${m.description}`)
+      .join('. ');
+
+    switch (cleanLang) {
+      case 'kn':
+        return `ಪ್ರೆಗ್ನ್ಯೂಟ್ರಿ ${name} ಮಾರ್ಗದರ್ಶಿ. ಭ್ರೂಣದ ಗಾತ್ರ: ${babySize}. ಪ್ರಮುಖ ಪೌಷ್ಟಿಕಾಂಶ ಗಮನ: ${theme}. ಅಗತ್ಯ ಪೋಷಕಾಂಶಗಳು: ${nutrients}. ಪ್ರಮುಖ ಬೆಳವಣಿಗೆಯ ಮೈಲಿಗಲ್ಲುಗಳು: ${milestones}.`;
+      case 'hi':
+        return `प्रेगन्यूट्री ${name} मार्गदर्शन। भ्रूण का आकार: ${babySize}। मुख्य पोषण केंद्र: ${theme}। आवश्यक पोषक तत्व: ${nutrients}। प्रमुख विकासात्मक मील के पत्थर: ${milestones}।`;
+      case 'ta':
+        return `பிரெக்நியூட்ரி ${name} வழிகாட்டி. குழந்தையின் அளவு: ${babySize}. முதன்மை ஊட்டச்சத்து தீம்: ${theme}. அத்தியாவசிய ஊட்டச்சத்துக்கள்: ${nutrients}. முக்கிய மைல்கற்கள்: ${milestones}.`;
+      case 'te':
+        return `ప్రెగ్న్యూట్రీ ${name} గైడ్. శిశువు పరిమాణం: ${babySize}. ప్రధాన పోషకాహార లక్ష్యం: ${theme}. ముఖ్యమైన పోషకాలు: ${nutrients}. ముఖ్యమైన మైలురాళ్ళు: ${milestones}.`;
+      case 'ml':
+        return `പ്രെഗ്ന്യൂട്രി ${name} ഗൈഡ്. കുഞ്ഞിന്റെ വളർച്ച: ${babySize}. പ്രധാന പോഷകാഹാര ലക്ഷ്യം: ${theme}. ആവശ്യമായ പോഷകങ്ങൾ: ${nutrients}. പ്രധാന വികസന നാഴികക്കല്ലുകൾ: ${milestones}.`;
+      default:
+        return `PregNutri Guide for ${name}. Fetal size: ${babySize}. Primary clinical focus: ${theme}. Key nutrients: ${nutrients}. Developmental milestones: ${milestones}.`;
     }
   }
 

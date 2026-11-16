@@ -67,7 +67,7 @@ export const WelfareSchemesView: React.FC<WelfareSchemesViewProps> = ({ schemes,
   const categories = [
     { id: 'all-applicable' as const, label: t('schemes.allApplicable', 'All Applicable Schemes') },
     { id: 'central' as const, label: t('schemes.centralSchemes', '🇮🇳 Central Schemes') },
-    { id: 'my-state' as const, label: `📍 ${localizedState} ${t('schemes.stateSchemes', 'ಯೋಜನೆಗಳು')}` }
+    { id: 'my-state' as const, label: `📍 ${localizedState} ${t('schemes.stateSchemes', 'Schemes')}` }
   ];
 
   // Strict state isolation check: only match when scheme.state matches user's active state

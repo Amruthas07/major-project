@@ -24,7 +24,6 @@ export const VoiceListenButton: React.FC<VoiceListenButtonProps> = ({
 }) => {
   const { currentLanguageCode, t } = useLanguage();
   const [isSpeakingThis, setIsSpeakingThis] = useState(false);
-  const [unavailableNotice, setUnavailableNotice] = useState<string | null>(null);
   const itemKey = food.id || food.name;
 
   useEffect(() => {
@@ -36,22 +35,13 @@ export const VoiceListenButton: React.FC<VoiceListenButtonProps> = ({
       }
     });
 
-    const unsubUnavailable = voiceService.subscribeVoiceUnavailable((lang) => {
-      if (isSpeakingThis || voiceService.getActiveSpeakerKey() === itemKey) {
-        setUnavailableNotice(t('voice.notAvailable', 'Voice is not available for this language on this device.'));
-        setTimeout(() => setUnavailableNotice(null), 4000);
-      }
-    });
-
     return () => {
       unsubSpeaking();
-      unsubUnavailable();
     };
-  }, [itemKey, isSpeakingThis, t]);
+  }, [itemKey]);
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setUnavailableNotice(null);
     if (isSpeakingThis) {
       voiceService.stopSpeaking();
       setIsSpeakingThis(false);
@@ -91,11 +81,6 @@ export const VoiceListenButton: React.FC<VoiceListenButtonProps> = ({
             </>
           )}
         </button>
-        {unavailableNotice && (
-          <div className="absolute top-full mt-2 left-0 z-50 px-3 py-1.5 bg-[#BA1A1A] text-white text-xs rounded-lg shadow-lg whitespace-nowrap animate-fade-in">
-            {unavailableNotice}
-          </div>
-        )}
       </div>
     );
   }
@@ -130,11 +115,6 @@ export const VoiceListenButton: React.FC<VoiceListenButtonProps> = ({
           </>
         )}
       </button>
-      {unavailableNotice && (
-        <div className="absolute top-full mt-1.5 right-0 z-50 px-2.5 py-1 bg-[#BA1A1A] text-white text-[11px] rounded-lg shadow-md whitespace-nowrap">
-          {unavailableNotice}
-        </div>
-      )}
     </div>
   );
 };
@@ -277,6 +257,7 @@ export const VoiceSearchButton: React.FC<VoiceSearchButtonProps> = ({
 interface VoiceRecipeButtonProps {
   recipe: any;
   className?: string;
+  size?: 'sm' | 'md';
 }
 
 /**
@@ -285,11 +266,11 @@ interface VoiceRecipeButtonProps {
  */
 export const VoiceRecipeButton: React.FC<VoiceRecipeButtonProps> = ({
   recipe,
-  className = ''
+  className = '',
+  size = 'md'
 }) => {
   const { currentLanguageCode, t } = useLanguage();
   const [isSpeaking, setIsSpeaking] = useState(false);
-  const [unavailableNotice, setUnavailableNotice] = useState<string | null>(null);
   const itemKey = 'recipe-' + (recipe.recipeId || recipe.foodId);
 
   useEffect(() => {
@@ -301,22 +282,13 @@ export const VoiceRecipeButton: React.FC<VoiceRecipeButtonProps> = ({
       }
     });
 
-    const unsubUnavailable = voiceService.subscribeVoiceUnavailable(() => {
-      if (isSpeaking || voiceService.getActiveSpeakerKey() === itemKey) {
-        setUnavailableNotice(t('voice.notAvailable', 'Voice is not available for this language on this device.'));
-        setTimeout(() => setUnavailableNotice(null), 4000);
-      }
-    });
-
     return () => {
       unsubSpeaking();
-      unsubUnavailable();
     };
-  }, [itemKey, isSpeaking, t]);
+  }, [itemKey]);
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setUnavailableNotice(null);
     if (isSpeaking) {
       voiceService.stopSpeaking();
       setIsSpeaking(false);
@@ -355,12 +327,86 @@ export const VoiceRecipeButton: React.FC<VoiceRecipeButtonProps> = ({
           </>
         )}
       </button>
-      {unavailableNotice && (
-        <div className="absolute top-full mt-2 left-0 z-50 px-3 py-1.5 bg-[#BA1A1A] text-white text-xs rounded-lg shadow-lg whitespace-nowrap animate-fade-in">
-          {unavailableNotice}
-        </div>
-      )}
     </div>
   );
 };
+
+interface VoiceSchemeButtonProps {
+  scheme: any;
+  className?: string;
+  size?: 'sm' | 'md';
+}
+
+/**
+ * 🔊 Accessible Voice Button for Government Welfare Schemes
+ * Reads scheme title, objective, eligibility criteria, and key benefits in the user's selected language.
+ */
+export const VoiceSchemeButton: React.FC<VoiceSchemeButtonProps> = ({
+  scheme,
+  className = '',
+  size = 'md'
+}) => {
+  const { currentLanguageCode, t } = useLanguage();
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const itemKey = 'scheme-' + (scheme.id || scheme.scheme_id || scheme.title);
+
+  useEffect(() => {
+    const unsubSpeaking = voiceService.subscribeSpeaking((speaking, activeKey) => {
+      if (!speaking || activeKey !== itemKey) {
+        setIsSpeaking(false);
+      } else if (speaking && activeKey === itemKey) {
+        setIsSpeaking(true);
+      }
+    });
+
+    return () => {
+      unsubSpeaking();
+    };
+  }, [itemKey]);
+
+  const handleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (isSpeaking) {
+      voiceService.stopSpeaking();
+      setIsSpeaking(false);
+    } else {
+      voiceService.stopSpeaking();
+      setIsSpeaking(true);
+      voiceService.speakScheme(scheme, currentLanguageCode, () => {
+        setIsSpeaking(false);
+      });
+    }
+  };
+
+  const labels = VOICE_LABELS[currentLanguageCode] || VOICE_LABELS.en;
+  const sizeClasses = size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-xs font-bold';
+
+  return (
+    <div className="relative inline-flex items-center">
+      <button
+        type="button"
+        onClick={handleClick}
+        className={`inline-flex items-center gap-1.5 rounded-full transition cursor-pointer shadow-xs ${
+          isSpeaking
+            ? 'bg-[#BA1A1A] text-white hover:bg-[#93000A] animate-pulse ring-2 ring-red-400'
+            : 'bg-[#423329] hover:bg-[#2C211A] text-white'
+        } ${sizeClasses} ${className}`}
+        title={isSpeaking ? t('voice.stop', 'Stop') : t('voice.listenScheme', 'Listen to Scheme')}
+      >
+        {isSpeaking ? (
+          <>
+            <Square className="w-3.5 h-3.5 fill-current text-white" />
+            <span>🔇 {labels.stop}</span>
+          </>
+        ) : (
+          <>
+            <Volume2 className="w-3.5 h-3.5 text-[#BBA58F]" />
+            <span>🔊 {labels.listen}</span>
+          </>
+        )}
+      </button>
+    </div>
+  );
+};
+
 

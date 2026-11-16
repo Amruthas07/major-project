@@ -21,6 +21,7 @@ import { RegionalRecipe } from '../data/regional_recipes_db';
 import { DualFoodName, DualText } from '../services/language_service';
 import { FoodOrderingSection } from './FoodOrderingSection';
 import { useAppContext } from '../context/AppContext';
+import { VoiceRecipeButton } from './VoiceButton';
 
 interface FoodDetailModalProps {
   recipe: RegionalRecipe | null;
@@ -70,9 +71,12 @@ export const FoodDetailModal: React.FC<FoodDetailModalProps> = ({
           
           {/* Header Titles */}
           <div>
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[#523D35] uppercase tracking-wider">
-              <MapPin className="w-3.5 h-3.5 text-[#523D35]" />
-              <span>{recipe.city ? `${recipe.city}, ` : ''}{recipe.state} • {recipe.region} India</span>
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-[#523D35] uppercase tracking-wider">
+                <MapPin className="w-3.5 h-3.5 text-[#523D35]" />
+                <span>{recipe.city ? `${recipe.city}, ` : ''}{recipe.state} • {recipe.region} India</span>
+              </div>
+              <VoiceRecipeButton recipe={recipe} size="sm" />
             </div>
             <DualFoodName
               foodName={recipe.traditionalName}

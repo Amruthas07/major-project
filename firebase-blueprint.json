@@ -64,12 +64,69 @@
         "aiSummary": { "type": "object" }
       },
       "required": ["userId", "reportName", "hospitalName", "reportDate", "reportType"]
+    },
+    "CalendarRecord": {
+      "title": "Daily Health Calendar Record",
+      "description": "Daily maternal health record including meals, weight, hydration, activities, appointments, and personal notes",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "weightKg": { "type": "number" },
+        "weightDeltaKg": { "type": "number" },
+        "waterIntakeMl": { "type": "number" },
+        "meals": { "type": "object" },
+        "activities": { "type": "object" },
+        "appointments": { "type": "array" },
+        "personalNotes": { "type": "string" },
+        "gestationalWeek": { "type": "number" },
+        "trimester": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "date"]
+    },
+    "UserMealSchedule": {
+      "title": "User Meal Schedule",
+      "description": "Customizable daily meal reminder schedule for the pregnant mother",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "schedule": { "type": "object" },
+        "timezone": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "schedule"]
+    },
+    "DailyMealLog": {
+      "title": "Daily Meal Log",
+      "description": "Daily meal logs with photo analysis, scheduled and actual timestamps, macros, and completion statuses",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "meals": { "type": "array" },
+        "dailyTotals": { "type": "object" },
+        "completionCount": { "type": "number" }
+      },
+      "required": ["userId", "date", "meals"]
     }
   },
   "firestore": {
     "/users/{uid}": {
       "schema": "User",
       "description": "The user's maternal profile and location details"
+    },
+    "/users/{uid}/calendar_records/{date}": {
+      "schema": "CalendarRecord",
+      "description": "Daily health, meals, weight, hydration, activities and pregnancy notes"
+    },
+    "/users/{uid}/meal_schedules/{scheduleId}": {
+      "schema": "UserMealSchedule",
+      "description": "User's customizable daily meal reminder schedules"
+    },
+    "/daily_meal_logs/{userId_date}": {
+      "schema": "DailyMealLog",
+      "description": "User's daily meal logs with photo analysis and nutritional summaries"
     },
     "/appointments_data/{uid}": {
       "schema": "object",

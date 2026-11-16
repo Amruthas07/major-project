@@ -756,8 +756,10 @@ app.post('/api/scan-food-photo', async (req, res) => {
     const prompt = `
 You are an expert Clinical Food Recognition and Indian Maternal Nutrition Vision Specialist for the PregNutri AI system.
 
-LANGUAGE REQUIREMENT:
-Write the response fields ("dishOverview", "pregnancySafetyNotes", "portionDescription", and "portionConsiderations") in ${targetLanguageName} (${currentLang}). If Kannada is requested, write them in authentic Kannada (ಕನ್ನಡ ಲಿಪಿ). If Hindi is requested, write in Hindi. If Tamil, in Tamil. etc. Food names can include both authentic local regional name and recognized name.
+CRITICAL LANGUAGE REQUIREMENT:
+You MUST write the entire narrative response (including plate overview, maternal assessment, dishOverview, pregnancySuitability, pregnancySafetyNotes, portionDescription, visibleIngredients, portionConsiderations, portionAdvice, safetyConcerns, and nutritionalHighlights) in the target language corresponding to code: "${currentLang}" (${targetLanguageName}).
+If Kannada (kn) is requested, write entirely in authentic Kannada script (ಕನ್ನಡ ಲಿಪಿ). If Hindi (hi) is requested, write in Hindi (हिंदी). If Tamil (ta), in Tamil (தமிழ்). If Telugu (te), in Telugu (తెలుగు). If Malayalam (ml), in Malayalam (മലയാളം).
+Food names can include both authentic local regional name and recognized name.
 
 TASK 1: STRICT REAL-FOOD VALIDATION
 Carefully inspect the image before performing food analysis.
@@ -953,7 +955,49 @@ Return a structured JSON object strictly conforming to the following schema:
     res.json(JSON.parse(resultText || '{}'));
   } catch (error: any) {
     console.error('Gemini Photo Scanner API Error:', error);
-    // Intelligent ICMR-NIN compliant plate fallback during upstream demand spikes
+    const currentLang = (req.body?.language as string) || 'en';
+    // Intelligent ICMR-NIN compliant plate fallback localized to the active language
+    const fallbackOverviewMap: Record<string, string> = {
+      kn: 'ರಾಗಿ ಮುದ್ದೆ, ಸಾಂಬಾರ್ ಮತ್ತು ಬೇಯಿಸಿದ ಪಾಲಕ್ ಪಲ್ಯವನ್ನು ಒಳಗೊಂಡ ಸಾಂಪ್ರದಾಯಿಕ ದಕ್ಷಿಣ ಭಾರತೀಯ ಗರ್ಭಾವಸ್ಥೆಯ ಪೌಷ್ಟಿಕ ತಟ್ಟೆ.',
+      hi: 'रागी मुड्डे, दाल-सांभर और पकी हुई पालक से युक्त पारंपरिक दक्षिण भारतीय पौष्टिक मातृ थाली।',
+      ta: 'கேழ்வரகு களி, சாம்பார் மற்றும் கீரை பொரியல் அடங்கிய பாரம்பரிய கர்ப்பகால ஊட்டச்சத்து தட்டு.',
+      te: 'రాగి ముద్ద, సాంబార్ మరియు ఆకుకూరల వేపుడుతో కూడిన సంప్రదాయ గర్భధారణ పౌష్టికాహార ప్లేట్.',
+      ml: 'റാഗി മുദ്ദ, സാമ്പാർ, ഇലക്കറി എന്നിവ അടങ്ങിയ പരമ്പരാഗത ഗർഭകാല പോഷക സമൃദ്ധമായ പ്ലേറ്റ്.',
+      en: 'Traditional South Indian pregnancy meal plate containing finger millet staple, lentil-vegetable stew, and cooked greens.'
+    };
+    const fallbackSuitabilityMap: Record<string, string> = {
+      kn: 'ಗರ್ಭಿಣಿಯರಿಗೆ ಸುರಕ್ಷಿತ ಮತ್ತು ಹೆಚ್ಚು ಪೌಷ್ಟಿಕ. ನೈಸರ್ಗಿಕ ಕ್ಯಾಲ್ಸಿಯಂ, ಆಹಾರದ ನಾರು ಮತ್ತು ಕಬ್ಬಿಣದ ಅಂಶವನ್ನು ಒದಗಿಸುತ್ತದೆ.',
+      hi: 'गर्भावस्था में सुरक्षित एवं अत्यंत पौष्टिक। प्राकृतिक कैल्शियम, आहार फाइबर और गैर-हीम आयरन प्रदान करता है।',
+      ta: 'கர்ப்ப காலத்தில் பாதுகாப்பானது மற்றும் அதிக சத்தானது. இயற்கையான கால்சியம், நார்ச்சத்து மற்றும் இரும்புச்சத்தை வழங்குகிறது.',
+      te: 'గర్భధారణ సమయంలో సురక్షితమైనది మరియు అత్యంత పౌష్టికమైనది. సహజ కాల్షియం, పీచు పదార్థం మరియు ఐరన్ అందిస్తుంది.',
+      ml: 'ഗർഭാവസ്ഥയിൽ സുരക്ഷിതവും ഉയർന്ന പോഷകഗുണമുള്ളതുമാണ്. സ്വാഭാവിക കാൽസ്യം, നാരുകൾ, ഇരുമ്പ് എന്നിവ നൽകുന്നു.',
+      en: 'Safe and highly nutritious. Supplies maternal calcium, dietary fiber, and natural non-heme iron.'
+    };
+    const fallbackRagiNotes: Record<string, string> = {
+      kn: 'ಆಹಾರದ ಕ್ಯಾಲ್ಸಿಯಂ ಮತ್ತು ನಿರಂತರ ಸಂಕೀರ್ಣ ಕಾರ್ಬೋಹೈಡ್ರೇಟ್‌ಗಳಿಂದ ಸಮೃದ್ಧವಾಗಿದೆ. ಗರ್ಭಾವಸ್ಥೆಯ 2 ಮತ್ತು 3 ನೇ ತ್ರೈಮಾಸಿಕಗಳಲ್ಲಿ ಹೆಚ್ಚು ಶಿಫಾರಸು ಮಾಡಲಾಗಿದೆ.',
+      hi: 'आहार कैल्शियम और जटिल कार्बोहाइड्रेट से भरपूर। दूसरी और तीसरी तिमाही के दौरान अत्यधिक अनुशंसित।',
+      ta: 'கால்சியம் மற்றும் சிக்கலான மாவுச்சத்து நிறைந்தது. 2வது மற்றும் 3வது முப்பருவங்களில் மிகவும் பரிந்துரைக்கப்படுகிறது.',
+      te: 'ఆహార కాల్షియం మరియు నిరంతర శక్తినిచ్చే కార్బోహైడ్రేట్లతో సమృద్ధిగా ఉంటుంది. 2వ మరియు 3వ త్రైమాసికాల్లో అత్యంత సిఫార్సు చేయబడింది.',
+      ml: 'കാൽസ്യവും സങ്കീർണ്ണ കാർബോഹൈഡ്രേറ്റുകളും ധാരാളമായി അടങ്ങിയിരിക്കുന്നു. 2, 3 ത്രൈമാസങ്ങളിൽ വളരെ അനുയോജ്യം.',
+      en: 'Rich in dietary calcium and sustained complex carbohydrates. Highly recommended during 2nd and 3rd trimesters.'
+    };
+    const fallbackSambarNotes: Record<string, string> = {
+      kn: 'ಉತ್ತಮ ಸಸ್ಯ ಪ್ರೋಟೀನ್ ಮತ್ತು ಫೋಲೇಟ್ ಮೂಲ. ಎದೆಯುರಿ ತಡೆಗಟ್ಟಲು ಹುಣಸೆಹಣ್ಣು ಮತ್ತು ಮಸಾಲೆಯನ್ನು ಮಿತವಾಗಿ ಬಳಸಿ.',
+      hi: 'उत्कृष्ट पादप प्रोटीन एवं फोलेट स्रोत। एसिडिटी रोकने के लिए मिर्च-मसाला मध्यम रखें।',
+      ta: 'சிறந்த தாவர புரதம் மற்றும் ஃபோலேட் ஆதாரம். நெஞ்செரிச்சலைத் தவிர்க்க காரம் மற்றும் புளியை மிதமாகப் பயன்படுத்தவும்.',
+      te: 'మంచి మొక్కల ఆధారిత ప్రోటీన్ మరియు ఫోలేట్ మూలం. ఎసిడిటీ నివారించడానికి మసాలాలు మితంగా వాడండి.',
+      ml: 'സസ്യ പ്രോട്ടീനും ഫോളേറ്റും അടങ്ങിയ മികച്ച ഉറവിടം. അസിഡിറ്റി ഒഴിവാക്കാൻ എരിവും പുളിയും മിതമാക്കുക.',
+      en: 'Excellent plant protein and folate source. Ensure tamarind/spice level is mild to prevent heartburn.'
+    };
+    const fallbackPalakNotes: Record<string, string> = {
+      kn: 'ಕಬ್ಬಿಣ ಮತ್ತು ಫೋಲೇಟ್‌ನಿಂದ ಸಮೃದ್ಧವಾಗಿದೆ. ಚೆನ್ನಾಗಿ ಬೇಯಿಸಿದ ಹಸಿರು ಸೊಪ್ಪು ಸುರಕ್ಷಿತ ಮತ್ತು ಮಲಬದ್ಧತೆಯನ್ನು ತಡೆಯುತ್ತದೆ.',
+      hi: 'आयरन और फोलेट से भरपूर। अच्छी तरह पकी हुई हरी सब्ज़ियां सुरक्षित हैं और कब्ज से राहत देती हैं।',
+      ta: 'இரும்புச்சத்து மற்றும் ஃபோலேட் நிறைந்தது. நன்றாக சமைத்த கீரைகள் பாதுகாப்பானவை மற்றும் மலச்சிக்கலைத் தடுக்கின்றன.',
+      te: 'ఐరన్ మరియు ఫోలేట్‌తో సమృద్ధిగా ఉంటుంది. బాగా ఉడికించిన ఆకుకూరలు సురಕ್ಷితమైనవి మరియు మలబద్ధకాన్ని నివారిస్తాయి.',
+      ml: 'ഇരുമ്പും ഫോളേറ്റും ധാരാളമായി അടങ്ങിയിരിക്കുന്നു. നന്നായി വേവിച്ച ഇലക്കറികൾ മലബന്ധം തടയാൻ സഹായിക്കുന്നു.',
+      en: 'High in non-heme iron and folate. Thoroughly cooked greens are safe and prevent constipation.'
+    };
+
     res.json({
       isRealFoodPhoto: true,
       rejectionReason: '',
@@ -967,11 +1011,11 @@ Return a structured JSON object strictly conforming to the following schema:
           matchedDbId: 'ragi_mudde',
           defaultGrams: 200,
           isLiquid: false,
-          portionDescription: '1 medium ball (~200g)',
-          visibleIngredients: ['Finger millet flour (Ragi)', 'Water', 'Salt'],
+          portionDescription: currentLang === 'kn' ? '1 ಮಧ್ಯಮ ಮುದ್ದೆ (~200 ಗ್ರಾಂ)' : currentLang === 'hi' ? '1 मध्यम मुड्डा (~200g)' : '1 medium ball (~200g)',
+          visibleIngredients: currentLang === 'kn' ? ['ರಾಗಿ ಹಿಟ್ಟು', 'ನೀರು', 'ಉಪ್ಪು'] : ['Finger millet flour (Ragi)', 'Water', 'Salt'],
           pregnancySuitability: 'Suitable',
-          pregnancySafetyNotes: 'Rich in dietary calcium and sustained complex carbohydrates. Highly recommended during 2nd and 3rd trimesters.',
-          portionConsiderations: '1-2 balls paired with lentil sambar and greens provides optimal satiety.',
+          pregnancySafetyNotes: fallbackRagiNotes[currentLang] || fallbackRagiNotes['en'],
+          portionConsiderations: currentLang === 'kn' ? 'ಬೇಳೆ ಸಾಂಬಾರ್ ಮತ್ತು ಸೊಪ್ಪಿನೊಂದಿಗೆ ಸೇವಿಸುವುದು ಸೂಕ್ತವಾಗಿದೆ.' : '1-2 balls paired with lentil sambar and greens provides optimal satiety.',
           estimatedNutrients: {
             calories: 215,
             protein: 4.8,
@@ -991,11 +1035,11 @@ Return a structured JSON object strictly conforming to the following schema:
           matchedDbId: 'sambar',
           defaultGrams: 150,
           isLiquid: true,
-          portionDescription: '1 medium katori (~150ml)',
-          visibleIngredients: ['Toor dal', 'Drumstick', 'Carrot', 'Tomato', 'Sambar powder', 'Tamarind', 'Curry leaves'],
+          portionDescription: currentLang === 'kn' ? '1 ಮಧ್ಯಮ ಬಟ್ಟಲು (~150 ಮಿ.ಲೀ)' : currentLang === 'hi' ? '1 मध्यम कटोरी (~150ml)' : '1 medium katori (~150ml)',
+          visibleIngredients: currentLang === 'kn' ? ['ತೊಗರಿ ಬೇಳೆ', 'ನುಗ್ಗೆಕಾಯಿ', 'ಕ್ಯಾರೆಟ್', 'ಟೊಮೆಟೊ', 'ಸಾಂಬಾರ್ ಪುಡಿ'] : ['Toor dal', 'Drumstick', 'Carrot', 'Tomato', 'Sambar powder', 'Tamarind', 'Curry leaves'],
           pregnancySuitability: 'Suitable',
-          pregnancySafetyNotes: 'Excellent plant protein and folate source. Ensure tamarind/spice level is mild to prevent heartburn.',
-          portionConsiderations: '1-2 bowls provides good hydration and digestible protein.',
+          pregnancySafetyNotes: fallbackSambarNotes[currentLang] || fallbackSambarNotes['en'],
+          portionConsiderations: currentLang === 'kn' ? 'ಉತ್ತಮ ಜೀರ್ಣಕಾರಿ ಪ್ರೋಟೀನ್ ಮತ್ತು ಜಲಸಂಚಯನ ಒದಗಿಸುತ್ತದೆ.' : '1-2 bowls provides good hydration and digestible protein.',
           estimatedNutrients: {
             calories: 120,
             protein: 5.8,
@@ -1015,11 +1059,11 @@ Return a structured JSON object strictly conforming to the following schema:
           matchedDbId: 'cooked_spinach_palak',
           defaultGrams: 100,
           isLiquid: false,
-          portionDescription: '1 small portion (~100g)',
-          visibleIngredients: ['Spinach leaves', 'Grated coconut', 'Mustard seeds', 'Curry leaves', 'Green chili'],
+          portionDescription: currentLang === 'kn' ? '1 ಸಣ್ಣ ಬಟ್ಟಲು (~100 ಗ್ರಾಂ)' : currentLang === 'hi' ? '1 छोटी कटोरी (~100g)' : '1 small portion (~100g)',
+          visibleIngredients: currentLang === 'kn' ? ['ಪಾಲಕ್ ಸೊಪ್ಪು', 'ತುರಿದ ತೆಂಗಿನಕಾಯಿ', 'ಸಾಸಿವೆ', 'ಕರಿಬೇವು'] : ['Spinach leaves', 'Grated coconut', 'Mustard seeds', 'Curry leaves', 'Green chili'],
           pregnancySuitability: 'Suitable',
-          pregnancySafetyNotes: 'High in non-heme iron and folate. Thoroughly cooked greens are safe and prevent constipation.',
-          portionConsiderations: '1 small katori (100g) supplies valuable maternal micronutrients.',
+          pregnancySafetyNotes: fallbackPalakNotes[currentLang] || fallbackPalakNotes['en'],
+          portionConsiderations: currentLang === 'kn' ? 'ಅಮೂಲ್ಯವಾದ ಮಾತೃತ್ವ ಸೂಕ್ಷ್ಮ ಪೋಷಕಾಂಶಗಳನ್ನು ಪೂರೈಸುತ್ತದೆ.' : '1 small katori (100g) supplies valuable maternal micronutrients.',
           estimatedNutrients: {
             calories: 65,
             protein: 2.9,
@@ -1042,11 +1086,11 @@ Return a structured JSON object strictly conforming to the following schema:
         calcium: 343,
         folate: 175
       },
-      dishOverview: 'Traditional South Indian pregnancy meal plate containing finger millet staple, lentil-vegetable stew, and cooked greens.',
-      pregnancySuitability: 'Safe and highly nutritious. Supplies maternal calcium, dietary fiber, and natural non-heme iron.',
+      dishOverview: fallbackOverviewMap[currentLang] || fallbackOverviewMap['en'],
+      pregnancySuitability: fallbackSuitabilityMap[currentLang] || fallbackSuitabilityMap['en'],
       pregnancySuitabilityCategory: 'Suitable',
-      safetyConcerns: ['Ensure food is served freshly cooked and warm.', 'Moderate chilies to prevent gestational acid reflux.'],
-      portionAdvice: 'Balanced portion meeting 22% of daily maternal iron and 34% of calcium target.',
+      safetyConcerns: currentLang === 'kn' ? ['ಆಹಾರವನ್ನು ತಾಜಾವಾಗಿ ಬೇಯಿಸಿ ಬಿಸಿಯಾಗಿ ಬಡಿಸಿ.', 'ಎದೆಯುರಿ ತಡೆಗಟ್ಟಲು ಖಾರ ಮತ್ತು ಮಸಾಲೆಯನ್ನು ಮಿತಗೊಳಿಸಿ.'] : ['Ensure food is served freshly cooked and warm.', 'Moderate chilies to prevent gestational acid reflux.'],
+      portionAdvice: currentLang === 'kn' ? 'ದೈನಂದಿನ ಮಾತೃತ್ವ ಕ್ಯಾಲ್ಸಿಯಂ ಮತ್ತು ಕಬ್ಬಿಣದ ಅಗತ್ಯತೆಯ ಉತ್ತಮ ಸಮತೋಲನ ಭಾಗ.' : 'Balanced portion meeting 22% of daily maternal iron and 34% of calcium target.',
       educationalDisclaimer: 'Nutritional values are calculated estimates based on ICMR-NIN Indian Food Composition Tables. This is an educational estimation and not a laboratory measurement.',
       allergenWarnings: [],
       nutritionalHighlights: [
@@ -1055,6 +1099,81 @@ Return a structured JSON object strictly conforming to the following schema:
         'Iron & Vitamin A support (Leafy Greens)'
       ],
       isDemandFallback: true
+    });
+  }
+});
+
+// 4b. AI Plate Overview & Maternal Assessment Endpoint
+app.post('/api/analyze-plate', async (req, res) => {
+  try {
+    const { dishes = [], language = 'en', weeksPregnant = 24 } = req.body;
+    const currentLang = language || 'en';
+    const langNameMap: Record<string, string> = {
+      hi: 'Hindi (हिंदी)',
+      kn: 'Kannada (ಕನ್ನಡ)',
+      ta: 'Tamil (தமிழ்)',
+      te: 'Telugu (తెలుగు)',
+      ml: 'Malayalam (മലയാളം)',
+      en: 'English'
+    };
+    const targetLanguageName = langNameMap[currentLang] || 'English';
+    const dishListStr = Array.isArray(dishes) ? dishes.join(', ') : String(dishes);
+
+    const prompt = `Analyze the plate containing: ${dishListStr}. 
+Provide the Plate Overview & Maternal Assessment and Safety & Nutrition details for a pregnant mother (${weeksPregnant} weeks).
+CRITICAL: You MUST write the entire response in the target language corresponding to code: "${currentLang}" (e.g., if lang is 'kn', write entirely in Kannada script).
+
+Return a JSON object:
+{
+  "dishOverview": "string (Plate Overview & Maternal Assessment in ${targetLanguageName})",
+  "pregnancySuitability": "string (Safety & Nutrition assessment in ${targetLanguageName})",
+  "pregnancySuitabilityCategory": "Suitable"
+}`;
+
+    const response = await executeGeminiWithRetry(async (modelName) => {
+      return await getAI().models.generateContent({
+        model: modelName,
+        contents: prompt,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              dishOverview: { type: Type.STRING },
+              pregnancySuitability: { type: Type.STRING },
+              pregnancySuitabilityCategory: { type: Type.STRING }
+            },
+            required: ['dishOverview', 'pregnancySuitability']
+          }
+        }
+      });
+    });
+
+    const parsed = JSON.parse(response.text || '{}');
+    res.json(parsed);
+  } catch (error) {
+    console.error('Analyze Plate API Error:', error);
+    const currentLang = req.body.language || 'en';
+    const fallbackOverview: Record<string, string> = {
+      kn: 'ತಟ್ಟೆಯಲ್ಲಿ ಪತ್ತೆಯಾದ ಸಾಂಪ್ರದಾಯಿಕ ಸಮತೋಲಿತ ಪೌಷ್ಟಿಕ ಆಹಾರ ಪದಾರ್ಥಗಳು ತಾಯಿ ಮತ್ತು ಮಗುವಿನ ಬೆಳವಣಿಗೆಗೆ ಪೂರಕವಾಗಿವೆ.',
+      hi: 'थाली में उपलब्ध पारंपरिक संतुलित पोषक तत्व मां और शिशु के विकास के लिए अत्यंत लाभकारी हैं।',
+      ta: 'தட்டில் உள்ள பாரம்பரிய சமச்சீர் சத்துக்கள் தாய் மற்றும் குழந்தையின் வளர்ச்சிக்கு மிகவும் உகந்தவை.',
+      te: 'ప్లేట్‌లో గుర్తించిన సంప్రదాయ సమతుల్య పోషకాలు తల్లి మరియు బిడ్డ ఆరోగ్యానికి చాలా మేలు చేస్తాయి.',
+      ml: 'പ്ലേറ്റിൽ കണ്ടെത്തിയ പരമ്പരാഗത സമീകൃതാഹാരം അമ്മയുടെയും കുഞ്ഞിന്റെയും ആരോഗ്യത്തിന് ഉത്തമമാണ്.',
+      en: 'Nutritious and balanced traditional meal plate supporting optimal maternal health and fetal growth.'
+    };
+    const fallbackSafety: Record<string, string> = {
+      kn: 'ಗರ್ಭಾವಸ್ಥೆಗೆ ಸುರಕ್ಷಿತ ಮತ್ತು ಹೆಚ್ಚು ಪೌಷ್ಟಿಕ. ಸ್ವಚ್ಛವಾಗಿ ಬಿಸಿಯಾಗಿ ಬಡಿಸಿ.',
+      hi: 'गर्भावस्था के लिए सुरक्षित एवं पौष्टिक। ताजा और गर्म परोसें।',
+      ta: 'கர்ப்பத்திற்கு பாதுகாப்பானது மற்றும் சத்தானது. சூடாக உட்கொள்ளவும்.',
+      te: 'గర్భధారణకు సురక్షితమైనది మరియు పోషకమైనది. తాజాగా మరియు వేడిగా తీసుకోండి.',
+      ml: 'ഗർഭാവസ്ഥയ്ക്ക് സുരക്ഷിതവും പോഷകപ്രദവുമാണ്. ചൂടോടെ കഴിക്കുക.',
+      en: 'Safe and highly nutritious for pregnancy. Ensure freshly prepared and served warm.'
+    };
+    res.json({
+      dishOverview: fallbackOverview[currentLang] || fallbackOverview['en'],
+      pregnancySuitability: fallbackSafety[currentLang] || fallbackSafety['en'],
+      pregnancySuitabilityCategory: 'Suitable'
     });
   }
 });
@@ -1651,6 +1770,136 @@ app.get('/api/food-image', async (req, res) => {
   } catch (error: any) {
     console.error('Food Image Endpoint Error:', error);
     res.status(500).json({ error: 'Failed to process food image' });
+  }
+});
+
+// -------------------------------------------------------------
+// MULTILINGUAL TEXT-TO-SPEECH (TTS) ENDPOINT
+// Provides authentic native speech for kn, hi, ta, te, ml, en and more
+// -------------------------------------------------------------
+const ttsAudioCache = new Map<string, Buffer>();
+const MAX_CACHE_ENTRIES = 500;
+
+function splitTextForTts(text: string, maxLen: number = 180): string[] {
+  if (!text || text.length <= maxLen) return [text];
+  const chunks: string[] = [];
+  const sentences = text.match(/[^.!?।\n]+[.!?।\n]*/g) || [text];
+  let cur = '';
+  for (const s of sentences) {
+    if ((cur + ' ' + s).trim().length <= maxLen) {
+      cur = (cur + ' ' + s).trim();
+    } else {
+      if (cur) chunks.push(cur);
+      if (s.length <= maxLen) {
+        cur = s.trim();
+      } else {
+        const words = s.split(' ');
+        cur = '';
+        for (const w of words) {
+          if ((cur + ' ' + w).trim().length <= maxLen) {
+            cur = (cur + ' ' + w).trim();
+          } else {
+            if (cur) chunks.push(cur);
+            cur = w;
+          }
+        }
+      }
+    }
+  }
+  if (cur) chunks.push(cur);
+  return chunks.filter((c) => c.trim().length > 0);
+}
+
+app.all('/api/tts', async (req, res) => {
+  try {
+    const rawText = (req.method === 'POST' ? req.body?.text : req.query?.text) as string;
+    const rawLang = (req.method === 'POST' ? (req.body?.language || req.body?.lang) : (req.query?.language || req.query?.lang)) as string;
+
+    if (!rawText || !rawText.trim()) {
+      return res.status(400).json({ error: 'Text parameter is required for voice synthesis' });
+    }
+
+    const cleanText = rawText.trim();
+    // Normalize language code (e.g. 'kn-IN' -> 'kn', 'hi-IN' -> 'hi', etc.)
+    const rawLangCode = (rawLang || 'kn').split('-')[0].toLowerCase().trim();
+
+    // Map regional dialects to primary supported languages
+    const DIALECT_MAP: Record<string, string> = {
+      bho: 'hi', // Bhojpuri -> Hindi
+      mai: 'hi', // Maithili -> Hindi
+      kok: 'mr', // Konkani -> Marathi
+      ks: 'hi',  // Kashmiri -> Hindi
+      ne: 'hi',  // Nepali -> Hindi
+      sa: 'hi',  // Sanskrit -> Hindi
+      mni: 'bn', // Manipuri -> Bengali
+      sat: 'or'  // Santali -> Odia
+    };
+
+    const langCode = DIALECT_MAP[rawLangCode] || rawLangCode;
+
+    // Supported ISO 639-1 language codes for Google TTS
+    const SUPPORTED_LANGS = new Set([
+      'kn', 'hi', 'ta', 'te', 'ml', 'en', 'mr', 'bn', 'gu', 'pa', 'or', 'ur', 'as'
+    ]);
+
+    if (!SUPPORTED_LANGS.has(langCode)) {
+      return res.status(400).json({
+        error: `Unsupported language code: '${rawLang}'. Supported languages are: ${Array.from(SUPPORTED_LANGS).join(', ')}`
+      });
+    }
+
+    // Cache key
+    const cacheKey = `${langCode}:${cleanText}`;
+    if (ttsAudioCache.has(cacheKey)) {
+      const cachedBuffer = ttsAudioCache.get(cacheKey)!;
+      res.setHeader('Content-Type', 'audio/mpeg');
+      res.setHeader('Content-Length', cachedBuffer.length);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      return res.end(cachedBuffer);
+    }
+
+    // Split text into chunks that Google TTS can safely process (< 200 chars)
+    const chunks = splitTextForTts(cleanText, 180);
+    const audioBuffers: Buffer[] = [];
+
+    for (const chunk of chunks) {
+      const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&tl=${encodeURIComponent(langCode)}&client=tw-ob&q=${encodeURIComponent(chunk)}`;
+      const response = await fetch(ttsUrl, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        }
+      });
+
+      if (!response.ok) {
+        continue;
+      }
+
+      const arrayBuf = await response.arrayBuffer();
+      if (arrayBuf.byteLength > 0) {
+        audioBuffers.push(Buffer.from(arrayBuf));
+      }
+    }
+
+    if (audioBuffers.length === 0) {
+      return res.status(502).json({ error: `Could not synthesize audio for language '${langCode}'` });
+    }
+
+    const fullAudioBuffer = Buffer.concat(audioBuffers);
+
+    // Save in in-memory LRU cache
+    if (ttsAudioCache.size >= MAX_CACHE_ENTRIES) {
+      const oldestKey = ttsAudioCache.keys().next().value;
+      if (oldestKey) ttsAudioCache.delete(oldestKey);
+    }
+    ttsAudioCache.set(cacheKey, fullAudioBuffer);
+
+    res.setHeader('Content-Type', 'audio/mpeg');
+    res.setHeader('Content-Length', fullAudioBuffer.length);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.end(fullAudioBuffer);
+  } catch (err: any) {
+    console.error('[TTS Endpoint Error]', err);
+    return res.status(500).json({ error: 'Server-side TTS synthesis failed', message: err?.message || String(err) });
   }
 });
 

@@ -52,6 +52,8 @@ import { normalizeDietPreference, isFoodEligibleForDiet, validateFoodAdditionFor
 import { Maternal3DArt } from './Maternal3DArt';
 import { MaternalFood3DVisual } from './MaternalFood3DVisual';
 import { resolveMealVisual, getCategoryArtType } from '../utils/meal_image_resolver';
+import { MealPlannerNutritionCharts } from './charts';
+
 
 export const MealPlannerView: React.FC = () => {
   const {
@@ -502,6 +504,13 @@ export const MealPlannerView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Interactive Meal & Nutrient Distribution Charts */}
+      <MealPlannerNutritionCharts
+        meals={meals.filter((m) => m.day === selectedDay) as any}
+        dayNutrition={dayNutrition}
+        trimesterRdaTargets={trimesterRdaTargets}
+      />
 
       {/* 3. The 5 Maternal Meal Interval Sections */}
       <div className="space-y-6">

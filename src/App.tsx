@@ -23,7 +23,9 @@ import { WaterReminderAlertNotification } from './components/WaterReminderAlertN
 import { AiAssistantChatbot } from './components/AiAssistantChatbot';
 import { InspirationalBackground } from './components/InspirationalBackground';
 import { ExpectantMotherArt } from './components/ExpectantMotherArt';
+import { SpeechToastNotice } from './components/SpeechToastNotice';
 import { useAppContext } from './context/AppContext';
+import { useLanguage } from './services/language_service';
 import { voiceService } from './services/voice_service';
 
 import {
@@ -65,7 +67,19 @@ export default function App() {
     setIsSosModalOpen
   } = useAppContext();
 
+  const { t } = useLanguage();
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+
+  // Ensure speech synthesis voices are loaded asynchronously when the app initializes (browser quirk)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      const loadVoices = () => {
+        window.speechSynthesis.getVoices();
+      };
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+  }, []);
 
   // Automatically cancel all active voice speech whenever user switches navigation tabs or closes dialogs
   useEffect(() => {
@@ -107,13 +121,35 @@ export default function App() {
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onLogout={logout}
           onOpenSos={() => setIsSosModalOpen(true)}
+          activeTab={activeTab}
+          onNavigateTab={(tab) => setActiveTab(tab as NavTabId)}
         />
 
-        {/* 2. Top Horizontal 8-Tab Navigation Bar */}
-        <MainNavigation activeTab={activeTab} onSelectTab={(tab) => setActiveTab(tab)} />
-
-        {/* 3. Primary Module Layout Container */}
+        {/* 2. Primary Module Layout Container (Navigation consolidated into Dashboard Quick Access) */}
         <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+          {/* Breadcrumb back to Dashboard for subpages */}
+          {isAuthenticated && activeTab !== 'dashboard' && (
+            <div className="mb-5 flex items-center justify-between bg-white/80 backdrop-blur-md px-4 py-3 rounded-2xl border border-[#959D90]/35 shadow-xs">
+              <button
+                type="button"
+                onClick={() => setActiveTab('dashboard')}
+                className="inline-flex items-center gap-2.5 text-xs font-black text-[#523D35] hover:text-[#223030] transition cursor-pointer group"
+                title="Return to Main Dashboard"
+              >
+                <span className="w-7 h-7 rounded-xl bg-[#523D35] text-[#EFEFE9] flex items-center justify-center font-bold text-sm group-hover:scale-105 transition-transform shadow-2xs">
+                  ←
+                </span>
+                <span>
+                  {t('dashboard.backToDashboard', 'Back to Dashboard')}
+                </span>
+              </button>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-1 rounded-full uppercase tracking-wider hidden sm:inline">
+                  PregNutri AI Maternal Services
+                </span>
+              </div>
+            </div>
+          )}
           {!isAuthenticated ? (
             <div className="flex flex-col items-center justify-center py-16 text-center max-w-xl mx-auto backdrop-blur-[15px] saturate-[180%] bg-white/70 p-8 sm:p-10 rounded-3xl border border-white/60 shadow-2xl animate-in fade-in relative overflow-hidden">
               <div className="w-32 h-36 sm:w-40 sm:h-44 mb-3 relative flex items-center justify-center">
@@ -280,6 +316,9 @@ export default function App() {
 
       {/* 12. Floating AI Assistant Chatbot Panel & Persistent Launcher */}
       <AiAssistantChatbot />
+
+      {/* 13. Multilingual Speech Toast Notice */}
+      <SpeechToastNotice />
       </div>
     </div>
   );

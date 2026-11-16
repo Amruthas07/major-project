@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslation } from '../i18n/translations';
-import { Sparkles, ShieldCheck, Eye, EyeOff } from 'lucide-react';
+import { Sparkles, ShieldCheck } from 'lucide-react';
 
 export interface NutritionData {
   calories: number;
@@ -28,7 +28,6 @@ export interface NutritionCardsProps {
 
 export default function NutritionCards({ nutritionData, targets, lang = 'en' }: NutritionCardsProps) {
   const { t } = useTranslation(lang);
-  const [showVisualReference, setShowVisualReference] = useState(false);
 
   const cards = [
     {
@@ -113,46 +112,16 @@ export default function NutritionCards({ nutritionData, targets, lang = 'en' }: 
             <h2 className="text-xl sm:text-2xl font-black text-[#223030] tracking-tight">
               {t('todaysNutrition')}
             </h2>
-            <span className="text-[10px] px-2.5 py-0.5 bg-[#523D35] text-[#EFEFE9] rounded-full font-bold uppercase tracking-wider">
+            <span className="text-[10px] px-2.5 py-0.5 bg-[#523D35] text-[#EFEFE9] rounded-full font-bold uppercase tracking-wider shadow-2xs">
               3D Daily Target
             </span>
           </div>
-          <p className="text-xs sm:text-sm text-[#523D35] font-semibold mt-0.5">
-            {t('calculatedFromMeals')}
-          </p>
         </div>
-        <div className="flex items-center gap-3 text-xs font-bold text-[#523D35]">
-          <button
-            type="button"
-            onClick={() => setShowVisualReference((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 hover:bg-white border border-[#959D90]/40 text-[#523D35] text-xs font-semibold shadow-2xs transition cursor-pointer"
-          >
-            {showVisualReference ? <EyeOff className="w-3.5 h-3.5 text-[#523D35]" /> : <Eye className="w-3.5 h-3.5 text-[#523D35]" />}
-            <span>{showVisualReference ? 'Hide Visual Guide' : 'Visual Guide'}</span>
-          </button>
-          <div className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-[#523D35]">
-            <ShieldCheck className="w-4 h-4 text-[#523D35]" />
-            <span>ICMR-NIN Guidelines</span>
-          </div>
+        <div className="flex items-center gap-1.5 text-xs font-bold text-[#523D35]">
+          <ShieldCheck className="w-4 h-4 text-[#523D35]" />
+          <span>ICMR-NIN Guidelines</span>
         </div>
       </div>
-
-      {/* Visual Reference Guide from Uploaded Dashboard Image */}
-      {showVisualReference && (
-        <div className="mb-6 rounded-2xl overflow-hidden border border-[#959D90]/40 bg-white p-3 shadow-sm animate-in fade-in duration-200">
-          <div className="flex items-center justify-between mb-2 px-1">
-            <span className="text-xs font-extrabold text-[#523D35] uppercase tracking-wider">
-              ICMR-NIN Daily Nutrition Reference Dashboard
-            </span>
-            <span className="text-[11px] text-[#959D90]">Reference Guide</span>
-          </div>
-          <img
-            src="/assets/aistudio/image_5b0c25da.png"
-            alt="ICMR-NIN Maternal Nutrition Target Reference"
-            className="w-full h-auto rounded-xl object-contain max-h-[300px] border border-[#959D90]/20"
-          />
-        </div>
-      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {cards.map((item) => {

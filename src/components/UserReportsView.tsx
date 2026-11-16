@@ -27,6 +27,8 @@ import { voiceService } from '../services/voice_service';
 import { getLocalDateString, getLocalTodayDateString, getDateForDayOfWeekInCurrentWeek } from '../utils/date_utils';
 import { LoggedMealRecord } from '../types';
 import { NavTabId } from './MainNavigation';
+import { ReportsInteractiveCharts } from './charts';
+import { MaternalHealthCalendar } from './MaternalHealthCalendar';
 
 interface UserReportsViewProps {
   onNavigateTab: (tab: NavTabId) => void;
@@ -46,7 +48,10 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
     trimesterRdaTargets
   } = useAppContext();
 
-  const { language, t } = useLanguage();
+  const { language, currentLanguageCode, t } = useLanguage();
+
+  // Top-level Sub-Tab in Reports View: 'reports' | 'calendar'
+  const [activeReportsSubTab, setActiveReportsSubTab] = useState<'reports' | 'calendar'>('reports');
 
   // Report Period Selection
   const [reportType, setReportType] = useState<ReportType>('weekly');
@@ -420,12 +425,45 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
       language
     );
 
-    voiceService.speak(spokenText, language);
+    voiceService.speak(
+      spokenText,
+      language,
+      () => setIsSpeaking(false),
+      () => setIsSpeaking(true),
+      'report-summary'
+    );
   };
 
   const handlePrint = () => {
     window.print();
   };
+
+  // Structured daily report metrics for interactive charts
+  const reportsDaysData = useMemo(() => {
+    return periodDaysList.map((dayStr) => {
+      const dayMeals = periodMeals.filter((m) => m.date === dayStr);
+      const dayCal = dayMeals.reduce((acc, m) => acc + (m.nutrients.calories || 0), 0);
+      const dayProt = dayMeals.reduce((acc, m) => acc + (m.nutrients.protein || 0), 0);
+      const dayCarbs = dayMeals.reduce((acc, m) => acc + (m.nutrients.carbohydrates || (m.nutrients as any).carbs || 0), 0);
+      const dayFat = dayMeals.reduce((acc, m) => acc + (m.nutrients.fat || 0), 0);
+      const dayWater = dailyWaterLogs[dayStr] || 0;
+
+      const dateObj = new Date(dayStr + 'T00:00:00');
+      const dayLabel = dateObj.toLocaleDateString(currentLanguageCode === 'kn' ? 'kn-IN' : currentLanguageCode === 'hi' ? 'hi-IN' : 'en-IN', { weekday: 'short' });
+
+      return {
+        dateStr: dayStr,
+        dayLabel,
+        calories: Math.round(dayCal),
+        protein: Math.round(dayProt),
+        carbs: Math.round(dayCarbs),
+        fat: Math.round(dayFat),
+        waterMl: dayWater,
+        mealsCount: dayMeals.length,
+        hasData: dayMeals.length > 0 || dayWater > 0
+      };
+    });
+  }, [periodDaysList, periodMeals, dailyWaterLogs, currentLanguageCode]);
 
   // Location string strictly read-only from profile
   const locationString = [
@@ -439,8 +477,43 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
 
   return (
     <div id="user-reports-page" className="space-y-6 animate-in fade-in duration-300 pb-12">
-      {/* 1. Header Bar with Actions */}
-      <div className="bg-[#FFFFFF] rounded-2xl p-5 sm:p-6 border border-[#BBA58F]/40 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Top-level Sub-tab Navigation for Reports Page */}
+      <div className="bg-[#FFFFFF] p-1.5 rounded-2xl border border-[#BBA58F]/40 shadow-xs flex items-center gap-2 print:hidden">
+        <button
+          type="button"
+          id="reports-subtab-clinical"
+          onClick={() => setActiveReportsSubTab('reports')}
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            activeReportsSubTab === 'reports'
+              ? 'bg-[#223030] text-white shadow-xs'
+              : 'text-[#523D35] hover:bg-[#EFEFE9] hover:text-[#223030]'
+          }`}
+        >
+          <FileBarChart2 className="w-4 h-4" />
+          <span>{t('reports.tabReports', 'Nutrition & Clinical Reports')}</span>
+        </button>
+
+        <button
+          type="button"
+          id="reports-subtab-calendar"
+          onClick={() => setActiveReportsSubTab('calendar')}
+          className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            activeReportsSubTab === 'calendar'
+              ? 'bg-[#223030] text-white shadow-xs'
+              : 'text-[#523D35] hover:bg-[#EFEFE9] hover:text-[#223030]'
+          }`}
+        >
+          <Calendar className="w-4 h-4 text-[#DDA74F]" />
+          <span>{t('reports.tabCalendar', 'My Calendar')}</span>
+        </button>
+      </div>
+
+      {activeReportsSubTab === 'calendar' ? (
+        <MaternalHealthCalendar />
+      ) : (
+        <>
+          {/* 1. Header Bar with Actions */}
+          <div className="bg-[#FFFFFF] rounded-2xl p-5 sm:p-6 border border-[#BBA58F]/40 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 text-xs font-semibold text-[#523D35] mb-1">
             <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8D9CD]/50 text-[#523D35] font-bold">
@@ -1041,123 +1114,14 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
             </div>
           </div>
 
-          {/* 8. Daily Trends Visualizer (when >= 2 days of records exist) */}
-          {recordedDaysCount >= 2 ? (
-            <div className="bg-[#FFFFFF] rounded-2xl p-5 sm:p-6 border border-[#BBA58F]/40 shadow-xs space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-bold text-[#223030] flex items-center gap-2">
-                    <FileBarChart2 className="w-5 h-5 text-[#523D35]" />
-                    {t('reports.dailyTrends', 'Daily Activity Trends')}
-                  </h3>
-                  <p className="text-xs text-[#959D90] mt-0.5">
-                    {trendMetric === 'calories'
-                      ? 'Comparing daily recorded calories across the selected period. Unlogged days clearly show "--".'
-                      : 'Comparing daily recorded hydration (water in ml) across the selected period. Unlogged days clearly show "--".'}
-                  </p>
-                </div>
+          {/* 8. Interactive Activity & Health Trends */}
+          <ReportsInteractiveCharts
+            daysData={reportsDaysData}
+            weightRecords={weightRecords}
+            targetCalories={trimesterRdaTargets.calories}
+            targetWaterMl={trimesterRdaTargets.waterMl || 3000}
+          />
 
-                {/* Trend Metric Toggle */}
-                <div className="inline-flex p-1 bg-[#EFEFE9] rounded-xl border border-[#BBA58F]/30 self-start sm:self-auto shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setTrendMetric('calories')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      trendMetric === 'calories'
-                        ? 'bg-[#FFFFFF] text-[#223030] shadow-xs'
-                        : 'text-[#523D35] hover:text-[#223030]'
-                    }`}
-                  >
-                    🔥 Calories
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTrendMetric('water')}
-                    className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      trendMetric === 'water'
-                        ? 'bg-[#FFFFFF] text-[#223030] shadow-xs'
-                        : 'text-[#523D35] hover:text-[#223030]'
-                    }`}
-                  >
-                    💧 Water (ml)
-                  </button>
-                </div>
-              </div>
-
-              {/* Trend Chart */}
-              <div className="pt-3 overflow-x-auto no-scrollbar">
-                <div className="min-w-[420px] flex items-end justify-between gap-2 h-44 border-b border-[#BBA58F]/30 pb-2">
-                  {periodDaysList.map((dayStr) => {
-                    const dayMeals = periodMeals.filter((m) => m.date === dayStr);
-                    const dayCal = dayMeals.reduce((acc, m) => acc + (m.nutrients.calories || 0), 0);
-                    const dayWater = dailyWaterLogs[dayStr] || 0;
-
-                    const dateObj = new Date(dayStr + 'T00:00:00');
-                    const dayLabel = dateObj.toLocaleDateString(undefined, { weekday: 'short' });
-                    const dateNum = dateObj.getDate();
-
-                    if (trendMetric === 'calories') {
-                      const hasMeals = dayMeals.length > 0;
-                      const maxCal = 2800;
-                      const barHeightPct = hasMeals ? Math.min(100, Math.max(15, Math.round((dayCal / maxCal) * 100))) : 0;
-
-                      return (
-                        <div key={dayStr} className="flex-1 flex flex-col items-center justify-end h-full group">
-                          {hasMeals ? (
-                            <div className="w-full flex flex-col items-center">
-                              <span className="text-[10px] font-bold text-[#223030] mb-1 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                                {dayCal} kcal
-                              </span>
-                              <div
-                                className="w-full max-w-[36px] bg-[#523D35] hover:bg-[#223030] rounded-t-lg transition-all"
-                                style={{ height: `${barHeightPct}%` }}
-                              />
-                            </div>
-                          ) : (
-                            <div className="w-full max-w-[36px] h-6 border-2 border-dashed border-[#959D90]/40 rounded-t-lg flex items-center justify-center">
-                              <span className="text-[8px] text-[#959D90]">--</span>
-                            </div>
-                          )}
-                          <span className="text-[10px] font-bold text-[#223030] mt-2 block">{dayLabel}</span>
-                          <span className="text-[9px] text-[#959D90] block">{dateNum}</span>
-                        </div>
-                      );
-                    } else {
-                      const hasWater = typeof dailyWaterLogs[dayStr] === 'number' && dailyWaterLogs[dayStr] > 0;
-                      const maxWater = 3000;
-                      const barHeightPct = hasWater ? Math.min(100, Math.max(15, Math.round((dayWater / maxWater) * 100))) : 0;
-
-                      return (
-                        <div key={dayStr} className="flex-1 flex flex-col items-center justify-end h-full group">
-                          {hasWater ? (
-                            <div className="w-full flex flex-col items-center">
-                              <span className="text-[10px] font-bold text-[#223030] mb-1 opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                                {(dayWater / 1000).toFixed(1)}L
-                              </span>
-                              <div
-                                className="w-full max-w-[36px] bg-[#959D90] hover:bg-[#223030] rounded-t-lg transition-all"
-                                style={{ height: `${barHeightPct}%` }}
-                              />
-                            </div>
-                          ) : (
-                            <div className="w-full max-w-[36px] h-6 border-2 border-dashed border-[#959D90]/40 rounded-t-lg flex items-center justify-center">
-                              <span className="text-[8px] text-[#959D90]">--</span>
-                            </div>
-                          )}
-                          <span className="text-[10px] font-bold text-[#223030] mt-2 block">{dayLabel}</span>
-                          <span className="text-[9px] text-[#959D90] block">{dateNum}</span>
-                        </div>
-                      );
-                    }
-                  })}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="bg-[#EFEFE9]/60 rounded-2xl p-4 border border-[#BBA58F]/30 text-center text-xs text-[#523D35]">
-              💡 Log meals or water on 2 or more days in this period to unlock daily comparative trend charts.
-            </div>
-          )}
 
           {/* Regional Foods & Food Categories Breakdown */}
           {(regionalFoodsList.length > 0 || categoryDistribution.length > 0) && (
@@ -1278,6 +1242,8 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
             </p>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

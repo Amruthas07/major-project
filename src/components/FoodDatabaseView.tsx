@@ -11,6 +11,7 @@ import { RegionalRecipeDetailModal } from './RegionalRecipeDetailModal';
 import { checkFoodAllergies } from '../utils/allergy_checker';
 import { FoodAlternativeModal } from './FoodAlternativeModal';
 import { FoodOrderingModal } from './FoodOrderingModal';
+import { MacronutrientPieChart } from './FoodAnalysis';
 import {
   Search,
   CheckCircle2,
@@ -67,6 +68,7 @@ export const FoodDatabaseView: React.FC = () => {
 
   const { t, isEnglish, currentLanguageCode, tCategory, tIngredient } = useLanguage();
   const [searchQuery, setSearchQuery] = useState('');
+  const [selectedRegion, setSelectedRegion] = useState<string>('All');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedSafety, setSelectedSafety] = useState<string>('All');
   const [selectedCuisine, setSelectedCuisine] = useState<string>('All');
@@ -357,6 +359,40 @@ export const FoodDatabaseView: React.FC = () => {
     'Snacks & Soups'
   ];
 
+  const SIX_REGIONS = [
+    { id: 'All', name: 'All 6 Regions', countKey: 'All' },
+    { id: 'Karnataka', name: 'Karnataka (ಕರ್ನಾಟಕ)', countKey: 'Karnataka' },
+    { id: 'Tamil Nadu', name: 'Tamil Nadu (தமிழ்நாடு)', countKey: 'Tamil Nadu' },
+    { id: 'Kerala', name: 'Kerala (കേരളം)', countKey: 'Kerala' },
+    { id: 'Andhra Pradesh', name: 'Andhra Pradesh (ఆంధ్రప్రదేశ్)', countKey: 'Andhra Pradesh' },
+    { id: 'Telangana', name: 'Telangana (తెలంగాణ)', countKey: 'Telangana' },
+    { id: 'Puducherry', name: 'Puducherry (புதுச்சேரி)', countKey: 'Puducherry' }
+  ];
+
+  const regionalFoodCounts = useMemo(() => {
+    const counts: Record<string, number> = {
+      All: 0,
+      Karnataka: 0,
+      'Tamil Nadu': 0,
+      Kerala: 0,
+      'Andhra Pradesh': 0,
+      Telangana: 0,
+      Puducherry: 0
+    };
+    const validRegions = ['Karnataka', 'Tamil Nadu', 'Kerala', 'Andhra Pradesh', 'Telangana', 'Puducherry'];
+    KAGGLE_PROCESSED_FOOD_DATABASE.forEach(item => {
+      let inAny = false;
+      validRegions.forEach(reg => {
+        if (isMatchingState(item.state, reg)) {
+          counts[reg] = (counts[reg] || 0) + 1;
+          inAny = true;
+        }
+      });
+      if (inAny) counts.All++;
+    });
+    return counts;
+  }, []);
+
   const cuisines = [
     'All',
     'Karnataka',
@@ -375,10 +411,13 @@ export const FoodDatabaseView: React.FC = () => {
   const filteredAndRankedFoods = useMemo(() => {
     let list = [...KAGGLE_PROCESSED_FOOD_DATABASE];
 
-    // 1. Strict State-Based Food Isolation (Data-Processing Level):
-    // Read state from userProfile (source of truth) or globalLocation
-    const userActiveState = userProfile?.state || globalLocation?.state || 'Karnataka';
-    list = list.filter((item) => isMatchingState(item.state, userActiveState));
+    // 1. Strict Regional Isolation across the 6 Supported Regions:
+    const VALID_SIX = ['Karnataka', 'Tamil Nadu', 'Kerala', 'Andhra Pradesh', 'Telangana', 'Puducherry'];
+    if (selectedRegion !== 'All') {
+      list = list.filter((item) => isMatchingState(item.state, selectedRegion));
+    } else {
+      list = list.filter((item) => VALID_SIX.some(reg => isMatchingState(item.state, reg)));
+    }
 
     // 2. Strict Diet Preference filtering:
     // The user selects diet preference once inside Edit Profile.
@@ -492,6 +531,7 @@ export const FoodDatabaseView: React.FC = () => {
     return list;
   }, [
     searchQuery,
+    selectedRegion,
     selectedCategory,
     selectedSafety,
     selectedCuisine,
@@ -581,6 +621,46 @@ export const FoodDatabaseView: React.FC = () => {
               <MapPin className="w-3.5 h-3.5 text-[#BBA58F]" />
               <span>Prioritize {globalLocation.state || 'Local'} Cuisines</span>
             </button>
+          </div>
+        </div>
+
+        {/* Strict 6-Region Food Filter Pills */}
+        <div className="pt-2 border-t border-[#959D90]/30 space-y-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-black uppercase tracking-wider text-[#523D35] flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#523D35]" />
+              <span>Select Region (Strict 6 Regions Isolation):</span>
+            </span>
+            <span className="text-[10px] font-semibold text-[#523D35]">
+              Active: <strong className="text-[#223030]">{selectedRegion === 'All' ? 'All 6 Regions' : selectedRegion}</strong>
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {SIX_REGIONS.map((reg) => {
+              const isSelected = selectedRegion === reg.id;
+              const count = regionalFoodCounts[reg.id] || 0;
+              return (
+                <button
+                  key={reg.id}
+                  type="button"
+                  onClick={() => setSelectedRegion(reg.id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
+                    isSelected
+                      ? 'bg-[#223030] text-[#EFEFE9] shadow-xs ring-2 ring-[#523D35]/40'
+                      : 'bg-[#EFEFE9] text-[#523D35] hover:bg-[#BBA58F]/30 border border-[#959D90]/40'
+                  }`}
+                >
+                  <span>{reg.name}</span>
+                  <span
+                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
+                      isSelected ? 'bg-[#523D35] text-[#E8D9CD]' : 'bg-[#E8D9CD] text-[#523D35]'
+                    }`}
+                  >
+                    {count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -981,295 +1061,247 @@ export const FoodDatabaseView: React.FC = () => {
       </div>
       )}
 
-      {/* 4. Complete Food Details & Real Recipe Inspection Modal */}
-      {activeModalFood && (() => {
-        const recipe = getModalRecipeDetails(activeModalFood);
+      {/* 4. Complete Food Details & Nutritional Breakdown Modal */}
+      {activeModalFood && (
+        <div 
+          className="fixed inset-0 z-50 bg-[#223030]/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overscroll-contain animate-in fade-in"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              voiceService.stopSpeaking();
+              setActiveModalFood(null);
+            }
+          }}
+        >
+          <div className="bg-[#EFEFE9] border border-[#959D90] rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto overscroll-contain p-5 sm:p-7 shadow-2xl space-y-5">
+            {/* Hero Image Banner with Verified Attribution */}
+            <div className="relative -mx-5 sm:-mx-7 -mt-5 sm:-mt-7 h-48 sm:h-56 overflow-hidden rounded-t-3xl bg-black">
+              <VerifiedFoodImage
+                src={activeModalFood.image || activeModalFood.imageUrl}
+                alt={activeModalFood.name}
+                dishName={activeModalFood.name}
+                isVegetarian={activeModalFood.isVegetarian}
+                className="w-full h-full object-cover"
+                aspectRatio="auto"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none" />
 
-        return (
-          <div className="fixed inset-0 z-50 bg-[#223030]/70 backdrop-blur-xs flex items-center justify-center p-4">
-            <div className="bg-[#EFEFE9] border border-[#959D90] rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 sm:p-8 shadow-2xl space-y-6 animate-in fade-in">
-              {/* Hero Image Banner with Verified Attribution */}
-              <div className="relative -mx-6 sm:-mx-8 -mt-6 sm:-mt-8 h-52 sm:h-64 overflow-hidden rounded-t-3xl bg-black group">
-                <VerifiedFoodImage
-                  src={activeModalFood.image || activeModalFood.imageUrl}
-                  alt={activeModalFood.name}
-                  dishName={activeModalFood.name}
-                  isVegetarian={activeModalFood.isVegetarian}
-                  className="w-full h-full object-cover"
-                  aspectRatio="auto"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none" />
-
-                {/* Diet Type Badge */}
-                <div className="absolute top-4 left-4 z-10">
-                  {getFoodDietType(activeModalFood) === 'vegetarian' ? (
-                    <span className="inline-flex items-center gap-1.5 bg-[#0E5838] text-white text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-lg">
-                      <Leaf className="w-3.5 h-3.5 text-emerald-200" />
-                      <span>{t('diet.vegetarian') || 'VEGETARIAN'}</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 bg-[#8B1D1D] text-white text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-lg">
-                      <Utensils className="w-3.5 h-3.5 text-rose-200" />
-                      <span>{t('diet.nonVegetarian') || 'NON-VEGETARIAN'}</span>
-                    </span>
-                  )}
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveModalFood(null)}
-                  className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition cursor-pointer z-10"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+              {/* Diet Type Badge */}
+              <div className="absolute top-4 left-4 z-10">
+                {getFoodDietType(activeModalFood) === 'vegetarian' ? (
+                  <span className="inline-flex items-center gap-1.5 bg-[#0E5838] text-white text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-lg">
+                    <Leaf className="w-3.5 h-3.5 text-emerald-200" />
+                    <span>{t('diet.vegetarian') || 'VEGETARIAN'}</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 bg-[#8B1D1D] text-white text-xs font-black uppercase tracking-wider px-3 py-1 rounded-full shadow-lg">
+                    <Utensils className="w-3.5 h-3.5 text-rose-200" />
+                    <span>{t('diet.nonVegetarian') || 'NON-VEGETARIAN'}</span>
+                  </span>
+                )}
               </div>
 
-              {/* Modal Header */}
-              <div className="flex items-start justify-between gap-4 border-b border-[#959D90]/30 pb-4">
-                <div>
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                        activeModalFood.safetyLevel === 'Avoid'
-                          ? 'bg-[#523D35] text-[#EFEFE9]'
-                          : activeModalFood.safetyLevel === 'Safe in Moderation'
-                          ? 'bg-[#BBA58F] text-[#223030]'
-                          : 'bg-[#223030] text-[#EFEFE9]'
-                      }`}
-                    >
-                      ✓ {activeModalFood.safetyLevel} in Pregnancy
-                    </span>
-                    <span className="text-xs font-bold text-[#523D35]">
-                      {activeModalFood.cuisine} Cuisine
-                    </span>
-                  </div>
+              <button
+                type="button"
+                onClick={() => {
+                  voiceService.stopSpeaking();
+                  setActiveModalFood(null);
+                }}
+                className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/60 hover:bg-black/80 text-white flex items-center justify-center transition cursor-pointer z-10"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-                  {/* ALLERGY ALERT IN MODAL */}
-                  {(() => {
-                    const modalAllergy = checkFoodAllergies(activeModalFood, userProfile?.allergies || []);
-                    if (!modalAllergy.hasAllergy) return null;
-                    return (
-                      <div className="bg-[#523D35] text-[#EFEFE9] p-3 rounded-2xl text-xs flex items-start gap-2.5 border border-[#BBA58F]/50 shadow-xs mb-3">
-                        <AlertTriangle className="w-4 h-4 text-[#BBA58F] shrink-0 mt-0.5" />
-                        <div className="space-y-0.5">
-                          <span className="font-extrabold uppercase tracking-wider text-[10px] block text-[#BBA58F]">
-                            ⚠️ ALLERGY ALERT
-                          </span>
-                          <p className="text-[11px] leading-relaxed text-[#E8D9CD]">
-                            This food contains <span className="font-black text-white">{modalAllergy.matchedAllergens.join(', ')}</span>, which is listed in your allergy profile.
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <DualFoodName
-                      foodName={activeModalFood.name}
-                      regionalName={activeModalFood.regionalName}
-                      className="text-xl sm:text-2xl font-black text-[#223030]"
-                      miniClassName="text-sm font-semibold text-[#523D35] mt-0.5"
-                    />
-                  </div>
-                  <div className="flex items-center gap-3 pt-1 flex-wrap">
-                    <VoiceListenButton food={activeModalFood} variant="modal" />
-                    <span className="text-xs text-[#523D35] font-medium">
-                      Standard Serving: {activeModalFood.servingSize || '1 Serving (~150g)'}
-                    </span>
-                  </div>
+            {/* Modal Header */}
+            <div className="flex items-start justify-between gap-4 border-b border-[#959D90]/30 pb-4">
+              <div className="space-y-1.5 flex-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
+                      activeModalFood.safetyLevel === 'Avoid'
+                        ? 'bg-[#523D35] text-[#EFEFE9]'
+                        : activeModalFood.safetyLevel === 'Safe in Moderation'
+                        ? 'bg-[#BBA58F] text-[#223030]'
+                        : 'bg-[#223030] text-[#EFEFE9]'
+                    }`}
+                  >
+                    ✓ {activeModalFood.safetyLevel} in Pregnancy
+                  </span>
+                  <span className="text-xs font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-0.5 rounded-md border border-[#959D90]/30 flex items-center gap-1">
+                    <MapPin className="w-3 h-3 text-[#523D35]" />
+                    {activeModalFood.state || activeModalFood.cuisine}
+                  </span>
+                  <span className="text-xs font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-0.5 rounded-md border border-[#959D90]/30">
+                    {tCategory(activeModalFood.category)}
+                  </span>
                 </div>
 
+                {/* ALLERGY ALERT IN MODAL */}
+                {(() => {
+                  const modalAllergy = checkFoodAllergies(activeModalFood, userProfile?.allergies || []);
+                  if (!modalAllergy.hasAllergy) return null;
+                  return (
+                    <div className="bg-[#523D35] text-[#EFEFE9] p-3 rounded-2xl text-xs flex items-start gap-2.5 border border-[#BBA58F]/50 shadow-xs">
+                      <AlertTriangle className="w-4 h-4 text-[#BBA58F] shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <span className="font-extrabold uppercase tracking-wider text-[10px] block text-[#BBA58F]">
+                          ⚠️ ALLERGY ALERT
+                        </span>
+                        <p className="text-[11px] leading-relaxed text-[#E8D9CD]">
+                          This food contains <span className="font-black text-white">{modalAllergy.matchedAllergens.join(', ')}</span>, which is listed in your allergy profile.
+                        </p>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <DualFoodName
+                    foodName={activeModalFood.name}
+                    regionalName={activeModalFood.regionalName}
+                    className="text-xl sm:text-2xl font-black text-[#223030]"
+                    miniClassName="text-sm font-semibold text-[#523D35] mt-0.5"
+                  />
+                </div>
+                <div className="flex items-center gap-3 pt-1 flex-wrap">
+                  <VoiceListenButton food={activeModalFood} variant="modal" />
+                  <span className="text-xs text-[#523D35] font-semibold bg-[#E8D9CD] px-2.5 py-1 rounded-lg border border-[#959D90]/30">
+                    Standard Serving: {activeModalFood.servingSize || '1 Serving (~150g)'}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Complete ICMR Nutrients Grid (8 core metrics: Calories, Protein, Carbs, Fat, Fibre, Iron, Calcium, Folate) */}
+            <div className="space-y-2">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#523D35] flex items-center gap-1.5">
+                <Database className="w-4 h-4 text-[#523D35]" />
+                <span>ICMR-NIN Food Composition Data (IFCT 2017)</span>
+              </h3>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.calories', 'Calories')}</span>
+                  <span className="text-base font-black text-[#223030]">{activeModalFood.calories}</span>
+                  <span className="text-[10px] text-[#523D35] block">kcal</span>
+                </div>
+                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.protein', 'Protein')}</span>
+                  <span className="text-base font-black text-[#223030]">{activeModalFood.protein}g</span>
+                  <span className="text-[10px] text-[#523D35] block">4 kcal/g</span>
+                </div>
+                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.carbs', 'Carbohydrates')}</span>
+                  <span className="text-base font-black text-[#223030]">{activeModalFood.carbohydrates || 0}g</span>
+                  <span className="text-[10px] text-[#523D35] block">4 kcal/g</span>
+                </div>
+                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.fat', 'Total Fat')}</span>
+                  <span className="text-base font-black text-[#223030]">{activeModalFood.fat || 0}g</span>
+                  <span className="text-[10px] text-[#523D35] block">9 kcal/g</span>
+                </div>
+                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.fiber', 'Dietary Fibre')}</span>
+                  <span className="text-base font-black text-[#223030]">{activeModalFood.fiber || 0}g</span>
+                  <span className="text-[10px] text-[#523D35] block">Fiber</span>
+                </div>
+                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.iron', 'Iron')}</span>
+                  <span className="text-base font-black text-[#223030]">{activeModalFood.iron}mg</span>
+                  <span className="text-[10px] text-[#523D35] block">Fe</span>
+                </div>
+                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.calcium', 'Calcium')}</span>
+                  <span className="text-base font-black text-[#223030]">{activeModalFood.calcium}mg</span>
+                  <span className="text-[10px] text-[#523D35] block">Ca</span>
+                </div>
+                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.folate', 'Folate (B9)')}</span>
+                  <span className="text-base font-black text-[#223030]">{activeModalFood.folate}µg</span>
+                  <span className="text-[10px] text-[#523D35] block">B9</span>
+                </div>
+              </div>
+            </div>
+
+            {/* DYNAMIC MACRONUTRIENT CALORIE-DISTRIBUTION DONUT CHART */}
+            <div className="bg-[#E8D9CD]/70 rounded-2xl p-4 sm:p-5 border border-[#959D90]/50">
+              <MacronutrientPieChart
+                proteinG={activeModalFood.protein || 0}
+                carbsG={activeModalFood.carbohydrates || 0}
+                fatG={activeModalFood.fat || 0}
+              />
+            </div>
+
+            {/* Maternal Health Benefits / Clinical Guidelines */}
+            <div className="bg-[#E8D9CD] rounded-2xl p-4 border border-[#959D90]/50 space-y-2">
+              <h3 className="text-xs font-bold text-[#223030] flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 text-[#523D35]" />
+                <span>Maternal Clinical Rationale &amp; Benefits</span>
+              </h3>
+              <p className="text-xs text-[#523D35] leading-relaxed">
+                {getFoodLocalizedDescription(activeModalFood, currentLanguageCode)}
+              </p>
+              {activeModalFood.tags && activeModalFood.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {activeModalFood.tags.map((t) => (
+                    <span
+                      key={t}
+                      className="px-2 py-0.5 rounded-md bg-[#EFEFE9] border border-[#959D90]/40 text-[10px] font-bold text-[#523D35]"
+                    >
+                      #{t}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Footer Actions: Find Alternative Food, Close, Add to Meal Plan */}
+            <div className="flex items-center justify-between flex-wrap gap-3 pt-3 border-t border-[#959D90]/30">
+              <button
+                type="button"
+                onClick={() => {
+                  const target = activeModalFood;
+                  voiceService.stopSpeaking();
+                  setActiveModalFood(null);
+                  setAlternativeTargetFood(target);
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-[#523D35] bg-[#E8D9CD] hover:bg-[#BBA58F]/30 border border-[#959D90]/40 flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#523D35]" />
+                <span>{t('food.findAlternative', 'Find Alternative Food')}</span>
+              </button>
+
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     voiceService.stopSpeaking();
                     setActiveModalFood(null);
                   }}
-                  className="w-8 h-8 rounded-full bg-[#E8D9CD] hover:bg-[#BBA58F]/40 text-[#223030] flex items-center justify-center transition cursor-pointer"
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-[#523D35] hover:bg-[#E8D9CD] transition cursor-pointer"
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-
-              {/* Complete ICMR Nutrients Grid */}
-              <div className="space-y-2">
-                <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#523D35] flex items-center gap-1.5">
-                  <Database className="w-4 h-4 text-[#523D35]" />
-                  <span>ICMR-NIN Food Composition Data (IFCT 2017)</span>
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
-                  <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                    <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.calories', 'Energy')}</span>
-                    <span className="text-base font-black text-[#223030]">{activeModalFood.calories}</span>
-                    <span className="text-[10px] text-[#523D35] block">kcal</span>
-                  </div>
-                  <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                    <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.protein', 'Protein')}</span>
-                    <span className="text-base font-black text-[#223030]">{activeModalFood.protein}g</span>
-                    <span className="text-[10px] text-[#523D35] block">{t('nutrient.protein', 'Protein')}</span>
-                  </div>
-                  <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                    <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.iron', 'Iron')}</span>
-                    <span className="text-base font-black text-[#223030]">{activeModalFood.iron}mg</span>
-                    <span className="text-[10px] text-[#523D35] block">Fe</span>
-                  </div>
-                  <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                    <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.calcium', 'Calcium')}</span>
-                    <span className="text-base font-black text-[#223030]">{activeModalFood.calcium}mg</span>
-                    <span className="text-[10px] text-[#523D35] block">Ca</span>
-                  </div>
-                  <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5 col-span-2 sm:col-span-1">
-                    <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.folate', 'Folate (B9)')}</span>
-                    <span className="text-base font-black text-[#223030]">{activeModalFood.folate}µg</span>
-                    <span className="text-[10px] text-[#523D35] block">B9</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Maternal Health Benefits / Clinical Guidelines */}
-              <div className="bg-[#E8D9CD] rounded-2xl p-4 border border-[#959D90]/50 space-y-2">
-                <h3 className="text-xs font-bold text-[#223030] flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-[#523D35]" />
-                  <span>Maternal Clinical Rationale &amp; Benefits</span>
-                </h3>
-                <p className="text-xs text-[#523D35] leading-relaxed">
-                  {getFoodLocalizedDescription(activeModalFood, currentLanguageCode)}
-                </p>
-                {activeModalFood.tags && activeModalFood.tags.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5 pt-1">
-                    {activeModalFood.tags.map((t) => (
-                      <span
-                        key={t}
-                        className="px-2 py-0.5 rounded-md bg-[#EFEFE9] border border-[#959D90]/40 text-[10px] font-bold text-[#523D35]"
-                      >
-                        #{t}
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Food Category, Region & Ingredients Section (Focused strictly on understanding the food) */}
-              <div className="bg-[#E8D9CD]/50 rounded-2xl p-4 sm:p-5 border border-[#959D90]/50 space-y-3">
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="bg-[#EFEFE9] p-2.5 rounded-xl border border-[#959D90]/30">
-                    <span className="text-[10px] text-[#523D35] font-bold block uppercase">
-                      {t('common.category', 'Category')}
-                    </span>
-                    <span className="font-bold text-[#223030] text-xs">
-                      {tCategory(activeModalFood.category)}
-                    </span>
-                  </div>
-                  <div className="bg-[#EFEFE9] p-2.5 rounded-xl border border-[#959D90]/30">
-                    <span className="text-[10px] text-[#523D35] font-bold block uppercase">
-                      {t('common.region', 'Region & State')}
-                    </span>
-                    <span className="font-bold text-[#223030] text-xs">
-                      {activeModalFood.state || activeModalFood.cuisine || 'Pan-India'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Ingredients of Food */}
-                {activeModalFood.ingredients && activeModalFood.ingredients.length > 0 && (
-                  <div className="space-y-2 pt-1">
-                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#223030] flex items-center justify-between">
-                      <span className="flex items-center gap-1.5">
-                        <Utensils className="w-3.5 h-3.5 text-[#523D35]" />
-                        <span>{t('recipe.ingredients', 'Ingredients')}</span>
-                      </span>
-                      <span className="text-[11px] font-normal text-[#523D35]">
-                        ({activeModalFood.ingredients.length} items)
-                      </span>
-                    </h4>
-                    <div className="flex flex-wrap gap-1.5 bg-[#EFEFE9] p-3 rounded-xl border border-[#959D90]/30">
-                      {activeModalFood.ingredients.map((ing, idx) => {
-                        const ingName = typeof ing === 'string' ? ing : (ing as any).name;
-                        return (
-                          <span
-                            key={idx}
-                            className="px-2.5 py-1 bg-[#E8D9CD] border border-[#959D90]/40 rounded-lg text-xs font-semibold text-[#223030]"
-                          >
-                            {tIngredient(ingName).primary}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {/* Recipe Link / Availability Status */}
-                <div className="pt-2 flex items-center justify-between flex-wrap gap-2 border-t border-[#959D90]/30">
-                  <span className="text-xs font-semibold text-[#523D35] flex items-center gap-1.5">
-                    <ChefHat className="w-4 h-4 text-[#523D35]" />
-                    <span>{t('recipe.recipe', 'Recipe Status')}:</span>
-                  </span>
-
-                  {recipe.regionalRecipe ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const targetRecipe = recipe.regionalRecipe;
-                        setActiveModalFood(null);
-                        setSelectedRecipeDetail(targetRecipe);
-                      }}
-                      className="px-3.5 py-1.5 rounded-xl bg-[#523D35] hover:bg-[#223030] text-[#EFEFE9] text-xs font-bold transition flex items-center gap-1.5 cursor-pointer shadow-2xs"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-[#BBA58F]" />
-                      <span>{t('recipe.viewFullRecipe', 'Open Recipe Page ↗')}</span>
-                    </button>
-                  ) : (
-                    <span className="text-xs font-medium text-[#523D35] bg-[#EFEFE9] px-2.5 py-1 rounded-lg border border-[#959D90]/30">
-                      {t('recipe.notAvailable', 'Recipe not available')}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Footer Actions (Focused strictly on food understanding and adding to plan; NO food-ordering or recipe actions) */}
-              <div className="flex items-center justify-between flex-wrap gap-3 pt-4 border-t border-[#959D90]/30">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = activeModalFood;
-                    setActiveModalFood(null);
-                    setAlternativeTargetFood(target);
-                  }}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-[#523D35] bg-[#E8D9CD] hover:bg-[#BBA58F]/30 border border-[#959D90]/40 flex items-center gap-1.5 transition cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-[#523D35]" />
-                  <span>{t('food.findAlternative', 'Find Alternative Food')}</span>
+                  {t('common.close', 'Close')}
                 </button>
 
-                <div className="flex items-center gap-2">
+                {activeModalFood.safetyLevel !== 'Avoid' && (
                   <button
                     type="button"
-                    onClick={() => setActiveModalFood(null)}
-                    className="px-4 py-2 rounded-xl text-xs font-bold text-[#523D35] hover:bg-[#E8D9CD] transition cursor-pointer"
+                    onClick={() => {
+                      const target = activeModalFood;
+                      voiceService.stopSpeaking();
+                      setActiveModalFood(null);
+                      openAddToPlanModal(target);
+                    }}
+                    className="px-5 py-2.5 rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 transition bg-[#223030] hover:bg-[#523D35] text-[#EFEFE9] cursor-pointer"
                   >
-                    {t('common.close', 'Close')}
+                    <Plus className="w-4 h-4 text-[#BBA58F]" />
+                    <span>{t('recipe.addToMealPlan', 'Add to Maternal Meal Plan')}</span>
                   </button>
-
-                  {activeModalFood.safetyLevel !== 'Avoid' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const target = activeModalFood;
-                        setActiveModalFood(null);
-                        openAddToPlanModal(target);
-                      }}
-                      className="px-5 py-2.5 rounded-xl text-xs font-black shadow-md flex items-center gap-1.5 transition bg-[#223030] hover:bg-[#523D35] text-[#EFEFE9] cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4 text-[#BBA58F]" />
-                      <span>{t('recipe.addToMealPlan', 'Add to Maternal Meal Plan')}</span>
-                    </button>
-                  )}
-                </div>
+                )}
               </div>
             </div>
           </div>
-        );
-      })()}
+        </div>
+      )}
 
       {/* Food Alternative Modal */}
       <FoodAlternativeModal

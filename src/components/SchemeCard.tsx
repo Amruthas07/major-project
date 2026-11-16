@@ -1,6 +1,7 @@
 import React from 'react';
 import { WelfareScheme } from '../types';
 import { useLanguage } from '../services/language_service';
+import { VoiceSchemeButton } from './VoiceButton';
 
 export interface SchemeCardProps {
   scheme: WelfareScheme | {
@@ -123,15 +124,18 @@ export const SchemeCard: React.FC<SchemeCardProps> = ({ scheme }) => {
           </span>
         </div>
         
-        {/* Direct Working Portal Link */}
-        <a 
-          href={officialPortalUrl} 
-          target="_blank" 
-          rel="noopener noreferrer"
-          className="bg-[#423329] hover:bg-[#2C211A] text-white text-xs font-semibold px-4 py-2 rounded-full flex items-center gap-1.5 transition shadow-xs"
-        >
-          {t('schemes.officialPortal', 'Official Portal')} ↗
-        </a>
+        {/* Actions: Listen & Direct Working Portal Link */}
+        <div className="flex items-center gap-2">
+          <VoiceSchemeButton scheme={scheme} size="sm" />
+          <a 
+            href={officialPortalUrl} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="bg-[#423329] hover:bg-[#2C211A] text-white text-xs font-semibold px-4 py-2 rounded-full flex items-center gap-1.5 transition shadow-xs"
+          >
+            {t('schemes.officialPortal', 'Official Portal')} ↗
+          </a>
+        </div>
       </div>
 
       {/* Scheme Title */}

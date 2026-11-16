@@ -14,10 +14,15 @@ import {
   CheckCircle2,
   Sparkles,
   ArrowRight,
+  ArrowLeft,
   ShieldCheck,
   Building,
   Home,
-  Utensils
+  Utensils,
+  Stethoscope,
+  Pill,
+  Lock,
+  Info
 } from 'lucide-react';
 import { UserProfile, GlobalLocationState, PregnancyTrimester, IndianRegion } from '../types';
 import { GlobalLocationService } from '../services/global_location_service';
@@ -45,6 +50,36 @@ const COMMON_ALLERGIES = [
   'Sesame (Til)'
 ];
 
+const PREVIOUS_COMPLICATIONS_LIST = [
+  'None / Healthy previous delivery',
+  'Miscarriage / Pregnancy loss',
+  'Pre-eclampsia / High Blood Pressure',
+  'Gestational Diabetes',
+  'Preterm Birth (before 37 weeks)',
+  'Low Birth Weight (< 2.5 kg)',
+  'Hyperemesis Gravidarum (Severe Nausea)',
+  'Postpartum Hemorrhage'
+];
+
+const MEDICAL_CONDITIONS_LIST = [
+  { id: 'Gestational Diabetes', label: 'Gestational Diabetes / Pre-existing Diabetes' },
+  { id: 'Hypertension', label: 'High Blood Pressure / Hypertension' },
+  { id: 'Thyroid', label: 'Thyroid Disorder (Hypo / Hyperthyroid)' },
+  { id: 'Anemia', label: 'Maternal Anemia (Low Hemoglobin)' },
+  { id: 'PCOS', label: 'PCOS / PCOD' },
+  { id: 'Kidney Disease', label: 'Kidney Disease / Renal Condition' },
+  { id: 'Asthma', label: 'Asthma / Respiratory Condition' }
+];
+
+const PRESCRIBED_SUPPLEMENTS_LIST = [
+  'Folic Acid (B9)',
+  'Iron (IFA) Tablets',
+  'Calcium + Vitamin D3',
+  'Progesterone / Hormone Support',
+  'Low-Dose Aspirin',
+  'Omega-3 / DHA'
+];
+
 export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProps> = ({
   isOpen,
   initialName = '',
@@ -53,98 +88,148 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
   onSaveProfile,
   onClose
 }) => {
-  // Step indicator: 1 = Personal & Pregnancy, 2 = Location & Health
-  const [currentStep, setCurrentStep] = useState<1 | 2>(1);
-
-  // 1. Personal Details
   const { t } = useLanguage();
+
+  // 5-Step Wizard indicator
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+
+  // STEP 1: Basic Information & Physical Vitals
   const [fullName, setFullName] = useState(initialName || initialProfile?.name || '');
-  const [age, setAge] = useState<number>(initialProfile?.age || 27);
+  const [age, setAge] = useState<number>(initialProfile?.age || 26);
   const [mobileOrEmail, setMobileOrEmail] = useState(initialProfile?.mobileNumber || initialProfile?.email || initialEmailOrPhone || '');
+  const [heightCm, setHeightCm] = useState<number>(initialProfile?.heightCm || 160);
+  const [currentWeightKg, setCurrentWeightKg] = useState<number>(initialProfile?.currentWeightKg || 58.0);
+  const [prePregnancyWeightKg, setPrePregnancyWeightKg] = useState<number>(initialProfile?.prePregnancyWeightKg || 52.0);
+  const [pregnancyMonth, setPregnancyMonth] = useState<number>(initialProfile?.pregnancyMonth || 5);
+  const [weeksPregnant, setWeeksPregnant] = useState<number>(initialProfile?.weeksPregnant || 20);
+  const [dueDate, setDueDate] = useState<string>(() => {
+    if (initialProfile?.dueDate) return initialProfile.dueDate;
+    const d = new Date();
+    d.setDate(d.getDate() + 140);
+    return d.toISOString().split('T')[0];
+  });
+
+  // STEP 1 LOCATION (Cascading)
+  const allStates: StateData[] = GlobalLocationService.getInstance().getAllStates();
+  const [selectedState, setSelectedState] = useState<string>(initialProfile?.state || 'Karnataka');
+  const [districtsList, setDistrictsList] = useState<DistrictData[]>([]);
+  const [selectedDistrict, setSelectedDistrict] = useState<string>(initialProfile?.district || 'Mysuru');
+  const [taluksList, setTaluksList] = useState<TalukData[]>([]);
+  const [selectedTaluk, setSelectedTaluk] = useState<string>(initialProfile?.taluk || 'Nanjangud');
+  const [villagesList, setVillagesList] = useState<VillageTownData[]>([]);
+  const [selectedVillageOrTown, setSelectedVillageOrTown] = useState<string>(initialProfile?.village || 'Hullahalli');
+  const [customVillageInput, setCustomVillageInput] = useState<string>('');
+  const [isUsingCustomVillage, setIsUsingCustomVillage] = useState<boolean>(false);
+  const [pincode, setPincode] = useState<string>(initialProfile?.pincode || '571301');
+  const [isDetectingGps, setIsDetectingGps] = useState(false);
+  const [gpsSuccessNotice, setGpsSuccessNotice] = useState<string | null>(null);
+
+  // STEP 2: Pregnancy Information & History
+  const [isFirstPregnancy, setIsFirstPregnancy] = useState<boolean>(
+    initialProfile?.isFirstPregnancy ?? true
+  );
+  const [previousPregnanciesCount, setPreviousPregnanciesCount] = useState<number>(
+    initialProfile?.previousPregnanciesCount || 0
+  );
+  const [previousDeliveriesCount, setPreviousDeliveriesCount] = useState<number>(
+    initialProfile?.previousDeliveriesCount || 0
+  );
+  const [isFirstBaby, setIsFirstBaby] = useState<boolean>(
+    initialProfile?.isFirstBaby ?? true
+  );
+  const [previousDeliveryMethod, setPreviousDeliveryMethod] = useState<'Normal / Vaginal delivery' | 'Caesarean / C-section' | 'Assisted delivery' | 'None'>(
+    initialProfile?.previousDeliveryMethod || 'None'
+  );
+  const [previousComplications, setPreviousComplications] = useState<string[]>(
+    initialProfile?.previousComplications || []
+  );
+  const [pregnancyType, setPregnancyType] = useState<'Single pregnancy' | 'Twins' | 'Triplets or more'>(
+    initialProfile?.pregnancyType || 'Single pregnancy'
+  );
+
+  // STEP 3: Medical and Health Information
+  const [selectedMedicalConditions, setSelectedMedicalConditions] = useState<string[]>(
+    initialProfile?.medicalConditions || []
+  );
+  const [otherMedicalConditionsDescription, setOtherMedicalConditionsDescription] = useState<string>(
+    initialProfile?.otherMedicalConditionsDescription || ''
+  );
+  const [hasNoKnownConditions, setHasNoKnownConditions] = useState<boolean>(
+    (initialProfile?.medicalConditions || []).length === 0
+  );
+
+  // STEP 4: Fertility and Special Treatments (Sensitive & Optional)
+  const [ivfTreatmentStatus, setIvfTreatmentStatus] = useState<
+    'Natural conception' | 'IVF (In Vitro Fertilization)' | 'IUI (Intrauterine Insemination)' | 'Ovulation induction / fertility medications' | 'Other assisted reproductive technology' | 'Prefer not to say'
+  >(initialProfile?.ivfTreatmentStatus || 'Natural conception');
+  const [fertilityTreatmentDetails, setFertilityTreatmentDetails] = useState<string>(
+    initialProfile?.fertilityTreatmentDetails || ''
+  );
+  const [prescribedSupplements, setPrescribedSupplements] = useState<string[]>(
+    initialProfile?.prescribedSupplements || ['Folic Acid (B9)', 'Iron (IFA) Tablets', 'Calcium + Vitamin D3']
+  );
+
+  // STEP 5: Dietary Preferences, Allergies & Privacy Consent
   const [dietPreference, setDietPreference] = useState<'Vegetarian' | 'Non-Vegetarian'>(() => {
     if (initialProfile?.dietPreference) {
       return normalizeDietPreference(initialProfile.dietPreference) === 'non-vegetarian' ? 'Non-Vegetarian' : 'Vegetarian';
     }
     return 'Vegetarian';
   });
+  const [regionalCuisinePreference, setRegionalCuisinePreference] = useState<string>(
+    initialProfile?.regionalCuisinePreference || initialProfile?.state || 'Karnataka'
+  );
+  const [selectedAllergies, setSelectedAllergies] = useState<string[]>(
+    initialProfile?.allergies || []
+  );
+  const [customAllergyInput, setCustomAllergyInput] = useState<string>('');
+  const [doctorAvoidInput, setDoctorAvoidInput] = useState<string>('');
+  const [doctorAdvisedFoodsToAvoid, setDoctorAdvisedFoodsToAvoid] = useState<string[]>(
+    initialProfile?.doctorAdvisedFoodsToAvoid || []
+  );
+  const [consentToHealthDataStorage, setConsentToHealthDataStorage] = useState<boolean>(
+    initialProfile?.consentToHealthDataStorage ?? true
+  );
 
-  // Sync state whenever modal opens or props change
+  // Synchronize initial data
   useEffect(() => {
-    if (isOpen) {
-      const candidateName = initialName || initialProfile?.name || '';
-      if (candidateName) {
-        setFullName(candidateName);
+    if (isOpen && initialProfile) {
+      if (initialProfile.name) setFullName(initialProfile.name);
+      if (initialProfile.age) setAge(initialProfile.age);
+      if (initialProfile.heightCm) setHeightCm(initialProfile.heightCm);
+      if (initialProfile.currentWeightKg) setCurrentWeightKg(initialProfile.currentWeightKg);
+      if (initialProfile.prePregnancyWeightKg) setPrePregnancyWeightKg(initialProfile.prePregnancyWeightKg);
+      if (initialProfile.pregnancyMonth) setPregnancyMonth(initialProfile.pregnancyMonth);
+      if (initialProfile.weeksPregnant) setWeeksPregnant(initialProfile.weeksPregnant);
+      if (initialProfile.dueDate) setDueDate(initialProfile.dueDate);
+      if (initialProfile.state) setSelectedState(initialProfile.state);
+      if (initialProfile.district) setSelectedDistrict(initialProfile.district);
+      if (initialProfile.taluk) setSelectedTaluk(initialProfile.taluk);
+      if (initialProfile.village) setSelectedVillageOrTown(initialProfile.village);
+      if (initialProfile.pincode) setPincode(initialProfile.pincode);
+      if (initialProfile.isFirstPregnancy !== undefined) setIsFirstPregnancy(initialProfile.isFirstPregnancy);
+      if (initialProfile.previousPregnanciesCount) setPreviousPregnanciesCount(initialProfile.previousPregnanciesCount);
+      if (initialProfile.previousDeliveriesCount) setPreviousDeliveriesCount(initialProfile.previousDeliveriesCount);
+      if (initialProfile.isFirstBaby !== undefined) setIsFirstBaby(initialProfile.isFirstBaby);
+      if (initialProfile.previousDeliveryMethod) setPreviousDeliveryMethod(initialProfile.previousDeliveryMethod);
+      if (initialProfile.previousComplications) setPreviousComplications(initialProfile.previousComplications);
+      if (initialProfile.pregnancyType) setPregnancyType(initialProfile.pregnancyType);
+      if (initialProfile.medicalConditions) {
+        setSelectedMedicalConditions(initialProfile.medicalConditions);
+        setHasNoKnownConditions(initialProfile.medicalConditions.length === 0);
       }
-      const candidateContact = initialEmailOrPhone || initialProfile?.mobileNumber || initialProfile?.email || '';
-      if (candidateContact) {
-        setMobileOrEmail(candidateContact);
-      }
-      if (initialProfile?.age) setAge(initialProfile.age);
-      if (initialProfile?.pregnancyMonth) setPregnancyMonth(initialProfile.pregnancyMonth);
-      if (initialProfile?.heightCm) setHeightCm(initialProfile.heightCm);
-      if (initialProfile?.currentWeightKg) setCurrentWeightKg(initialProfile.currentWeightKg);
-      if (initialProfile?.prePregnancyWeightKg) setPrePregnancyWeightKg(initialProfile.prePregnancyWeightKg);
-      if (initialProfile?.dietPreference) {
-        setDietPreference(normalizeDietPreference(initialProfile.dietPreference) === 'non-vegetarian' ? 'Non-Vegetarian' : 'Vegetarian');
-      }
-      if (initialProfile?.state) setSelectedState(initialProfile.state);
-      if (initialProfile?.district) setSelectedDistrict(initialProfile.district);
-      if (initialProfile?.taluk) setSelectedTaluk(initialProfile.taluk);
-      if (initialProfile?.village) setSelectedVillageOrTown(initialProfile.village);
-      if (initialProfile?.pincode) setPincode(initialProfile.pincode);
+      if (initialProfile.otherMedicalConditionsDescription) setOtherMedicalConditionsDescription(initialProfile.otherMedicalConditionsDescription);
+      if (initialProfile.ivfTreatmentStatus) setIvfTreatmentStatus(initialProfile.ivfTreatmentStatus);
+      if (initialProfile.fertilityTreatmentDetails) setFertilityTreatmentDetails(initialProfile.fertilityTreatmentDetails);
+      if (initialProfile.prescribedSupplements) setPrescribedSupplements(initialProfile.prescribedSupplements);
+      if (initialProfile.allergies) setSelectedAllergies(initialProfile.allergies);
+      if (initialProfile.doctorAdvisedFoodsToAvoid) setDoctorAdvisedFoodsToAvoid(initialProfile.doctorAdvisedFoodsToAvoid);
+      if (initialProfile.regionalCuisinePreference) setRegionalCuisinePreference(initialProfile.regionalCuisinePreference);
+      if (initialProfile.consentToHealthDataStorage !== undefined) setConsentToHealthDataStorage(initialProfile.consentToHealthDataStorage);
     }
-  }, [isOpen, initialName, initialEmailOrPhone, initialProfile]);
+  }, [isOpen, initialProfile]);
 
-  // 2. Pregnancy Details
-  const [pregnancyMonth, setPregnancyMonth] = useState<number>(initialProfile?.pregnancyMonth || 6);
-  const [heightCm, setHeightCm] = useState<number>(initialProfile?.heightCm || 162);
-  const [currentWeightKg, setCurrentWeightKg] = useState<number>(initialProfile?.currentWeightKg || 60.0);
-  const [prePregnancyWeightKg, setPrePregnancyWeightKg] = useState<number>(initialProfile?.prePregnancyWeightKg || 54.0);
-  const [dueDate, setDueDate] = useState<string>(() => {
-    if (initialProfile?.dueDate) return initialProfile.dueDate;
-    // Default calculated due date (~(9 - month) * 30 days from now)
-    const d = new Date();
-    d.setDate(d.getDate() + 90);
-    return d.toISOString().split('T')[0];
-  });
-
-  // Calculate Trimester from Month
-  const currentTrimester: PregnancyTrimester =
-    pregnancyMonth <= 3
-      ? '1st Trimester'
-      : pregnancyMonth <= 6
-      ? '2nd Trimester'
-      : '3rd Trimester';
-
-  const weeksPregnant = Math.min(40, Math.max(2, (pregnancyMonth - 1) * 4 + 2));
-
-  // Update Due Date dynamically when Month changes
-  const handleMonthChange = (month: number) => {
-    setPregnancyMonth(month);
-    const remainingMonths = 9 - month;
-    const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + Math.max(14, remainingMonths * 30));
-    setDueDate(targetDate.toISOString().split('T')[0]);
-  };
-
-  // 3. Location Details (GPS or Manual Cascading with Village / Custom support)
-  const allStates: StateData[] = GlobalLocationService.getInstance().getAllStates();
-  const [selectedState, setSelectedState] = useState<string>('Karnataka');
-  const [districtsList, setDistrictsList] = useState<DistrictData[]>([]);
-  const [selectedDistrict, setSelectedDistrict] = useState<string>('Mysuru');
-  const [taluksList, setTaluksList] = useState<TalukData[]>([]);
-  const [selectedTaluk, setSelectedTaluk] = useState<string>('Nanjangud');
-  const [villagesList, setVillagesList] = useState<VillageTownData[]>([]);
-  const [selectedVillageOrTown, setSelectedVillageOrTown] = useState<string>('Hullahalli');
-  const [customVillageInput, setCustomVillageInput] = useState<string>('');
-  const [isUsingCustomVillage, setIsUsingCustomVillage] = useState<boolean>(false);
-  const [pincode, setPincode] = useState<string>('571301');
-
-  // GPS Detection State
-  const [isDetectingGps, setIsDetectingGps] = useState(false);
-  const [gpsSuccessNotice, setGpsSuccessNotice] = useState<string | null>(null);
-
-  // Update districts when state changes
+  // Update cascading districts
   useEffect(() => {
     const dists = GlobalLocationService.getInstance().getDistrictsForState(selectedState);
     setDistrictsList(dists);
@@ -154,13 +239,10 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     }
   }, [selectedState]);
 
-  // Update taluks when district changes
+  // Update cascading taluks
   useEffect(() => {
     if (selectedState && selectedDistrict) {
-      const taluks = GlobalLocationService.getInstance().getTaluksForDistrict(
-        selectedState,
-        selectedDistrict
-      );
+      const taluks = GlobalLocationService.getInstance().getTaluksForDistrict(selectedState, selectedDistrict);
       setTaluksList(taluks);
       if (taluks.length > 0) {
         setSelectedTaluk(taluks[0].name);
@@ -170,14 +252,10 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     }
   }, [selectedState, selectedDistrict]);
 
-  // Update villages when taluk changes
+  // Update cascading villages
   useEffect(() => {
     if (selectedState && selectedDistrict && selectedTaluk) {
-      const vills = GlobalLocationService.getInstance().getVillagesForTaluk(
-        selectedState,
-        selectedDistrict,
-        selectedTaluk
-      );
+      const vills = GlobalLocationService.getInstance().getVillagesForTaluk(selectedState, selectedDistrict, selectedTaluk);
       setVillagesList(vills);
       if (vills.length > 0) {
         setSelectedVillageOrTown(vills[0].name);
@@ -186,7 +264,25 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     }
   }, [selectedState, selectedDistrict, selectedTaluk]);
 
-  // Handle GPS detection
+  // Month & Week Sync
+  const handleMonthChange = (m: number) => {
+    setPregnancyMonth(m);
+    const approxWeek = Math.min(40, Math.max(2, (m - 1) * 4 + 2));
+    setWeeksPregnant(approxWeek);
+    const remainingMonths = 9 - m;
+    const targetDate = new Date();
+    targetDate.setDate(targetDate.getDate() + Math.max(14, remainingMonths * 30));
+    setDueDate(targetDate.toISOString().split('T')[0]);
+  };
+
+  const handleWeekChange = (w: number) => {
+    const safeW = Math.min(40, Math.max(1, w));
+    setWeeksPregnant(safeW);
+    const m = Math.min(9, Math.max(1, Math.floor((safeW - 1) / 4) + 1));
+    setPregnancyMonth(m);
+  };
+
+  // GPS Resolution
   const handleDetectGps = async () => {
     setIsDetectingGps(true);
     setGpsSuccessNotice(null);
@@ -208,9 +304,7 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                   setIsUsingCustomVillage(false);
                 }
                 if (detected.pincode) setPincode(detected.pincode);
-                setGpsSuccessNotice(
-                  `Detected: ${detected.village || detected.city}, ${detected.district}, ${detected.state}`
-                );
+                setGpsSuccessNotice(`Detected: ${detected.village || detected.city}, ${detected.district}, ${detected.state}`);
               }
             } catch (e) {
               console.warn('Error resolving coordinates', e);
@@ -219,7 +313,7 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
             }
           },
           (err) => {
-            console.warn('Geolocation permission denied or error', err);
+            console.warn('GPS denied', err);
             setIsDetectingGps(false);
           },
           { timeout: 8000, maximumAge: 60000 }
@@ -227,19 +321,56 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       } else {
         setIsDetectingGps(false);
       }
-    } catch (e) {
-      console.warn('GPS detection fallback', e);
+    } catch {
       setIsDetectingGps(false);
     }
   };
 
-  // 4. Health Details: Allergies
-  const [selectedAllergies, setSelectedAllergies] = useState<string[]>([]);
-  const [customAllergyInput, setCustomAllergyInput] = useState<string>('');
+  // Complications toggle
+  const toggleComplication = (item: string) => {
+    if (item === 'None / Healthy previous delivery') {
+      setPreviousComplications(['None / Healthy previous delivery']);
+      return;
+    }
+    const filtered = previousComplications.filter(c => c !== 'None / Healthy previous delivery');
+    if (filtered.includes(item)) {
+      setPreviousComplications(filtered.filter(c => c !== item));
+    } else {
+      setPreviousComplications([...filtered, item]);
+    }
+  };
 
+  // Medical conditions toggle
+  const toggleMedicalCondition = (cond: string) => {
+    setHasNoKnownConditions(false);
+    if (selectedMedicalConditions.includes(cond)) {
+      const next = selectedMedicalConditions.filter(c => c !== cond);
+      setSelectedMedicalConditions(next);
+      if (next.length === 0) setHasNoKnownConditions(true);
+    } else {
+      setSelectedMedicalConditions([...selectedMedicalConditions, cond]);
+    }
+  };
+
+  const handleSelectNoConditions = () => {
+    setHasNoKnownConditions(true);
+    setSelectedMedicalConditions([]);
+    setOtherMedicalConditionsDescription('');
+  };
+
+  // Supplements toggle
+  const toggleSupplement = (supp: string) => {
+    if (prescribedSupplements.includes(supp)) {
+      setPrescribedSupplements(prescribedSupplements.filter(s => s !== supp));
+    } else {
+      setPrescribedSupplements([...prescribedSupplements, supp]);
+    }
+  };
+
+  // Allergy toggle
   const toggleAllergy = (allergy: string) => {
     if (selectedAllergies.includes(allergy)) {
-      setSelectedAllergies(selectedAllergies.filter((a) => a !== allergy));
+      setSelectedAllergies(selectedAllergies.filter(a => a !== allergy));
     } else {
       setSelectedAllergies([...selectedAllergies, allergy]);
     }
@@ -253,11 +384,15 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     }
   };
 
-  const removeAllergy = (allergy: string) => {
-    setSelectedAllergies(selectedAllergies.filter((a) => a !== allergy));
+  const addDoctorAvoidFood = () => {
+    const trimmed = doctorAvoidInput.trim();
+    if (trimmed && !doctorAdvisedFoodsToAvoid.includes(trimmed)) {
+      setDoctorAdvisedFoodsToAvoid([...doctorAdvisedFoodsToAvoid, trimmed]);
+      setDoctorAvoidInput('');
+    }
   };
 
-  // Submission handler
+  // Final Form Submission
   const handleSaveComplete = (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -265,7 +400,6 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       ? customVillageInput.trim() || selectedVillageOrTown
       : selectedVillageOrTown;
 
-    // Build Global Location
     const locationState: GlobalLocationState = {
       country: 'India',
       state: selectedState,
@@ -276,56 +410,59 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       pincode: pincode,
       latitude: 12.0167,
       longitude: 76.6833,
-      region: (selectedState === 'Karnataka' || selectedState === 'Tamil Nadu' || selectedState === 'Kerala' || selectedState === 'Andhra Pradesh' || selectedState === 'Telangana')
+      region: (['Karnataka', 'Tamil Nadu', 'Kerala', 'Andhra Pradesh', 'Telangana', 'Puducherry'].includes(selectedState))
         ? 'South India'
         : 'National',
-      cuisineRegion: selectedState,
+      cuisineRegion: regionalCuisinePreference || selectedState,
       locationType: 'village',
       formattedAddress: `${activeVillage}, ${selectedTaluk ? `${selectedTaluk} Taluk, ` : ''}${selectedDistrict}, ${selectedState} - ${pincode}`
     };
 
-    // Build central User Profile
     const finalProfile: UserProfile = {
+      ...initialProfile,
       name: fullName.trim() || initialName || 'Mother',
-      age: Number(age) || 27,
-      weeksPregnant,
-      pregnancyMonth,
+      age: Number(age) || 26,
+      weeksPregnant: Number(weeksPregnant) || 20,
+      pregnancyMonth: Number(pregnancyMonth) || 5,
       dueDate,
-      prePregnancyWeightKg: Number(prePregnancyWeightKg) || 54.0,
-      currentWeightKg: Number(currentWeightKg) || 60.0,
-      heightCm: Number(heightCm) || 162,
-      bloodGroup: 'B Positive (B+)',
-      dietPreference: dietPreference,
+      heightCm: Number(heightCm) || 160,
+      currentWeightKg: Number(currentWeightKg) || 58.0,
+      prePregnancyWeightKg: Number(prePregnancyWeightKg) || 52.0,
+      bloodGroup: initialProfile?.bloodGroup || 'B Positive (B+)',
+      dietPreference,
       state: selectedState,
       city: selectedDistrict || activeVillage,
       district: selectedDistrict,
       taluk: selectedTaluk,
       village: activeVillage,
-      email: mobileOrEmail.includes('@') ? mobileOrEmail : undefined,
-      mobileNumber: !mobileOrEmail.includes('@') ? mobileOrEmail : undefined,
-      allergies: selectedAllergies.length > 0 ? selectedAllergies : [],
-      medicalConditions: initialProfile?.medicalConditions || [],
-      emergencyContact: initialProfile?.emergencyContact || '',
-      emergencyContactName: initialProfile?.emergencyContactName || '',
-      emergencyContactPhone: initialProfile?.emergencyContactPhone || '',
-      doctorDetails: initialProfile?.doctorDetails || {
-        name: '',
-        hospital: '',
-        phone: '',
-        nextAppointmentDate: '',
-        nextAppointmentTime: ''
+      pincode,
+      email: mobileOrEmail.includes('@') ? mobileOrEmail : initialProfile?.email,
+      mobileNumber: !mobileOrEmail.includes('@') ? mobileOrEmail : initialProfile?.mobileNumber,
+      allergies: selectedAllergies,
+      medicalConditions: hasNoKnownConditions ? [] : selectedMedicalConditions,
+      otherMedicalConditionsDescription: hasNoKnownConditions ? '' : otherMedicalConditionsDescription.trim(),
+      isFirstPregnancy,
+      previousPregnanciesCount: isFirstPregnancy ? 0 : Number(previousPregnanciesCount) || 0,
+      previousDeliveriesCount: isFirstPregnancy ? 0 : Number(previousDeliveriesCount) || 0,
+      isFirstBaby,
+      previousDeliveryMethod: isFirstPregnancy ? 'None' : previousDeliveryMethod,
+      previousComplications: isFirstPregnancy ? [] : previousComplications,
+      pregnancyType,
+      ivfTreatmentStatus,
+      fertilityTreatmentDetails: fertilityTreatmentDetails.trim(),
+      prescribedSupplements,
+      regionalCuisinePreference,
+      doctorAdvisedFoodsToAvoid,
+      consentToHealthDataStorage,
+      waterIntakeGoalMl: initialProfile?.waterIntakeGoalMl || 2500,
+      waterReminderSettings: initialProfile?.waterReminderSettings || {
+        enabled: true,
+        intervalMinutes: 60,
+        scheduleType: '1hour',
+        customMinutes: 45,
+        soundEnabled: true
       },
-      nextDoctorVisit: initialProfile?.nextDoctorVisit,
-      savedHealthcareFacility: initialProfile?.savedHealthcareFacility,
-      waterIntakeGoalMl: 2500,
-      waterReminderSettings: {
-        enabled: initialProfile?.waterReminderSettings?.enabled ?? true,
-        intervalMinutes: initialProfile?.waterReminderSettings?.intervalMinutes ?? 60,
-        scheduleType: initialProfile?.waterReminderSettings?.scheduleType ?? '1hour',
-        customMinutes: initialProfile?.waterReminderSettings?.customMinutes ?? 45,
-        soundEnabled: initialProfile?.waterReminderSettings?.soundEnabled ?? true
-      },
-      healthChecklist: [
+      healthChecklist: initialProfile?.healthChecklist || [
         { id: 'chk-1', text: 'Daily Prenatal Folic Acid & Iron supplement', completed: true },
         { id: 'chk-2', text: 'Drink 2.5 Liters of pure water', completed: false },
         { id: 'chk-3', text: '30-minute gentle maternal walk', completed: false },
@@ -340,67 +477,95 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
 
   return (
     <div className="fixed inset-0 z-50 bg-[#223030]/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      <div className="bg-[#EFEFE9] rounded-3xl max-w-2xl w-full shadow-2xl border border-[#523D35]/40 overflow-hidden text-[#223030] my-6 animate-in fade-in zoom-in-95">
+      <div className="bg-[#EFEFE9] rounded-3xl max-w-2xl w-full shadow-2xl border border-[#523D35]/40 overflow-hidden text-[#223030] my-6 animate-in fade-in zoom-in-95 flex flex-col max-h-[92vh]">
         {/* Modal Header */}
-        <div className="bg-[#223030] text-[#EFEFE9] p-6 sm:p-7 relative border-b border-[#523D35]">
+        <div className="bg-[#223030] text-[#EFEFE9] p-5 sm:p-6 relative border-b border-[#523D35] shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="w-11 h-11 rounded-2xl bg-[#523D35] border border-[#BBA58F]/40 flex items-center justify-center font-bold text-xl text-[#BBA58F]">
-                <Baby className="w-6 h-6" />
+              <div className="w-10 h-10 rounded-2xl bg-[#523D35] border border-[#BBA58F]/40 flex items-center justify-center font-bold text-xl text-[#BBA58F]">
+                <Baby className="w-5 h-5" />
               </div>
               <div>
-                <h2 className="text-xl font-black tracking-tight text-[#EFEFE9]">
-                  Pregnancy Profile Setup
+                <h2 className="text-lg sm:text-xl font-black tracking-tight text-[#EFEFE9]">
+                  Personalized Maternal Health Profile
                 </h2>
                 <p className="text-xs text-[#E8D9CD]">
-                  Step {currentStep} of 2 • Customized ICMR Maternal Nutrition &amp; Local Heritage Recommendations
+                  ICMR-NIN &amp; FOGSI Clinical Standards • Step {currentStep} of 5
                 </p>
               </div>
             </div>
 
-            {/* Step Pills */}
-            <div className="flex items-center gap-1.5 bg-[#523D35] px-3 py-1.5 rounded-xl border border-[#BBA58F]/30 text-xs font-bold text-[#E8D9CD]">
-              <span className={currentStep === 1 ? 'text-[#BBA58F]' : 'opacity-60'}>Step 1</span>
-              <span>•</span>
-              <span className={currentStep === 2 ? 'text-[#BBA58F]' : 'opacity-60'}>Step 2</span>
-            </div>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-8 h-8 rounded-full bg-[#523D35]/70 hover:bg-[#523D35] text-[#E8D9CD] flex items-center justify-center transition cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* 5-Step Progress Indicators */}
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2 mt-4 pt-3 border-t border-[#523D35]/60 text-center">
+            {[
+              { num: 1, title: 'Basic Info' },
+              { num: 2, title: 'Pregnancy' },
+              { num: 3, title: 'Medical' },
+              { num: 4, title: 'Treatments' },
+              { num: 5, title: 'Diet & Privacy' }
+            ].map((step) => {
+              const isPassed = currentStep > step.num;
+              const isCurrent = currentStep === step.num;
+              return (
+                <button
+                  key={step.num}
+                  type="button"
+                  onClick={() => setCurrentStep(step.num as any)}
+                  className={`py-1.5 px-1 rounded-xl text-[10px] font-black transition flex flex-col items-center gap-0.5 cursor-pointer ${
+                    isCurrent
+                      ? 'bg-[#BBA58F] text-[#223030] shadow-xs'
+                      : isPassed
+                      ? 'bg-[#523D35] text-[#E8D9CD]'
+                      : 'bg-[#223030]/60 text-[#959D90] border border-[#523D35]/50'
+                  }`}
+                >
+                  <span className="leading-none">Step {step.num}</span>
+                  <span className="hidden sm:inline truncate max-w-[80px]">{step.title}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
-        <form onSubmit={handleSaveComplete} className="p-6 sm:p-7 space-y-6">
-          {/* STEP 1: PERSONAL & PREGNANCY DETAILS */}
+        {/* Form Body */}
+        <form onSubmit={handleSaveComplete} className="p-5 sm:p-7 overflow-y-auto overscroll-contain flex-1 space-y-6">
+
+          {/* STEP 1: Basic Information & Physical Vitals */}
           {currentStep === 1 && (
             <div className="space-y-5 animate-in fade-in">
-              <div className="border-b border-[#959D90]/30 pb-3">
-                <h3 className="text-sm font-extrabold text-[#223030] flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-[#523D35]" />
-                  <span>Personal &amp; Maternal Vitals</span>
-                </h3>
-                <p className="text-xs text-[#523D35]">
-                  Basic details used for clinical nutrition targets and due date tracking.
+              <div className="bg-[#E8D9CD] p-3.5 rounded-2xl border border-[#959D90]/50 flex items-start gap-2.5">
+                <Info className="w-4 h-4 text-[#523D35] shrink-0 mt-0.5" />
+                <p className="text-xs text-[#523D35] leading-relaxed">
+                  Basic physical metrics determine your individualized pre-pregnancy BMI, gestational calorie targets, and recommended weight progression envelope under ICMR-NIN &amp; FOGSI clinical guidelines.
                 </p>
               </div>
 
-              {/* Personal Details */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-[#223030] mb-1">
-                    Full Name <span className="text-rose-600">*</span>
-                  </label>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">Full Name</label>
                   <input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Enter your full name"
-                    className="w-full px-3.5 py-2.5 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] font-semibold focus:border-[#523D35] focus:outline-none shadow-xs"
+                    placeholder="Enter mother's full name"
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none focus:ring-2 focus:ring-[#523D35]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#223030] mb-1">
-                    Age (Years) <span className="text-rose-600">*</span>
-                  </label>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">Mother's Age (Years)</label>
                   <input
                     type="number"
                     min="16"
@@ -408,354 +573,534 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                     required
                     value={age}
                     onChange={(e) => setAge(Number(e.target.value))}
-                    className="w-full px-3.5 py-2.5 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] font-semibold focus:border-[#523D35] focus:outline-none shadow-xs"
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-[#223030] mb-1">
-                    Mobile Number or Email
-                  </label>
-                  <input
-                    type="text"
-                    value={mobileOrEmail}
-                    onChange={(e) => setMobileOrEmail(e.target.value)}
-                    placeholder="Enter mobile number or email address"
-                    className="w-full px-3.5 py-2.5 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] font-semibold focus:border-[#523D35] focus:outline-none shadow-xs"
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none focus:ring-2 focus:ring-[#523D35]"
                   />
                 </div>
               </div>
 
-              {/* Pregnancy Month & Trimester Selector */}
-              <div className="space-y-2.5 pt-2">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-[#223030]">
-                    Current Pregnancy Month <span className="text-rose-600">*</span>
-                  </label>
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#223030] text-[#E8D9CD] text-xs font-bold">
-                    Month {pregnancyMonth} • {currentTrimester} (Week {weeksPregnant})
-                  </span>
+              {/* Physical Vitals (Height & Weight) */}
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">Height (cm)</label>
+                  <input
+                    type="number"
+                    min="120"
+                    max="210"
+                    required
+                    value={heightCm}
+                    onChange={(e) => setHeightCm(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030] outline-none"
+                  />
                 </div>
 
-                <div className="grid grid-cols-3 sm:grid-cols-9 gap-1.5">
-                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => {
-                    const isSelected = pregnancyMonth === m;
-                    const triLabel = m <= 3 ? 'T1' : m <= 6 ? 'T2' : 'T3';
+                <div>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">Current Weight (kg)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="30"
+                    max="180"
+                    required
+                    value={currentWeightKg}
+                    onChange={(e) => setCurrentWeightKg(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030] outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">Pre-Pregnancy (kg)</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="30"
+                    max="180"
+                    required
+                    value={prePregnancyWeightKg}
+                    onChange={(e) => setPrePregnancyWeightKg(Number(e.target.value))}
+                    className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030] outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Weeks Pregnant & Due Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-bold text-[#523D35]">Current Pregnancy Week</label>
+                    <span className="text-xs font-black text-[#223030] bg-[#E8D9CD] px-2 py-0.5 rounded-md">
+                      Week {weeksPregnant} (Month {pregnancyMonth})
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min="1"
+                    max="40"
+                    value={weeksPregnant}
+                    onChange={(e) => handleWeekChange(Number(e.target.value))}
+                    className="w-full accent-[#523D35] cursor-pointer"
+                  />
+                  <div className="flex justify-between text-[10px] text-[#959D90] font-bold mt-1">
+                    <span>Week 1</span>
+                    <span>Week 20 (Mid)</span>
+                    <span>Week 40</span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">Expected Delivery Date (EDD)</label>
+                  <input
+                    type="date"
+                    required
+                    value={dueDate}
+                    onChange={(e) => setDueDate(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Geographic Cascading Location */}
+              <div className="space-y-3 pt-2 border-t border-[#959D90]/30">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black uppercase tracking-wider text-[#523D35] flex items-center gap-1.5">
+                    <MapPin className="w-3.5 h-3.5 text-[#523D35]" />
+                    <span>State &amp; Local Location</span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleDetectGps}
+                    disabled={isDetectingGps}
+                    className="text-[11px] font-bold text-[#223030] bg-[#E8D9CD] hover:bg-[#BBA58F]/40 px-2.5 py-1 rounded-lg border border-[#959D90]/40 flex items-center gap-1 cursor-pointer"
+                  >
+                    <Compass className="w-3 h-3 text-[#523D35]" />
+                    <span>{isDetectingGps ? 'Locating...' : 'Auto-detect GPS'}</span>
+                  </button>
+                </div>
+
+                {gpsSuccessNotice && (
+                  <div className="p-2.5 rounded-xl bg-[#223030] text-[#EFEFE9] text-xs font-bold flex items-center gap-2">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#BBA58F]" />
+                    <span>{gpsSuccessNotice}</span>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div>
+                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">State</label>
+                    <select
+                      value={selectedState}
+                      onChange={(e) => setSelectedState(e.target.value)}
+                      className="w-full p-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
+                    >
+                      {allStates.map((st) => (
+                        <option key={st.state} value={st.state}>{st.state}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">District</label>
+                    <select
+                      value={selectedDistrict}
+                      onChange={(e) => setSelectedDistrict(e.target.value)}
+                      className="w-full p-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
+                    >
+                      {districtsList.map((d) => (
+                        <option key={d.name} value={d.name}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">Taluk</label>
+                    <select
+                      value={selectedTaluk}
+                      onChange={(e) => setSelectedTaluk(e.target.value)}
+                      className="w-full p-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
+                    >
+                      {taluksList.map((t) => (
+                        <option key={t.name} value={t.name}>{t.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">Village / Town</label>
+                    <input
+                      type="text"
+                      value={isUsingCustomVillage ? customVillageInput : selectedVillageOrTown}
+                      onChange={(e) => {
+                        setIsUsingCustomVillage(true);
+                        setCustomVillageInput(e.target.value);
+                      }}
+                      className="w-full p-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 2: Pregnancy Information & History */}
+          {currentStep === 2 && (
+            <div className="space-y-5 animate-in fade-in">
+              {/* First Pregnancy Question */}
+              <div className="bg-[#E8D9CD] p-4 rounded-2xl border border-[#959D90]/50 space-y-2.5">
+                <label className="text-xs font-extrabold text-[#223030] block">
+                  Is this your first pregnancy? (Primi-gravida)
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsFirstPregnancy(true);
+                      setIsFirstBaby(true);
+                      setPreviousPregnanciesCount(0);
+                      setPreviousDeliveriesCount(0);
+                      setPreviousDeliveryMethod('None');
+                      setPreviousComplications(['None / Healthy previous delivery']);
+                    }}
+                    className={`p-3 rounded-xl text-xs font-bold border transition text-center cursor-pointer ${
+                      isFirstPregnancy
+                        ? 'bg-[#223030] text-[#EFEFE9] border-[#223030] shadow-xs'
+                        : 'bg-[#EFEFE9] text-[#523D35] border-[#959D90]/40'
+                    }`}
+                  >
+                    ✓ Yes, this is my first pregnancy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsFirstPregnancy(false)}
+                    className={`p-3 rounded-xl text-xs font-bold border transition text-center cursor-pointer ${
+                      !isFirstPregnancy
+                        ? 'bg-[#223030] text-[#EFEFE9] border-[#223030] shadow-xs'
+                        : 'bg-[#EFEFE9] text-[#523D35] border-[#959D90]/40'
+                    }`}
+                  >
+                    No, I have been pregnant before
+                  </button>
+                </div>
+              </div>
+
+              {/* Previous History (if not first pregnancy) */}
+              {!isFirstPregnancy && (
+                <div className="p-4 rounded-2xl bg-white border border-[#959D90]/40 space-y-4 animate-in fade-in">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs font-bold text-[#523D35] block mb-1">
+                        Number of previous pregnancies
+                      </label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="10"
+                        value={previousPregnanciesCount}
+                        onChange={(e) => setPreviousPregnanciesCount(Number(e.target.value))}
+                        className="w-full p-2.5 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="text-xs font-bold text-[#523D35] block mb-1">
+                        Number of previous deliveries
+                      </label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="10"
+                        value={previousDeliveriesCount}
+                        onChange={(e) => {
+                          const cnt = Number(e.target.value);
+                          setPreviousDeliveriesCount(cnt);
+                          setIsFirstBaby(cnt === 0);
+                        }}
+                        className="w-full p-2.5 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Previous Delivery Method */}
+                  <div>
+                    <label className="text-xs font-bold text-[#523D35] block mb-1.5">
+                      If you had a previous delivery, what was the delivery method?
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      {[
+                        'Normal / Vaginal delivery',
+                        'Caesarean / C-section',
+                        'Assisted delivery'
+                      ].map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => setPreviousDeliveryMethod(m as any)}
+                          className={`p-2.5 rounded-xl text-xs font-semibold border transition text-left cursor-pointer ${
+                            previousDeliveryMethod === m
+                              ? 'bg-[#523D35] text-[#EFEFE9] border-[#523D35] font-bold'
+                              : 'bg-[#EFEFE9] text-[#523D35] border-[#959D90]/40'
+                          }`}
+                        >
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Previous Complications */}
+                  <div>
+                    <label className="text-xs font-bold text-[#523D35] block mb-1.5">
+                      Any complications experienced in earlier pregnancies? (Select all that apply)
+                    </label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {PREVIOUS_COMPLICATIONS_LIST.map((comp) => {
+                        const isChecked = previousComplications.includes(comp);
+                        return (
+                          <button
+                            key={comp}
+                            type="button"
+                            onClick={() => toggleComplication(comp)}
+                            className={`p-2.5 rounded-xl text-xs font-medium border text-left flex items-center justify-between cursor-pointer transition ${
+                              isChecked
+                                ? 'bg-[#223030] text-[#EFEFE9] border-[#223030]'
+                                : 'bg-[#EFEFE9] text-[#523D35] border-[#959D90]/40 hover:bg-[#E8D9CD]'
+                            }`}
+                          >
+                            <span>{comp}</span>
+                            {isChecked && <Check className="w-3.5 h-3.5 text-[#BBA58F]" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Current Pregnancy Type: Single vs Twins */}
+              <div className="bg-[#E8D9CD] p-4 rounded-2xl border border-[#959D90]/50 space-y-2">
+                <label className="text-xs font-extrabold text-[#223030] block">
+                  Current Pregnancy Type
+                </label>
+                <div className="grid grid-cols-3 gap-2.5">
+                  {[
+                    { id: 'Single pregnancy', label: 'Single Baby' },
+                    { id: 'Twins', label: 'Twins (Twin Gestation)' },
+                    { id: 'Triplets or more', label: 'Triplets or More' }
+                  ].map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setPregnancyType(t.id as any)}
+                      className={`p-3 rounded-xl text-xs font-bold border transition text-center cursor-pointer ${
+                        pregnancyType === t.id
+                          ? 'bg-[#223030] text-[#EFEFE9] border-[#223030] shadow-xs'
+                          : 'bg-[#EFEFE9] text-[#523D35] border-[#959D90]/40'
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* STEP 3: Medical and Health Information */}
+          {currentStep === 3 && (
+            <div className="space-y-4 animate-in fade-in">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-extrabold text-[#223030] uppercase tracking-wider">
+                  Existing or Pregnancy-Related Medical Conditions
+                </label>
+                <button
+                  type="button"
+                  onClick={handleSelectNoConditions}
+                  className={`px-3 py-1 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    hasNoKnownConditions
+                      ? 'bg-[#0E5838] text-white border-[#0E5838]'
+                      : 'bg-[#E8D9CD] text-[#523D35] border-[#959D90]/40'
+                  }`}
+                >
+                  ✓ No Known Medical Conditions
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {MEDICAL_CONDITIONS_LIST.map((item) => {
+                  const isChecked = selectedMedicalConditions.includes(item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => toggleMedicalCondition(item.id)}
+                      className={`p-3 rounded-xl text-xs font-semibold border text-left flex items-center justify-between transition cursor-pointer ${
+                        isChecked
+                          ? 'bg-[#223030] text-[#EFEFE9] border-[#223030] shadow-xs'
+                          : 'bg-white text-[#523D35] border-[#959D90]/40 hover:bg-[#E8D9CD]'
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      {isChecked ? (
+                        <Check className="w-4 h-4 text-[#BBA58F]" />
+                      ) : (
+                        <div className="w-4 h-4 rounded-md border border-[#959D90]" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Other medical conditions free text */}
+              <div className="pt-2">
+                <label className="text-xs font-bold text-[#523D35] block mb-1">
+                  Other medical conditions, notes, or doctor instructions (Optional)
+                </label>
+                <textarea
+                  rows={2}
+                  value={otherMedicalConditionsDescription}
+                  onChange={(e) => {
+                    setHasNoKnownConditions(false);
+                    setOtherMedicalConditionsDescription(e.target.value);
+                  }}
+                  placeholder="e.g. Mild cardiac murmur, mild asthma during winter, lactose intolerance..."
+                  className="w-full p-3 bg-white border border-[#959D90]/50 rounded-xl text-xs font-medium text-[#223030] outline-none"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* STEP 4: Fertility & Treatments (Sensitive / Optional) */}
+          {currentStep === 4 && (
+            <div className="space-y-5 animate-in fade-in">
+              <div className="bg-[#E8D9CD] p-4 rounded-2xl border border-[#959D90]/50 space-y-2">
+                <div className="flex items-center gap-2 text-xs font-black text-[#223030]">
+                  <Lock className="w-4 h-4 text-[#523D35]" />
+                  <span>Confidential Maternal Reproductive Care (Optional)</span>
+                </div>
+                <p className="text-xs text-[#523D35] leading-relaxed">
+                  Sharing fertility history helps our nutrition engine recommend progesterone-friendly nutrients, gentle digestive foods, and accurate trimester timing. All health records remain private and encrypted.
+                </p>
+              </div>
+
+              {/* Conception & Assisted Technology */}
+              <div className="space-y-2">
+                <label className="text-xs font-extrabold text-[#223030] block">
+                  Did this pregnancy involve fertility treatments or IVF?
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {[
+                    'Natural conception',
+                    'IVF (In Vitro Fertilization)',
+                    'IUI (Intrauterine Insemination)',
+                    'Ovulation induction / fertility medications',
+                    'Other assisted reproductive technology',
+                    'Prefer not to say'
+                  ].map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => setIvfTreatmentStatus(status as any)}
+                      className={`p-3 rounded-xl text-xs font-semibold border text-left transition cursor-pointer ${
+                        ivfTreatmentStatus === status
+                          ? 'bg-[#223030] text-[#EFEFE9] border-[#223030] font-bold shadow-xs'
+                          : 'bg-white text-[#523D35] border-[#959D90]/40 hover:bg-[#E8D9CD]'
+                      }`}
+                    >
+                      {status}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Doctor Recommended Supplements & Hormone Support */}
+              <div className="space-y-2 pt-2 border-t border-[#959D90]/30">
+                <label className="text-xs font-extrabold text-[#223030] block">
+                  Are you currently taking any prescribed prenatal supplements or hormone support?
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {PRESCRIBED_SUPPLEMENTS_LIST.map((supp) => {
+                    const isChecked = prescribedSupplements.includes(supp);
                     return (
                       <button
-                        key={m}
+                        key={supp}
                         type="button"
-                        onClick={() => handleMonthChange(m)}
-                        className={`p-2 rounded-xl text-center border transition flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#223030] border-[#523D35] text-[#EFEFE9] font-black shadow-md'
-                            : 'bg-[#E8D9CD] border-[#959D90]/40 text-[#223030] hover:bg-[#BBA58F]/40'
+                        onClick={() => toggleSupplement(supp)}
+                        className={`p-2.5 rounded-xl text-xs font-semibold border text-left flex items-center justify-between transition cursor-pointer ${
+                          isChecked
+                            ? 'bg-[#523D35] text-[#EFEFE9] border-[#523D35] font-bold'
+                            : 'bg-white text-[#523D35] border-[#959D90]/40'
                         }`}
                       >
-                        <span className="text-xs font-extrabold">Mo {m}</span>
-                        <span className={`text-[9px] px-1 rounded-sm ${isSelected ? 'bg-[#523D35] text-[#E8D9CD]' : 'text-[#523D35]'}`}>
-                          {triLabel}
-                        </span>
+                        <span className="truncate">{supp}</span>
+                        {isChecked && <Check className="w-3.5 h-3.5 text-[#BBA58F]" />}
                       </button>
                     );
                   })}
                 </div>
               </div>
+            </div>
+          )}
 
-              {/* Vitals: Weight, Height, Due Date */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
-                <div>
-                  <label className="block text-xs font-bold text-[#223030] mb-1">
-                    Current Weight (kg) <span className="text-rose-600">*</span>
-                  </label>
-                  <div className="relative">
-                    <Scale className="w-4 h-4 text-[#523D35] absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="number"
-                      step="0.1"
-                      min="35"
-                      max="150"
-                      required
-                      value={currentWeightKg}
-                      onChange={(e) => setCurrentWeightKg(Number(e.target.value))}
-                      className="w-full pl-9 pr-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs font-bold text-[#223030] shadow-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#223030] mb-1">
-                    Height (cm) <span className="text-rose-600">*</span>
-                  </label>
-                  <div className="relative">
-                    <Ruler className="w-4 h-4 text-[#523D35] absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="number"
-                      min="120"
-                      max="210"
-                      required
-                      value={heightCm}
-                      onChange={(e) => setHeightCm(Number(e.target.value))}
-                      className="w-full pl-9 pr-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs font-bold text-[#223030] shadow-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-[#223030] mb-1">
-                    Expected Delivery Date <span className="text-rose-600">*</span>
-                  </label>
-                  <div className="relative">
-                    <Calendar className="w-4 h-4 text-[#523D35] absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="date"
-                      required
-                      value={dueDate}
-                      onChange={(e) => setDueDate(e.target.value)}
-                      className="w-full pl-9 pr-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs font-bold text-[#223030] shadow-xs"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Diet Preference Selection */}
-              <div className="pt-2 space-y-2">
-                <div className="flex items-center justify-between">
-                  <label className="block text-xs font-bold text-[#223030]">
-                    {t('diet.preference') || 'Diet Preference'} <span className="text-rose-600">*</span>
-                  </label>
-                  <span className="text-[11px] text-[#523D35] font-semibold">
-                    {t('diet.choosePreference') || 'Choose your food preference'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* STEP 5: Dietary Preferences, Allergies & Privacy Consent */}
+          {currentStep === 5 && (
+            <div className="space-y-5 animate-in fade-in">
+              {/* Diet Preference */}
+              <div>
+                <label className="text-xs font-extrabold text-[#223030] uppercase tracking-wider block mb-2">
+                  Dietary Preference
+                </label>
+                <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => setDietPreference('Vegetarian')}
-                    className={`p-3 rounded-2xl border-2 text-left transition flex items-center gap-3 cursor-pointer ${
-                      normalizeDietPreference(dietPreference) === 'vegetarian'
-                        ? 'bg-[#E8D9CD] border-[#223030] shadow-xs'
-                        : 'bg-white border-[#959D90]/40 hover:bg-[#EFEFE9]'
+                    className={`p-3 rounded-xl text-xs font-black border transition flex items-center justify-center gap-2 cursor-pointer ${
+                      dietPreference === 'Vegetarian'
+                        ? 'bg-[#0E5838] text-white border-[#0E5838] shadow-xs'
+                        : 'bg-white text-[#523D35] border-[#959D90]/40'
                     }`}
                   >
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${
-                      normalizeDietPreference(dietPreference) === 'vegetarian' ? 'bg-[#223030] text-white' : 'bg-[#EFEFE9]'
-                    }`}>
-                      🥬
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-xs text-[#223030]">
-                          {t('diet.vegetarian') || 'Vegetarian'}
-                        </span>
-                        {normalizeDietPreference(dietPreference) === 'vegetarian' && (
-                          <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px]">
-                            ✓
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[10px] text-[#523D35] font-semibold mt-0.5 leading-tight">
-                        {t('diet.vegetarianDesc') || 'Pure vegetarian & plant-based foods'}
-                      </p>
-                    </div>
+                    <Utensils className="w-4 h-4" />
+                    <span>Vegetarian (ಸ್ಯಕಾಹಾರಿ)</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setDietPreference('Non-Vegetarian')}
-                    className={`p-3 rounded-2xl border-2 text-left transition flex items-center gap-3 cursor-pointer ${
-                      normalizeDietPreference(dietPreference) === 'non-vegetarian'
-                        ? 'bg-[#E8D9CD] border-[#223030] shadow-xs'
-                        : 'bg-white border-[#959D90]/40 hover:bg-[#EFEFE9]'
+                    className={`p-3 rounded-xl text-xs font-black border transition flex items-center justify-center gap-2 cursor-pointer ${
+                      dietPreference === 'Non-Vegetarian'
+                        ? 'bg-[#8B1D1D] text-white border-[#8B1D1D] shadow-xs'
+                        : 'bg-white text-[#523D35] border-[#959D90]/40'
                     }`}
                   >
-                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${
-                      normalizeDietPreference(dietPreference) === 'non-vegetarian' ? 'bg-[#223030] text-white' : 'bg-[#EFEFE9]'
-                    }`}>
-                      🍗
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center justify-between">
-                        <span className="font-black text-xs text-[#223030]">
-                          {t('diet.nonVegetarian') || 'Non-Vegetarian'}
-                        </span>
-                        {normalizeDietPreference(dietPreference) === 'non-vegetarian' && (
-                          <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-600 text-white text-[10px]">
-                            ✓
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[10px] text-[#523D35] font-semibold mt-0.5 leading-tight">
-                        {t('diet.nonVegetarianDesc') || 'Vegetarian + verified safe non-veg'}
-                      </p>
-                    </div>
+                    <Utensils className="w-4 h-4" />
+                    <span>Non-Vegetarian (ಮಾಂಸಾಹಾರಿ)</span>
                   </button>
                 </div>
               </div>
 
-              {/* Proceed to Step 2 */}
-              <div className="pt-4 flex justify-end">
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(2)}
-                  className="px-6 py-2.5 bg-[#223030] hover:bg-[#523D35] text-[#EFEFE9] font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer"
+              {/* Regional Cuisine Preference */}
+              <div>
+                <label className="text-xs font-extrabold text-[#223030] uppercase tracking-wider block mb-1.5">
+                  Regional Cuisine Heritage Preference
+                </label>
+                <select
+                  value={regionalCuisinePreference}
+                  onChange={(e) => setRegionalCuisinePreference(e.target.value)}
+                  className="w-full p-2.5 bg-white border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
                 >
-                  <span>Next: Location &amp; Allergies</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#BBA58F]" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* STEP 2: LOCATION & HEALTH ALLERGIES */}
-          {currentStep === 2 && (
-            <div className="space-y-5 animate-in fade-in">
-              <div className="border-b border-[#959D90]/30 pb-3 flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-extrabold text-[#223030] flex items-center gap-2">
-                    <MapPin className="w-4 h-4 text-[#523D35]" />
-                    <span>Location &amp; Allergies</span>
-                  </h3>
-                  <p className="text-xs text-[#523D35]">
-                    Enables authentic regional recipes, food safety checks, and local healthcare facilities.
-                  </p>
-                </div>
-
-                {/* GPS Auto-Detect Button */}
-                <button
-                  type="button"
-                  onClick={handleDetectGps}
-                  disabled={isDetectingGps}
-                  className="px-3 py-1.5 bg-[#523D35] hover:bg-[#523D35]/80 text-[#E8D9CD] font-bold text-xs rounded-xl border border-[#BBA58F]/40 shadow-xs flex items-center gap-1.5 transition cursor-pointer"
-                >
-                  <Compass className={`w-3.5 h-3.5 text-[#BBA58F] ${isDetectingGps ? 'animate-spin' : ''}`} />
-                  <span>{isDetectingGps ? 'Detecting...' : 'Detect Current Location'}</span>
-                </button>
+                  <option value="Karnataka">Karnataka (ಕರ್ನಾಟಕ) Cuisine</option>
+                  <option value="Tamil Nadu">Tamil Nadu (தமிழ்நாடு) Cuisine</option>
+                  <option value="Kerala">Kerala (കേരളം) Cuisine</option>
+                  <option value="Andhra Pradesh">Andhra Pradesh (ఆంధ్రప్రదేశ్) Cuisine</option>
+                  <option value="Telangana">Telangana (తెలంగాణ) Cuisine</option>
+                  <option value="Puducherry">Puducherry (புதுச்சேரி) Cuisine</option>
+                </select>
               </div>
 
-              {gpsSuccessNotice && (
-                <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>{gpsSuccessNotice}</span>
-                </div>
-              )}
-
-              {/* Comprehensive Geographic Selection */}
-              <div className="p-4 bg-[#E8D9CD]/70 rounded-2xl border border-[#959D90]/40 space-y-3">
-                <div className="text-xs font-bold text-[#223030] flex items-center justify-between">
-                  <span>Geographic Location (Villages, Towns, Taluks, Districts, States)</span>
-                  <span className="text-[10px] text-[#523D35]">Fully customizable</span>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  {/* State */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#523D35] mb-1">State</label>
-                    <select
-                      value={selectedState}
-                      onChange={(e) => setSelectedState(e.target.value)}
-                      className="w-full px-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] font-semibold"
-                    >
-                      {allStates.map((s, idx) => (
-                        <option key={`state-${s.state}-${idx}`} value={s.state}>
-                          {s.state} ({s.region})
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* District */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#523D35] mb-1">District</label>
-                    <select
-                      value={selectedDistrict}
-                      onChange={(e) => setSelectedDistrict(e.target.value)}
-                      className="w-full px-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] font-semibold"
-                    >
-                      {districtsList.map((d, idx) => (
-                        <option key={`district-${d.name}-${idx}`} value={d.name}>
-                          {d.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Taluk / Tehsil */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-[#523D35] mb-1">Taluk / Tehsil / Sub-district</label>
-                    <select
-                      value={selectedTaluk}
-                      onChange={(e) => setSelectedTaluk(e.target.value)}
-                      className="w-full px-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] font-semibold"
-                    >
-                      {taluksList.map((t, idx) => (
-                        <option key={`taluk-${t.name}-${idx}`} value={t.name}>
-                          {t.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {/* Village / Town / Gram Panchayat */}
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-[11px] font-bold text-[#523D35]">
-                        Village / Town / City
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setIsUsingCustomVillage(!isUsingCustomVillage)}
-                        className="text-[10px] text-[#523D35] underline font-bold"
-                      >
-                        {isUsingCustomVillage ? 'Choose from list' : 'Type custom village'}
-                      </button>
-                    </div>
-
-                    {isUsingCustomVillage ? (
-                      <input
-                        type="text"
-                        placeholder="Enter your village or town name"
-                        value={customVillageInput}
-                        onChange={(e) => setCustomVillageInput(e.target.value)}
-                        className="w-full px-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] font-semibold"
-                      />
-                    ) : (
-                      <select
-                        value={selectedVillageOrTown}
-                        onChange={(e) => setSelectedVillageOrTown(e.target.value)}
-                        className="w-full px-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] font-semibold"
-                      >
-                        {villagesList.map((v, idx) => (
-                          <option key={`village-${v.name}-${v.pincode || ''}-${idx}`} value={v.name}>
-                            {v.name} {v.type ? `(${v.type})` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Health Allergies Section */}
-              <div className="space-y-3 pt-2">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h4 className="text-xs font-bold text-[#223030] flex items-center gap-1.5">
-                      <AlertTriangle className="w-3.5 h-3.5 text-[#523D35]" />
-                      <span>Food Allergies &amp; Intolerances</span>
-                    </h4>
-                    <p className="text-[11px] text-[#523D35]">
-                      Select common allergens or add custom food items to safely filter meal plans.
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold text-[#523D35]">
-                    {selectedAllergies.length} Selected
-                  </span>
-                </div>
-
-                {/* Common Allergies Chips */}
-                <div className="flex flex-wrap gap-1.5">
+              {/* Food Allergies */}
+              <div className="space-y-2 pt-2 border-t border-[#959D90]/30">
+                <label className="text-xs font-extrabold text-[#223030] uppercase tracking-wider block">
+                  Food Allergies &amp; Intolerances
+                </label>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {COMMON_ALLERGIES.map((allergy) => {
                     const isSelected = selectedAllergies.includes(allergy);
                     return (
@@ -763,91 +1108,136 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                         key={allergy}
                         type="button"
                         onClick={() => toggleAllergy(allergy)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition cursor-pointer flex items-center gap-1.5 ${
+                        className={`p-2 rounded-xl text-xs font-semibold border text-left flex items-center justify-between transition cursor-pointer ${
                           isSelected
-                            ? 'bg-[#223030] text-[#EFEFE9] border-[#223030]'
-                            : 'bg-white text-[#223030] border-[#959D90]/40 hover:bg-[#E8D9CD]'
+                            ? 'bg-[#523D35] text-[#EFEFE9] border-[#523D35]'
+                            : 'bg-white text-[#523D35] border-[#959D90]/40'
                         }`}
                       >
-                        <span>{allergy}</span>
+                        <span className="truncate">{allergy}</span>
                         {isSelected && <Check className="w-3 h-3 text-[#BBA58F]" />}
                       </button>
                     );
                   })}
                 </div>
 
-                {/* Custom Allergy Input */}
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex gap-2 pt-1">
                   <input
                     type="text"
-                    placeholder="Add custom allergy (e.g. Brinjal, Mushrooms, Crab)"
                     value={customAllergyInput}
                     onChange={(e) => setCustomAllergyInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        addCustomAllergy();
-                      }
-                    }}
-                    className="flex-1 px-3.5 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] placeholder-[#959D90] focus:border-[#523D35] focus:outline-none shadow-xs"
+                    placeholder="Add other allergen (e.g. Brinjal, Pineapple)..."
+                    className="flex-1 px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-medium text-[#223030] outline-none"
                   />
                   <button
                     type="button"
                     onClick={addCustomAllergy}
-                    className="px-4 py-2 bg-[#523D35] hover:bg-[#523D35]/80 text-[#EFEFE9] font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1 cursor-pointer"
+                    className="px-3.5 py-2 bg-[#E8D9CD] hover:bg-[#BBA58F]/40 text-[#223030] rounded-xl text-xs font-bold transition cursor-pointer"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add</span>
+                    + Add
                   </button>
                 </div>
+              </div>
 
-                {/* Active Selected Allergies Badges */}
-                {selectedAllergies.length > 0 && (
-                  <div className="p-3 bg-[#E8D9CD] rounded-2xl border border-[#959D90]/30 space-y-1.5">
-                    <span className="text-[11px] font-bold text-[#523D35] block">
-                      Active Allergy Safety Filter:
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {selectedAllergies.map((a, idx) => (
-                        <span
-                          key={`selected-allergy-${a}-${idx}`}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#223030] text-[#EFEFE9] text-[11px] font-semibold"
+              {/* Doctor Advised Foods To Avoid */}
+              <div className="space-y-2 pt-2 border-t border-[#959D90]/30">
+                <label className="text-xs font-extrabold text-[#223030] uppercase tracking-wider block">
+                  Foods Your Doctor Asked You to Avoid Specifically
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={doctorAvoidInput}
+                    onChange={(e) => setDoctorAvoidInput(e.target.value)}
+                    placeholder="e.g. Papaya, Raw fenugreek, High sodium pickles..."
+                    className="flex-1 px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-medium text-[#223030] outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={addDoctorAvoidFood}
+                    className="px-3.5 py-2 bg-[#523D35] text-[#EFEFE9] rounded-xl text-xs font-bold transition cursor-pointer"
+                  >
+                    + Avoid
+                  </button>
+                </div>
+                {doctorAdvisedFoodsToAvoid.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {doctorAdvisedFoodsToAvoid.map((food) => (
+                      <span
+                        key={food}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#523D35] text-[#EFEFE9] rounded-lg text-xs font-bold"
+                      >
+                        <span>{food}</span>
+                        <button
+                          type="button"
+                          onClick={() => setDoctorAdvisedFoodsToAvoid(doctorAdvisedFoodsToAvoid.filter(f => f !== food))}
+                          className="hover:opacity-75 cursor-pointer"
                         >
-                          <span>{a}</span>
-                          <button
-                            type="button"
-                            onClick={() => removeAllergy(a)}
-                            className="hover:text-rose-400"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
+                          ×
+                        </button>
+                      </span>
+                    ))}
                   </div>
                 )}
               </div>
 
-              {/* Back / Save Profile Buttons */}
-              <div className="pt-4 border-t border-[#959D90]/30 flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(1)}
-                  className="px-4 py-2.5 rounded-xl text-xs font-bold text-[#523D35] hover:bg-[#E8D9CD] transition cursor-pointer"
-                >
-                  ← Back to Step 1
-                </button>
-
-                <button
-                  type="submit"
-                  className="px-6 py-2.5 bg-[#223030] hover:bg-[#523D35] text-[#EFEFE9] font-bold text-xs rounded-xl shadow-md transition flex items-center gap-2 cursor-pointer"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-[#BBA58F]" />
-                  <span>Save Profile &amp; Go to Dashboard</span>
-                </button>
+              {/* Privacy and Health Data Storage Consent Checkbox */}
+              <div className="bg-[#E8D9CD] p-4 rounded-2xl border border-[#959D90]/50 space-y-2 pt-3">
+                <label className="flex items-start gap-3 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={consentToHealthDataStorage}
+                    onChange={(e) => setConsentToHealthDataStorage(e.target.checked)}
+                    className="w-4 h-4 mt-0.5 accent-[#523D35] rounded"
+                  />
+                  <div className="space-y-1 text-xs text-[#523D35] leading-relaxed">
+                    <span className="font-extrabold text-[#223030] block">
+                      Consent to Secure Maternal Health Data Storage
+                    </span>
+                    <p>
+                      I consent to PregNutri AI securely storing my gestational health metrics, BMI progression, and dietary requirements in accordance with digital privacy standards. My data is used exclusively to generate personalized clinical nutrition guidance and will not be shared externally.
+                    </p>
+                  </div>
+                </label>
               </div>
             </div>
           )}
+
+          {/* Wizard Footer Controls */}
+          <div className="pt-4 border-t border-[#959D90]/30 flex items-center justify-between gap-3 shrink-0">
+            {currentStep > 1 ? (
+              <button
+                type="button"
+                onClick={() => setCurrentStep((currentStep - 1) as any)}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold text-[#523D35] bg-[#E8D9CD] hover:bg-[#BBA58F]/30 border border-[#959D90]/40 flex items-center gap-1.5 transition cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Previous Step</span>
+              </button>
+            ) : (
+              <div />
+            )}
+
+            {currentStep < 5 ? (
+              <button
+                type="button"
+                onClick={() => setCurrentStep((currentStep + 1) as any)}
+                className="px-5 py-2.5 rounded-xl text-xs font-black bg-[#223030] hover:bg-[#523D35] text-[#EFEFE9] flex items-center gap-1.5 shadow-md transition cursor-pointer"
+              >
+                <span>Next Step</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#BBA58F]" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!consentToHealthDataStorage}
+                className="px-6 py-2.5 rounded-xl text-xs font-black bg-[#0E5838] hover:bg-[#0B462C] text-white flex items-center gap-1.5 shadow-md transition cursor-pointer disabled:opacity-50"
+              >
+                <Check className="w-4 h-4 text-emerald-200" />
+                <span>Save Maternal Profile &amp; Generate Plan</span>
+              </button>
+            )}
+          </div>
         </form>
       </div>
     </div>

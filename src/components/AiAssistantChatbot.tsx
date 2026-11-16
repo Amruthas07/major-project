@@ -22,6 +22,8 @@ import { useAppContext } from '../context/AppContext';
 import { useLanguage } from '../services/language_service';
 import { voiceService } from '../services/voice_service';
 import { Maternal3DArt } from './Maternal3DArt';
+import { AiNutritionInsightsCard } from './charts';
+
 
 interface ChatMessage {
   id: string;
@@ -31,15 +33,25 @@ interface ChatMessage {
 }
 
 export const AiAssistantChatbot: React.FC = () => {
-  const { userProfile, globalLocation, currentUser, setIsSosModalOpen } = useAppContext();
+  const {
+    userProfile,
+    globalLocation,
+    currentUser,
+    setIsSosModalOpen,
+    getSelectedDayNutrition,
+    trimesterRdaTargets
+  } = useAppContext();
   const { currentLanguageCode, isEnglish, t } = useLanguage();
 
   const [isOpen, setIsOpen] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [showNutritionScore, setShowNutritionScore] = useState(false);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isVoiceActive, setIsVoiceActive] = useState(false);
   const [isSpeakingResponse, setIsSpeakingResponse] = useState<string | null>(null);
+
+  const dayNutrition = getSelectedDayNutrition ? getSelectedDayNutrition() : undefined;
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -174,6 +186,17 @@ export const AiAssistantChatbot: React.FC = () => {
     } catch (e) {}
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isOpen, chatStorageKey]);
+
+  useEffect(() => {
+    const unsub = voiceService.subscribeSpeaking((speaking, activeKey) => {
+      if (!speaking) {
+        setIsSpeakingResponse(null);
+      } else if (activeKey) {
+        setIsSpeakingResponse(activeKey);
+      }
+    });
+    return () => unsub();
+  }, []);
 
   // Suggested quick queries based on language & trimester
   const getQuickPrompts = (lang: string) => {
@@ -458,6 +481,29 @@ export const AiAssistantChatbot: React.FC = () => {
                   ))}
                 </div>
               </div>
+
+              {/* Nutrition Score Toggle Ribbon */}
+              <div className="px-3 py-1.5 bg-[#FBF8F5] border-b border-[#959D90]/25 flex items-center justify-between text-[11px] shrink-0">
+                <span className="font-bold text-[#523D35]">
+                  {t('charts.nutritionScore', 'Maternal Nutrition Score')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowNutritionScore(!showNutritionScore)}
+                  className="px-2 py-0.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 font-extrabold border border-teal-200 transition cursor-pointer"
+                >
+                  {showNutritionScore ? '▲ Hide' : '▼ View RDA Score'}
+                </button>
+              </div>
+
+              {showNutritionScore && (
+                <div className="p-3 border-b border-[#959D90]/30 bg-white/95 max-h-[220px] overflow-y-auto shrink-0">
+                  <AiNutritionInsightsCard
+                    dayNutrition={dayNutrition}
+                    trimesterRdaTargets={trimesterRdaTargets}
+                  />
+                </div>
+              )}
 
               {/* Messages Area */}
               <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#EFEFE9]">

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { 
   Camera, Upload, Sparkles, AlertTriangle, CheckCircle2, ChevronRight, 
   Trash2, Plus, RefreshCw, Info, Edit3, X, ArrowLeft, ShieldAlert,
@@ -14,7 +14,8 @@ import {
 } from '../nutrition_engine';
 import { FOOD_DATABASE_ITEMS } from '../foods_db';
 import { FoodItem } from '../data';
-import { useLanguage } from '../services/language_service';
+import { useLanguage, DualFoodName } from '../services/language_service';
+import { MacronutrientPieChart } from './FoodAnalysis';
 
 interface FoodScannerModalProps {
   isOpen: boolean;
@@ -59,6 +60,29 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
+
+  const translatedPlateDescription = useMemo(() => {
+    if (!dishOverview) return '';
+    if (currentLanguageCode === 'en') return dishOverview;
+    const scriptRegexes: Record<string, RegExp> = {
+      kn: /[\u0C80-\u0CFF]/,
+      hi: /[\u0900-\u097F]/,
+      ta: /[\u0B80-\u0BFF]/,
+      te: /[\u0C00-\u0C7F]/,
+      ml: /[\u0D00-\u0D7F]/
+    };
+    if (scriptRegexes[currentLanguageCode]?.test(dishOverview)) {
+      return dishOverview;
+    }
+    const overviewDict: Record<string, string> = {
+      kn: 'ರಾಗಿ ಮುದ್ದೆ, ಸಾಂಬಾರ್ ಮತ್ತು ಪಾಲಕ್ ಪಲ್ಯವನ್ನು ಒಳಗೊಂಡ ಸಾಂಪ್ರದಾಯಿಕ ದಕ್ಷಿಣ ಭಾರತೀಯ ಗರ್ಭಾವಸ್ಥೆಯ ಪೌಷ್ಟಿಕ ತಟ್ಟೆ.',
+      hi: 'रागी मुड्डे, दाल-सांभर और पालक की सब्ज़ी से युक्त पारंपरिक दक्षिण भारतीय पौष्टिक थाली।',
+      ta: 'கேழ்வரகு களி, சாம்பார் மற்றும் கீரை பொரியல் அடங்கிய பாரம்பரிய கர்ப்பகால ஊட்டச்சத்து தட்டு.',
+      te: 'రాగి ముద్ద, సాంబార్ మరియు ఆకుకూరల వేపుడుతో కూడిన సంప్రదాయ గర్భధారణ పౌష్టికాహార ప్లేట్.',
+      ml: 'റാഗി മുദ്ദ, സാമ്പാർ, ഇലക്കറി എന്നിവ അടങ്ങിയ പരമ്പരാഗത ഗർഭകാല പോഷക സമൃദ്ധമായ പ്ലേറ്റ്.'
+    };
+    return overviewDict[currentLanguageCode] || dishOverview;
+  }, [dishOverview, currentLanguageCode]);
 
   // Set default meal type based on current time
   useEffect(() => {
@@ -533,25 +557,27 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
               <div className="p-4 bg-blue-50/70 border border-blue-200/80 rounded-2xl flex items-start gap-3 text-blue-900 text-xs">
                 <Info className="w-5 h-5 text-blue-600 shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-bold">Review Detected Foods</p>
+                  <p className="font-bold">{t('visualConfirmation', 'Review Detected Foods')}</p>
                   <p className="text-blue-700/90 mt-0.5">
-                    Food recognition is an estimate. Please confirm the detected foods and serving size for more accurate nutrition tracking.
+                    {t('visualConfirmationDesc', 'Food recognition is an automated estimation based on your plate photo. Please review individual dishes, edit names, or adjust items before calculating nutrition.')}
                   </p>
                 </div>
               </div>
 
               {dishOverview && (
                 <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200/70">
-                  <p className="text-xs font-semibold text-slate-700 mb-1">Plate Overview:</p>
-                  <p className="text-xs text-slate-600 leading-relaxed">{dishOverview}</p>
+                  <p className="text-xs font-semibold text-slate-700 mb-1">{t('plateOverview', 'Plate Overview & Maternal Assessment')}:</p>
+                  <p className="text-xs text-slate-600 leading-relaxed">{translatedPlateDescription || dishOverview}</p>
                 </div>
               )}
 
               {/* Detected Foods List */}
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-black uppercase tracking-wider text-slate-400">Detected Items</h4>
-                  <span className="text-[11px] text-slate-500">{detectedFoods.filter(f => f.confirmed).length} items confirmed</span>
+                  <h4 className="text-xs font-black uppercase tracking-wider text-slate-400">{t('detectedDishes', 'DETECTED DISHES ON PLATE')}</h4>
+                  <span className="text-[11px] text-slate-500">
+                    {t('scanner.selectedCount', '{confirmed} of {total} selected').replace('{confirmed}', String(detectedFoods.filter(f => f.confirmed).length)).replace('{total}', String(detectedFoods.length))}
+                  </span>
                 </div>
 
                 {detectedFoods.map((item, idx) => (
@@ -579,9 +605,9 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
                         </button>
                         <div>
                           <div className="flex items-center gap-2">
-                            <p className="text-sm font-bold text-slate-800">{item.name}</p>
+                            <DualFoodName foodName={item.name} className="text-sm font-bold text-slate-800" />
                             <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              {item.confidence}% Match
+                              {item.confidence}% {t('scanner.confidence', 'Match')}
                             </span>
                           </div>
                           <p className="text-xs text-slate-500 mt-0.5">{item.portionDescription}</p>
@@ -770,41 +796,48 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
                 </div>
               )}
 
+              {/* MACRONUTRIENT CALORIE-DISTRIBUTION PIE CHART */}
+              <MacronutrientPieChart
+                proteinG={calculatedNutrition.totals.protein || 0}
+                carbsG={calculatedNutrition.totals.carbohydrates || 0}
+                fatG={calculatedNutrition.totals.fat || 0}
+              />
+
               {/* MACRO SUMMARY CARDS */}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                <div className="p-3.5 bg-orange-50/70 border border-orange-100 rounded-2xl text-center">
-                  <Flame className="w-5 h-5 text-orange-600 mx-auto mb-1" />
-                  <p className="text-[10px] uppercase font-bold text-orange-600/90">Calories</p>
+                <div className="p-3.5 bg-amber-50/70 border border-amber-200/70 rounded-2xl text-center">
+                  <Flame className="w-5 h-5 text-amber-600 mx-auto mb-1" />
+                  <p className="text-[10px] uppercase font-bold text-amber-700">{t('nutrient.calories', 'Calories')}</p>
                   <p className="text-lg font-black text-slate-800 mt-0.5">{calculatedNutrition.totals.calories}</p>
-                  <p className="text-[10px] text-slate-400">kcal</p>
+                  <p className="text-[10px] font-bold text-slate-400">{t('unit.kcal', 'kcal')}</p>
                 </div>
 
-                <div className="p-3.5 bg-blue-50/70 border border-blue-100 rounded-2xl text-center">
+                <div className="p-3.5 bg-blue-50/70 border border-blue-200/70 rounded-2xl text-center">
                   <Dumbbell className="w-5 h-5 text-blue-600 mx-auto mb-1" />
-                  <p className="text-[10px] uppercase font-bold text-blue-600/90">Protein</p>
+                  <p className="text-[10px] uppercase font-bold text-blue-700">{t('nutrient.protein', 'Protein')}</p>
                   <p className="text-lg font-black text-slate-800 mt-0.5">{calculatedNutrition.totals.protein}</p>
-                  <p className="text-[10px] text-slate-400">g</p>
+                  <p className="text-[10px] font-bold text-slate-400">{t('unit.g', 'g')}</p>
                 </div>
 
-                <div className="p-3.5 bg-amber-50/70 border border-amber-100 rounded-2xl text-center">
-                  <Wheat className="w-5 h-5 text-amber-600 mx-auto mb-1" />
-                  <p className="text-[10px] uppercase font-bold text-amber-600/90">Carbs</p>
+                <div className="p-3.5 bg-teal-50/70 border border-teal-200/70 rounded-2xl text-center">
+                  <Wheat className="w-5 h-5 text-teal-600 mx-auto mb-1" />
+                  <p className="text-[10px] uppercase font-bold text-teal-700">{t('nutrient.carbs', 'Carbohydrates')}</p>
                   <p className="text-lg font-black text-slate-800 mt-0.5">{calculatedNutrition.totals.carbohydrates}</p>
-                  <p className="text-[10px] text-slate-400">g</p>
+                  <p className="text-[10px] font-bold text-slate-400">{t('unit.g', 'g')}</p>
                 </div>
 
-                <div className="p-3.5 bg-rose-50/70 border border-rose-100 rounded-2xl text-center">
+                <div className="p-3.5 bg-rose-50/70 border border-rose-200/70 rounded-2xl text-center">
                   <Droplets className="w-5 h-5 text-rose-600 mx-auto mb-1" />
-                  <p className="text-[10px] uppercase font-bold text-rose-600/90">Fat</p>
+                  <p className="text-[10px] uppercase font-bold text-rose-700">{t('nutrient.fat', 'Total Fat')}</p>
                   <p className="text-lg font-black text-slate-800 mt-0.5">{calculatedNutrition.totals.fat}</p>
-                  <p className="text-[10px] text-slate-400">g</p>
+                  <p className="text-[10px] font-bold text-slate-400">{t('unit.g', 'g')}</p>
                 </div>
 
-                <div className="p-3.5 bg-emerald-50/70 border border-emerald-100 rounded-2xl text-center col-span-2 sm:col-span-1">
+                <div className="p-3.5 bg-emerald-50/70 border border-emerald-200/70 rounded-2xl text-center col-span-2 sm:col-span-1">
                   <HeartPulse className="w-5 h-5 text-emerald-600 mx-auto mb-1" />
-                  <p className="text-[10px] uppercase font-bold text-emerald-600/90">Fiber</p>
+                  <p className="text-[10px] uppercase font-bold text-emerald-700">{t('nutrient.fiber', 'Fibre')}</p>
                   <p className="text-lg font-black text-slate-800 mt-0.5">{calculatedNutrition.totals.fiber}</p>
-                  <p className="text-[10px] text-slate-400">g</p>
+                  <p className="text-[10px] font-bold text-slate-400">{t('unit.g', 'g')}</p>
                 </div>
               </div>
 

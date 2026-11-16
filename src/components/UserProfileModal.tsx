@@ -50,8 +50,52 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   }, [isOpen, profile]);
 
   const [customAllergy, setCustomAllergy] = useState('');
+  const [newAvoidFood, setNewAvoidFood] = useState('');
   const [locationSearchQuery, setLocationSearchQuery] = useState('');
   const [showManualLocation, setShowManualLocation] = useState(false);
+
+  const toggleMedicalCondition = (cond: string) => {
+    const list = formData.medicalConditions || [];
+    if (list.includes(cond)) {
+      setFormData({ ...formData, medicalConditions: list.filter(c => c !== cond) });
+    } else {
+      setFormData({ ...formData, medicalConditions: [...list, cond] });
+    }
+  };
+
+  const toggleComplication = (comp: string) => {
+    const list = formData.previousComplications || [];
+    if (list.includes(comp)) {
+      setFormData({ ...formData, previousComplications: list.filter(c => c !== comp) });
+    } else {
+      setFormData({ ...formData, previousComplications: [...list, comp] });
+    }
+  };
+
+  const toggleSupplement = (supp: string) => {
+    const list = formData.prescribedSupplements || [];
+    if (list.includes(supp)) {
+      setFormData({ ...formData, prescribedSupplements: list.filter(s => s !== supp) });
+    } else {
+      setFormData({ ...formData, prescribedSupplements: [...list, supp] });
+    }
+  };
+
+  const addAvoidFood = () => {
+    const trimmed = newAvoidFood.trim();
+    if (trimmed) {
+      const current = formData.doctorAdvisedFoodsToAvoid || [];
+      if (!current.includes(trimmed)) {
+        setFormData({ ...formData, doctorAdvisedFoodsToAvoid: [...current, trimmed] });
+      }
+      setNewAvoidFood('');
+    }
+  };
+
+  const removeAvoidFood = (f: string) => {
+    const current = formData.doctorAdvisedFoodsToAvoid || [];
+    setFormData({ ...formData, doctorAdvisedFoodsToAvoid: current.filter(item => item !== f) });
+  };
 
   // Multi-state quick village / taluk suggestions for easy one-tap selection
   const POPULAR_LOCATION_SUGGESTIONS = [
