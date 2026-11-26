@@ -1,4 +1,4 @@
-import {
+import type {
   UserProfile,
   FoodItemData,
   PlannedMeal,
@@ -8,7 +8,7 @@ import {
   ClinicalReport,
   MedicationItem,
   WeightRecord
-} from '../types';
+} from '../types/index.ts';
 
 export const INITIAL_USER_PROFILE: UserProfile = {
   name: '',

@@ -1,9 +1,10 @@
-import { KaggleFoodItem, IndianRegion } from '../types';
-import { RAW_KAGGLE_FOOD_DATASET } from '../data/kaggle_food_database';
-import { PROJECT_FOOD_DATASET, ProjectFoodDatasetItem } from '../data/project_food_dataset';
-import { getVerifiedDishPhoto } from '../data/food_image_registry';
-import { regionalFoodDatabase } from '../data/foodDatabase';
-import { REGIONAL_UPLOADED_FOOD_MAP } from '../data/regional_uploaded_images_map';
+import type { KaggleFoodItem, IndianRegion } from '../types/index.ts';
+import { RAW_KAGGLE_FOOD_DATASET } from '../data/kaggle_food_database.ts';
+import { PROJECT_FOOD_DATASET } from '../data/project_food_dataset.ts';
+import type { ProjectFoodDatasetItem } from '../data/project_food_dataset.ts';
+import { getVerifiedDishPhoto } from '../data/food_image_registry.ts';
+import { regionalFoodDatabase } from '../data/foodDatabase.ts';
+import { REGIONAL_UPLOADED_FOOD_MAP } from '../data/regional_uploaded_images_map.ts';
 
 const GENERIC_STOCK_PLACEHOLDERS = new Set([
   'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=600&auto=format&fit=crop&q=80',

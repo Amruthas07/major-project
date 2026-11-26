@@ -1,4 +1,4 @@
-import { FoodImageMetadata } from './food_image_registry';
+import type { FoodImageMetadata } from './food_image_registry.ts';
 
 /**
  * Regional and Traditional Dishes Image Catalog

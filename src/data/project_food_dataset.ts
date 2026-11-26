@@ -1,4 +1,4 @@
-import { KaggleFoodItem, IndianRegion } from '../types';
+import type { KaggleFoodItem, IndianRegion } from '../types/index.ts';
 
 export interface ProjectFoodDatasetItem {
   foodId: string;

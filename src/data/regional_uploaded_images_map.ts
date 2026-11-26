@@ -5,7 +5,7 @@
  * directly to stable Food IDs, regional aliases, and food database records.
  */
 
-import { FoodImageMetadata } from './food_image_registry';
+import type { FoodImageMetadata } from './food_image_registry.ts';
 
 export const REGIONAL_UPLOADED_FOOD_MAP: Record<string, FoodImageMetadata> = {
   'karnataka_ragi_mudde': {

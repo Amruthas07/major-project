@@ -5,7 +5,7 @@
  * Ensures zero cross-state leakage (e.g. Karnataka view displays ONLY Karnataka dishes).
  */
 
-import { KaggleFoodItem, IndianRegion } from '../types';
+import type { KaggleFoodItem, IndianRegion } from '../types/index.ts';
 
 /**
  * Normalizes state names to a canonical standard

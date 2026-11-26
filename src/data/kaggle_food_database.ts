@@ -1,4 +1,4 @@
-import { KaggleFoodItem } from '../types';
+import type { KaggleFoodItem } from '../types/index.ts';
 
 /**
  * Cleaned, Deduplicated, and Normalized Indian Food & Nutrition Database

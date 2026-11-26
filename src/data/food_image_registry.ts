@@ -6,10 +6,11 @@
  * regional thalis, unrelated foods, or AI hallucinations are shown.
  */
 
-import { PROJECT_FOOD_DATASET, ProjectFoodDatasetItem } from './project_food_dataset';
-import { REGIONAL_DISHES_CATALOG } from './regional_dishes_catalog';
-import { regionalFoodDatabase } from './foodDatabase';
-import { REGIONAL_UPLOADED_FOOD_MAP, getRegionalUploadedDishImage } from './regional_uploaded_images_map';
+import { PROJECT_FOOD_DATASET } from './project_food_dataset.ts';
+import type { ProjectFoodDatasetItem } from './project_food_dataset.ts';
+import { REGIONAL_DISHES_CATALOG } from './regional_dishes_catalog.ts';
+import { regionalFoodDatabase } from './foodDatabase.ts';
+import { REGIONAL_UPLOADED_FOOD_MAP, getRegionalUploadedDishImage } from './regional_uploaded_images_map.ts';
 
 export type FoodImageSourceType = 
   | 'project-dataset' 

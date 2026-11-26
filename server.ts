@@ -3,9 +3,10 @@ import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
 import { GoogleGenAI, Type } from '@google/genai';
-import { KAGGLE_PROCESSED_FOOD_DATABASE } from './src/services/kaggle_food_pipeline';
-import { isMatchingState, normalizeStateName, toStructuredRecommendation, StructuredFoodRecommendation } from './src/utils/state_food_filter';
-import { GOVERNMENT_WELFARE_SCHEMES } from './src/data/mockData';
+import { KAGGLE_PROCESSED_FOOD_DATABASE } from './src/services/kaggle_food_pipeline.ts';
+import { isMatchingState, normalizeStateName, toStructuredRecommendation } from './src/utils/state_food_filter.ts';
+import type { StructuredFoodRecommendation } from './src/utils/state_food_filter.ts';
+import { GOVERNMENT_WELFARE_SCHEMES } from './src/data/mockData.ts';
 
 dotenv.config();
 
