@@ -8,6 +8,8 @@
 
 import { UserProfile } from '../types';
 import { calculateBmi, getBmiCategory } from './maternal_weight_guidance';
+import { calculatePregnancyStage, getTrimesterFromWeek } from './pregnancy_stage';
+import { getAuthoritativeRdaTargets } from '../config/icmr_nin_2020_targets';
 
 export interface PersonalizedMaternalNutrientTarget {
   name: string;
@@ -80,9 +82,15 @@ export interface PersonalizedMaternalNutritionPlan {
 export function calculatePersonalizedMaternalNutrition(
   profile: Partial<UserProfile>
 ): PersonalizedMaternalNutritionPlan {
-  const weeks = Math.min(40, Math.max(1, profile.weeksPregnant || 20));
+  const stage = calculatePregnancyStage(profile);
+  const weeks =
+    stage.hasStageData && stage.week !== null
+      ? stage.week
+      : profile.weeksPregnant && profile.weeksPregnant > 0
+      ? Math.min(42, Math.max(1, profile.weeksPregnant))
+      : 0;
   const currentTrimester: '1st Trimester' | '2nd Trimester' | '3rd Trimester' =
-    weeks <= 13 ? '1st Trimester' : weeks <= 26 ? '2nd Trimester' : '3rd Trimester';
+    stage.trimester || (weeks > 0 ? getTrimesterFromWeek(weeks) : '2nd Trimester');
 
   const userState = profile.state || 'Karnataka';
   const dietPreference = profile.dietPreference || 'Vegetarian';
@@ -95,91 +103,73 @@ export function calculatePersonalizedMaternalNutrition(
   const prePregnancyBmi = calculateBmi(prePregnancyWeight, heightCm);
   const { category: bmiCategory } = getBmiCategory(prePregnancyBmi);
 
-  // 1. BASE CALORIES (ICMR-NIN 2020: Base non-pregnant reference woman ~1660 to 2130 kcal)
-  let baseCalories = 1850;
-  if (prePregnancyWeight > 65) baseCalories = 1950;
-  if (prePregnancyWeight < 45) baseCalories = 1750;
+  const authTargets = getAuthoritativeRdaTargets(currentTrimester, {
+    prePregnancyWeightKg: prePregnancyWeight,
+    currentWeightKg: profile.currentWeightKg,
+    heightCm,
+    pregnancyType: profile.pregnancyType,
+    medicalConditions,
+    waterIntakeGoalMl: profile.waterIntakeGoalMl
+  });
 
-  // Trimester addition:
-  // 1st trimester: +0 kcal (quality over quantity)
-  // 2nd trimester: +350 kcal
-  // 3rd trimester: +450 kcal
-  let trimesterCalorieAdd = 0;
-  let caloriesRationale = '1st Trimester: Focus is on nutrient density, folate, and anti-nausea hydration rather than extra calories.';
+  const dailyCalories = authTargets.calories;
+  let caloriesRationale =
+    currentTrimester === '1st Trimester'
+      ? '1st Trimester (2,050 kcal ICMR-NIN 2020): Focus is on nutrient density, folate, and anti-nausea hydration.'
+      : currentTrimester === '2nd Trimester'
+      ? '2nd Trimester (2,350 kcal ICMR-NIN 2020, +300 kcal): Supports maternal tissue expansion, blood volume, and accelerating fetal growth.'
+      : '3rd Trimester (2,550 kcal ICMR-NIN 2020, +500 kcal): Fuels peak fetal brain development, subcutaneous fat deposition, and maternal energy reserves.';
 
-  if (currentTrimester === '2nd Trimester') {
-    trimesterCalorieAdd = 350;
-    caloriesRationale = '2nd Trimester (+350 kcal ICMR 2020 RDA): Supports maternal tissue expansion, blood volume, and accelerating fetal growth.';
-  } else if (currentTrimester === '3rd Trimester') {
-    trimesterCalorieAdd = 420;
-    caloriesRationale = '3rd Trimester (+420 kcal ICMR 2020 RDA): Fuels peak fetal brain development, subcutaneous fat deposition, and maternal energy reserves.';
-  }
-
-  // Pre-pregnancy BMI adjustments
   if (bmiCategory === 'Underweight') {
-    baseCalories += 150;
     caloriesRationale += ' (+150 kcal added for pre-pregnancy underweight BMI to support healthy weight trajectory).';
-  } else if (bmiCategory === 'Obese') {
-    trimesterCalorieAdd = Math.min(trimesterCalorieAdd, 300);
-    caloriesRationale += ' (Calorie surplus tailored to avoid excessive gestational gain while safeguarding fetal development).';
+  } else if (bmiCategory === 'Obese' || bmiCategory === 'Overweight') {
+    caloriesRationale += ' (Calorie target moderated for BMI category while safeguarding fetal development).';
   }
 
-  const dailyCalories = Math.round(baseCalories + trimesterCalorieAdd);
-
-  // 2. PROTEIN (ICMR 2020: +9.5g in 2nd trimester, +22.0g in 3rd trimester over base 46g)
-  let proteinGrams = 55;
-  let proteinRationale = '1st Trimester: 55g/day supports embryonic cellular foundation and maternal blood volume.';
-
-  if (currentTrimester === '2nd Trimester') {
-    proteinGrams = 68;
-    proteinRationale = '2nd Trimester (68g/day per ICMR RDA): Essential for placenta construction, amniotic fluid, and fetal muscle tissue.';
-  } else if (currentTrimester === '3rd Trimester') {
-    proteinGrams = 78;
-    proteinRationale = '3rd Trimester (78g/day per ICMR RDA): Highest maternal protein demand to support fetal tissue rapid growth and colostrum preparation.';
-  }
+  const proteinGrams = authTargets.protein;
+  let proteinRationale =
+    currentTrimester === '1st Trimester'
+      ? `1st Trimester (${proteinGrams} g/day ICMR-NIN 2020): Supports embryonic cellular foundation and maternal blood volume.`
+      : currentTrimester === '2nd Trimester'
+      ? `2nd Trimester (${proteinGrams} g/day ICMR-NIN 2020): Essential for placenta construction, amniotic fluid, and fetal muscle tissue.`
+      : `3rd Trimester (${proteinGrams} g/day ICMR-NIN 2020): Highest maternal protein demand to support third-trimester fetal growth and lactation preparation.`;
 
   if (profile.pregnancyType === 'twins' || profile.pregnancyType === 'multiple') {
-    proteinGrams += 15;
-    proteinRationale += ' (+15g additional protein for multiple gestation).';
+    proteinRationale += ' (+15 g additional protein for multiple gestation).';
   }
 
-  // 3. CARBOHYDRATES & FIBRE
-  const hasDiabetes = medicalConditions.some(c =>
-    c.toLowerCase().includes('diabetes') || c.toLowerCase().includes('gestational diabetes')
+  const hasDiabetes = medicalConditions.some((c) =>
+    c.toLowerCase().includes('diabetes') || c.toLowerCase().includes('gestational diabetes') || c.toLowerCase().includes('gdm')
   );
 
-  let carbsPercentage = hasDiabetes ? 48 : 55;
-  const carbsCalories = (dailyCalories * carbsPercentage) / 100;
-  const carbsGrams = Math.round(carbsCalories / 4);
+  const carbsGrams = authTargets.carbs;
+  const carbsPercentage = Math.round(((carbsGrams * 4) / dailyCalories) * 100);
   const carbsRationale = hasDiabetes
-    ? 'Gestational Diabetes Carbs Protocol: 45–48% of calories from low-glycemic, complex carbohydrates (ragi, whole millets, dal). Refined sugars and flours must be avoided.'
+    ? 'Gestational Diabetes Carbs Protocol: ~45% of calories from low-glycemic, complex carbohydrates (ragi, whole millets, dal). Refined sugars and flours must be avoided.'
     : '50–55% of daily calories from wholesome complex grains, millets, and pulses to provide steady glucose fuel for maternal cellular energy and fetal brain metabolism.';
 
-  const fibreGrams = hasDiabetes ? 35 : 30;
-  const fibreRationale = '30–35g dietary fibre per day prevents gestational constipation, blunts glycemic spikes, and promotes healthy gut microbiome.';
+  const fibreGrams = authTargets.fiber;
+  const fibreRationale = `${fibreGrams} g dietary fibre per day prevents gestational constipation, blunts glycemic spikes, and promotes a healthy gut microbiome.`;
 
-  // 4. TOTAL FAT
-  const fatPercentage = hasDiabetes ? 28 : 25;
-  const fatCalories = (dailyCalories * fatPercentage) / 100;
-  const fatGrams = Math.round(fatCalories / 9);
+  const fatGrams = authTargets.fat;
+  const fatPercentage = Math.round(((fatGrams * 9) / dailyCalories) * 100);
   const fatRationale = '25–28% of calories from essential fatty acids (linoleic & alpha-linolenic), nuts, and cold-pressed regional oils supporting hormone synthesis and fetal neural development.';
 
-  // 5. MICRONUTRIENTS (ICMR-NIN 2020 Standards)
-  const hasAnemia = medicalConditions.some(c => c.toLowerCase().includes('anemia'));
-  const ironMg = hasAnemia ? 35 : 27;
+  const hasAnemia = medicalConditions.some((c) => c.toLowerCase().includes('anemia'));
+  const ironMg = authTargets.iron;
   const ironRationale = hasAnemia
-    ? 'Increased to 35 mg/day (Anemia Management): Prioritize non-heme iron (moringa/drumstick leaves, methi, dates) paired with Vitamin C (lemon, amla) for optimal absorption. Review doctor-prescribed IFA supplements.'
-    : '27 mg/day (ICMR 2020 RDA) supports expanded maternal red blood cell mass and fetal liver iron reserve storage.';
+    ? `Increased to ${ironMg} mg/day (Anemia Management): Prioritize non-heme iron (moringa/drumstick leaves, methi, dates) paired with Vitamin C (lemon, amla) for optimal absorption. Review doctor-prescribed IFA supplements.`
+    : `${ironMg} mg/day (ICMR-NIN 2020 RDA) supports expanded maternal red blood cell mass and fetal liver iron reserve storage.`;
 
-  const hasHypertension = medicalConditions.some(c =>
+  const hasHypertension = medicalConditions.some((c) =>
     c.toLowerCase().includes('blood pressure') || c.toLowerCase().includes('hypertension')
   );
 
-  const calciumMg = 1000;
-  const calciumRationale = '1,000 mg/day (ICMR 2020 RDA): Builds fetal skeletal architecture, teeth buds, and preserves maternal bone density. Excellent sources: Ragi mudde, curd, paneer, and sesame.';
+  const calciumMg = authTargets.calcium;
+  const calciumRationale = `${calciumMg.toLocaleString()} mg/day (ICMR-NIN 2020 RDA for ${currentTrimester}): Builds fetal skeletal architecture, tooth buds, and preserves maternal bone density. Excellent sources: Ragi mudde, curd, paneer, and sesame.`;
 
-  const folateMcg = 570;
-  const folateRationale = '570 mcg/day (ICMR 2020 RDA): Crucial prevention of neural tube defects (NTDs) and supports rapid placental cell replication.';
+  const folateMcg = authTargets.folate;
+  const folateRationale = `${folateMcg} mcg/day (ICMR-NIN 2020 RDA): Crucial prevention of neural tube defects (NTDs) and supports rapid placental cell replication.`;
 
   // 6. TAILORED CONDITION-SPECIFIC GUIDANCE
   const conditionGuidances: ConditionSpecificClinicalGuidance[] = [];

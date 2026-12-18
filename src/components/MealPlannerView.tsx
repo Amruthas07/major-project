@@ -53,6 +53,8 @@ import { Maternal3DArt } from './Maternal3DArt';
 import { MaternalFood3DVisual } from './MaternalFood3DVisual';
 import { resolveMealVisual, getCategoryArtType } from '../utils/meal_image_resolver';
 import { MealPlannerNutritionCharts } from './charts';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { StageAlertBanner } from './StageAlertBanner';
 
 
 export const MealPlannerView: React.FC = () => {
@@ -75,6 +77,7 @@ export const MealPlannerView: React.FC = () => {
     openAddToPlanModal
   } = useAppContext();
 
+  const stage = usePregnancyStage();
   const { t, currentLanguageCode } = useLanguage();
 
   // Sub-view toggle: Daily Meal Schedule vs 7-Day Weekly Summary
@@ -269,22 +272,30 @@ export const MealPlannerView: React.FC = () => {
 
         {/* Trimester Selector Tabs */}
         <div className="pt-2 border-t border-[#959D90]/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center space-x-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs font-bold text-[#523D35] uppercase">{t('planner.trimesterFocus', 'Trimester Focus:')}</span>
-            {(['1st Trimester', '2nd Trimester', '3rd Trimester'] as PregnancyTrimester[]).map((tVal) => (
-              <button
-                key={tVal}
-                type="button"
-                onClick={() => setSelectedTrimester(tVal)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                  selectedTrimester === tVal
-                    ? 'bg-[#223030] text-[#EFEFE9] shadow-xs'
-                    : 'bg-[#EFEFE9] text-[#523D35] hover:bg-[#BBA58F]/40'
-                }`}
-              >
-                {getTrimesterTitle(tVal)}
-              </button>
-            ))}
+            {(['1st Trimester', '2nd Trimester', '3rd Trimester'] as PregnancyTrimester[]).map((tVal) => {
+              const isLiveStage = stage.hasStageData && stage.trimester === tVal;
+              return (
+                <button
+                  key={tVal}
+                  type="button"
+                  onClick={() => setSelectedTrimester(tVal)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                    selectedTrimester === tVal
+                      ? 'bg-[#223030] text-[#EFEFE9] shadow-xs'
+                      : 'bg-[#EFEFE9] text-[#523D35] hover:bg-[#BBA58F]/40'
+                  }`}
+                >
+                  <span>{getTrimesterTitle(tVal)}</span>
+                  {isLiveStage && stage.week && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#BBA58F] text-[#223030] font-extrabold">
+                      W{stage.week}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -357,6 +368,9 @@ export const MealPlannerView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Live Pregnancy Stage / Missing Dates / Overdue / Trimester Transition Alert */}
+      <StageAlertBanner compact />
 
       {activePlannerView === 'weekly-summary' ? (
         <WeeklyNutritionSummaryView onBack={() => setActivePlannerView('daily')} />

@@ -18,6 +18,7 @@ import {
   MaternalWeightGuidanceResult
 } from '../utils/maternal_weight_guidance';
 import { useLanguage } from '../services/language_service';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
 
 interface PersonalizedWeightGuidanceCardProps {
   userProfile: Partial<UserProfile>;
@@ -35,11 +36,14 @@ export const PersonalizedWeightGuidanceCard: React.FC<PersonalizedWeightGuidance
   className = ''
 }) => {
   const { t, currentLanguageCode } = useLanguage();
+  const stage = usePregnancyStage(userProfile);
+  const resolvedWeek = stage.week;
+
   const [isLogModalOpen, setIsLogModalOpen] = useState(false);
   const [logWeightInput, setLogWeightInput] = useState<string>(
     String(userProfile.currentWeightKg || userProfile.prePregnancyWeightKg || 60)
   );
-  const [logWeekInput, setLogWeekInput] = useState<number>(userProfile.weeksPregnant || 20);
+  const [logWeekInput, setLogWeekInput] = useState<number>(resolvedWeek || 1);
   const [hoveredPoint, setHoveredPoint] = useState<{
     week: number;
     weight: number;
@@ -53,14 +57,22 @@ export const PersonalizedWeightGuidanceCard: React.FC<PersonalizedWeightGuidance
       heightCm: userProfile.heightCm,
       prePregnancyWeightKg: userProfile.prePregnancyWeightKg,
       currentWeightKg: userProfile.currentWeightKg,
-      weeksPregnant: userProfile.weeksPregnant,
+      weeksPregnant: resolvedWeek ?? undefined,
+      lmpDate: userProfile.lmpDate,
+      dueDate: userProfile.dueDate,
+      revisedDueDate: userProfile.revisedDueDate,
+      pregnancyStatus: userProfile.pregnancyStatus,
       pregnancyType: userProfile.pregnancyType || 'singleton'
     });
   }, [
     userProfile.heightCm,
     userProfile.prePregnancyWeightKg,
     userProfile.currentWeightKg,
-    userProfile.weeksPregnant,
+    resolvedWeek,
+    userProfile.lmpDate,
+    userProfile.dueDate,
+    userProfile.revisedDueDate,
+    userProfile.pregnancyStatus,
     userProfile.pregnancyType
   ]);
 
@@ -78,17 +90,17 @@ export const PersonalizedWeightGuidanceCard: React.FC<PersonalizedWeightGuidance
     // Add current weight if not recorded
     if (
       userProfile.currentWeightKg &&
-      userProfile.weeksPregnant &&
-      !list.some((r) => r.week === userProfile.weeksPregnant)
+      resolvedWeek &&
+      !list.some((r) => r.week === resolvedWeek)
     ) {
       list.push({
-        week: userProfile.weeksPregnant,
+        week: resolvedWeek,
         weightKg: userProfile.currentWeightKg,
         date: 'Current'
       });
     }
     return list.sort((a, b) => a.week - b.week);
-  }, [userProfile.prePregnancyWeightKg, userProfile.currentWeightKg, userProfile.weeksPregnant, weightRecords]);
+  }, [userProfile.prePregnancyWeightKg, userProfile.currentWeightKg, resolvedWeek, weightRecords]);
 
   // Handle Quick Weight Logging
   const handleSaveWeight = (e: React.FormEvent) => {
@@ -228,7 +240,7 @@ export const PersonalizedWeightGuidanceCard: React.FC<PersonalizedWeightGuidance
           type="button"
           onClick={() => {
             setLogWeightInput(String(userProfile.currentWeightKg || 60));
-            setLogWeekInput(userProfile.weeksPregnant || 20);
+            setLogWeekInput(resolvedWeek || 1);
             setIsLogModalOpen(true);
           }}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#523D35] hover:bg-[#223030] text-[#E8D9CD] text-xs font-black transition cursor-pointer shadow-xs self-start md:self-auto shrink-0"
@@ -393,8 +405,8 @@ export const PersonalizedWeightGuidanceCard: React.FC<PersonalizedWeightGuidance
                 )
               )}
 
-              {/* Vertical Trimester Dividers (Week 13 & Week 26) */}
-              {[13, 26].map((trimWeek) => (
+              {/* Vertical Trimester Dividers (Week 13 & Week 27) */}
+              {[13, 27].map((trimWeek) => (
                 <g key={trimWeek}>
                   <line
                     x1={getX(trimWeek)}

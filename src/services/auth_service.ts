@@ -2,6 +2,10 @@ import { AuthUser, UserProfile, GlobalLocationState, OnboardingStatus } from '..
 import { INITIAL_USER_PROFILE } from '../data/mockData';
 import { GlobalLocationService } from './global_location_service';
 import { auth, firestoreService, hasRealFirebase, getFirebaseErrorMessage, serverTimestamp } from '../firebase';
+import {
+  calculatePregnancyStage,
+  estimateDatesFromWeek
+} from '../utils/pregnancy_stage';
 
 export interface StoredUserAccount {
   id: string;
@@ -28,6 +32,8 @@ export interface StoredUserAccount {
 const STORAGE_USERS_KEY = 'pregnutri_registered_accounts_v1';
 const STORAGE_SESSION_KEY = 'pregnutri_active_session_user_id_v1';
 
+const DEMO_DATES = estimateDatesFromWeek(24);
+
 // Seed initial default account for instant testing (Clearly labeled as Demo Profile)
 const DEFAULT_DEMO_ACCOUNT: StoredUserAccount = {
   id: 'user-demo-01',
@@ -48,6 +54,9 @@ const DEFAULT_DEMO_ACCOUNT: StoredUserAccount = {
     age: 27,
     pregnancyMonth: 6,
     weeksPregnant: 24,
+    lmpDate: DEMO_DATES.lmpDate,
+    dueDate: DEMO_DATES.dueDate,
+    pregnancyStatus: 'active',
     heightCm: 162,
     currentWeightKg: 60.2,
     prePregnancyWeightKg: 54.0,
@@ -422,7 +431,9 @@ class AuthService {
     name?: string;
     email: string;
     password: string;
-    pregnancyMonth: number;
+    pregnancyMonth?: number;
+    lmpDate?: string;
+    dueDate?: string;
     state: string;
     dietPreference: 'Vegetarian' | 'Non-Vegetarian';
     phone?: string;
@@ -430,10 +441,17 @@ class AuthService {
     const trimmedName = (params.fullName || params.name || '').trim();
     const trimmedEmail = (params.email || '').trim().toLowerCase();
     const password = params.password || '';
-    const pregnancyMonth = Number(params.pregnancyMonth) || 6;
     const state = params.state || 'Karnataka';
     const dietPreference = params.dietPreference || 'Vegetarian';
-    const weeksPregnant = Math.min(40, Math.max(2, (pregnancyMonth - 1) * 4 + 2));
+
+    const stageFromDates = calculatePregnancyStage({
+      lmpDate: params.lmpDate,
+      dueDate: params.dueDate
+    });
+    const lmpDate = stageFromDates.effectiveLmpDate || '';
+    const dueDate = stageFromDates.effectiveDueDate || '';
+    const weeksPregnant = stageFromDates.week || 0;
+    const pregnancyMonth = stageFromDates.pregnancyMonth || (params.pregnancyMonth && params.pregnancyMonth > 0 ? params.pregnancyMonth : undefined);
 
     if (!trimmedName) {
       return { success: false, message: 'Please enter your full name.' };
@@ -475,6 +493,9 @@ class AuthService {
           mobileNumber: params.phone || '',
           phoneVerified: true,
           onboardingStatus: 'active',
+          lmpDate,
+          dueDate,
+          pregnancyStatus: 'active',
           pregnancyMonth,
           weeksPregnant,
           dietPreference: dietPreference === 'Non-Vegetarian' ? 'non-vegetarian' : 'vegetarian',
@@ -487,13 +508,16 @@ class AuthService {
           fullName: trimmedName,
           name: trimmedName,
           email: trimmedEmail,
-          pregnancyMonth,
+          lmpDate,
+          dueDate,
+          pregnancyStatus: 'active',
+          pregnancyMonth: pregnancyMonth ?? null,
           weeksPregnant,
           state,
           dietPreference,
           phoneVerified: true,
           onboardingStatus: 'active',
-          hasCompletedProfile: true,
+          hasCompletedProfile: Boolean(lmpDate || dueDate),
           authProvider: 'email',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
@@ -552,6 +576,9 @@ class AuthService {
       mobileNumber: params.phone || '',
       phoneVerified: true,
       onboardingStatus: 'active',
+      lmpDate,
+      dueDate,
+      pregnancyStatus: 'active',
       pregnancyMonth,
       weeksPregnant,
       dietPreference: dietPreference === 'Non-Vegetarian' ? 'non-vegetarian' : 'vegetarian',
@@ -561,7 +588,7 @@ class AuthService {
     this.saveCompleteUserProfile(localRes.user.id, newProfile);
     localRes.user.phoneVerified = true;
     localRes.user.onboardingStatus = 'active';
-    localRes.user.hasCompletedProfile = true;
+    localRes.user.hasCompletedProfile = Boolean(lmpDate || dueDate);
 
     return {
       success: true,
@@ -797,6 +824,8 @@ class AuthService {
     options?: {
       state?: string;
       dietPreference?: 'Vegetarian' | 'Non-Vegetarian' | 'vegetarian' | 'non-vegetarian';
+      lmpDate?: string;
+      dueDate?: string;
       pregnancyMonth?: number;
       weeksPregnant?: number;
     }
@@ -811,13 +840,19 @@ class AuthService {
     const isExisting = snap.exists();
 
     if (!isExisting) {
-      // Create initial profile in Firestore preserving any form preferences provided
+      // Create initial profile in Firestore preserving any form dates/preferences provided (never assume a default week)
       const selectedState = options?.state || 'Karnataka';
       const selectedDiet = options?.dietPreference
         ? (options.dietPreference.toLowerCase().includes('non') ? 'Non-Vegetarian' : 'Vegetarian')
         : 'Vegetarian';
-      const selectedMonth = options?.pregnancyMonth || 6;
-      const selectedWeeks = options?.weeksPregnant || 24;
+      const stageFromDates = calculatePregnancyStage({
+        lmpDate: options?.lmpDate,
+        dueDate: options?.dueDate
+      });
+      const selectedLmpDate = stageFromDates.effectiveLmpDate || '';
+      const selectedDueDate = stageFromDates.effectiveDueDate || '';
+      const selectedWeeks = stageFromDates.week || 0;
+      const selectedMonth = stageFromDates.pregnancyMonth || options?.pregnancyMonth || undefined;
 
       const initProfile: UserProfile = {
         ...INITIAL_USER_PROFILE,
@@ -827,6 +862,9 @@ class AuthService {
         photoURL,
         state: selectedState,
         dietPreference: selectedDiet,
+        lmpDate: selectedLmpDate,
+        dueDate: selectedDueDate,
+        pregnancyStatus: 'active',
         pregnancyMonth: selectedMonth,
         weeksPregnant: selectedWeeks,
         phoneVerified: true, // Google accounts are verified via Google Auth
@@ -839,13 +877,16 @@ class AuthService {
         email,
         phone: fbUser.phoneNumber || '',
         photoURL,
-        pregnancyMonth: selectedMonth,
+        lmpDate: selectedLmpDate,
+        dueDate: selectedDueDate,
+        pregnancyStatus: 'active',
+        pregnancyMonth: selectedMonth ?? null,
         weeksPregnant: selectedWeeks,
         dietPreference: selectedDiet,
         state: selectedState,
         phoneVerified: true,
         onboardingStatus: 'active',
-        hasCompletedProfile: true,
+        hasCompletedProfile: Boolean(selectedLmpDate || selectedDueDate),
         authProvider: 'google.com',
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString()
@@ -1009,11 +1050,13 @@ class AuthService {
           phone,
           phoneVerified: true,
           onboardingStatus: 'active',
-          pregnancyMonth: 6,
-          weeksPregnant: 24,
+          lmpDate: '',
+          dueDate: '',
+          pregnancyStatus: 'active',
+          weeksPregnant: 0,
           dietPreference: 'vegetarian',
           state: 'Karnataka',
-          hasCompletedProfile: true,
+          hasCompletedProfile: false,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         });

@@ -24,12 +24,15 @@ import { PregnancyTrimester, GlobalLocationState } from '../types';
 import { voiceService, VOICE_LABELS } from '../services/voice_service';
 import { useLanguage, DualText } from '../services/language_service';
 import { TrimesterTimelineChart } from './charts';
+import { getTrimesterFromWeek } from '../utils/pregnancy_stage';
 
 
 export interface TrimesterProgressBarProps {
-  currentWeek: number;
+  currentWeek: number | null;
   selectedTrimester?: PregnancyTrimester;
   dueDate?: string;
+  isOverdue?: boolean;
+  isPregnancyEnded?: boolean;
   globalLocation?: GlobalLocationState;
   onNavigateToFoods?: (category?: string) => void;
   onNavigateToMealPlan?: () => void;
@@ -402,23 +405,34 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
   currentWeek,
   selectedTrimester,
   dueDate,
+  isOverdue,
+  isPregnancyEnded = false,
   globalLocation,
   onNavigateToFoods,
   onNavigateToMealPlan
 }) => {
   const { currentLanguage } = useLanguage();
 
-  // Determine user's actual current trimester from weeks (T1: 1-12, T2: 13-26, T3: 27-40)
-  const actualTrimester: PregnancyTrimester = useMemo(() => {
-    if (currentWeek <= 12) return '1st Trimester';
-    if (currentWeek <= 26) return '2nd Trimester';
-    return '3rd Trimester';
-  }, [currentWeek]);
+  const hasValidWeek = typeof currentWeek === 'number' && currentWeek > 0;
+  const displayWeek = hasValidWeek ? currentWeek : 0;
+  const overdue = Boolean(isOverdue ?? (hasValidWeek && displayWeek > 40));
 
-  // Tab state for viewed trimester (defaults to current trimester, but clickable to explore others)
+  // Canonical Trimester cutoffs: T1: 1–13, T2: 14–27, T3: 28+
+  const actualTrimester: PregnancyTrimester = useMemo(() => {
+    if (hasValidWeek) return getTrimesterFromWeek(displayWeek);
+    return selectedTrimester || '2nd Trimester';
+  }, [hasValidWeek, displayWeek, selectedTrimester]);
+
+  // Tab state for viewed trimester (defaults to current trimester, clickable to explore others)
   const [activeViewingTrimester, setActiveViewingTrimester] = useState<PregnancyTrimester>(
     selectedTrimester || actualTrimester
   );
+
+  React.useEffect(() => {
+    if (selectedTrimester) {
+      setActiveViewingTrimester(selectedTrimester);
+    }
+  }, [selectedTrimester]);
 
   // Subtab for active view: 'milestones' | 'nutrients' | 'clinical'
   const [activeSubTab, setActiveSubTab] = useState<'nutrients' | 'milestones' | 'clinical'>('nutrients');
@@ -439,18 +453,17 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
 
   const activeData = TRIMESTER_DATABASE[activeViewingTrimester];
 
-  // Mathematical percentage calculations
-  const boundedWeek = Math.max(1, Math.min(40, currentWeek));
-  const overallPregnancyProgress = Math.min(100, Math.round((boundedWeek / 40) * 100));
-  const weeksRemaining = Math.max(0, 40 - boundedWeek);
+  // Mathematical percentage calculations (canonical: T1 1-13 = 13w, T2 14-27 = 14w, T3 28-40 = 13w)
+  const boundedWeek = hasValidWeek ? Math.max(1, Math.min(40, displayWeek)) : 0;
+  const overallPregnancyProgress = hasValidWeek ? Math.min(100, Math.round((boundedWeek / 40) * 100)) : 0;
+  const weeksRemaining = hasValidWeek ? Math.max(0, 40 - displayWeek) : 40;
 
-  // Calculate progress within each trimester segment for the 3-part bar
-  // T1: weeks 1-12 (12 weeks total)
-  const t1Progress = boundedWeek >= 12 ? 100 : Math.round((boundedWeek / 12) * 100);
-  // T2: weeks 13-26 (14 weeks total)
-  const t2Progress = boundedWeek < 13 ? 0 : boundedWeek >= 26 ? 100 : Math.round(((boundedWeek - 12) / 14) * 100);
-  // T3: weeks 27-40 (14 weeks total)
-  const t3Progress = boundedWeek < 27 ? 0 : Math.min(100, Math.round(((boundedWeek - 26) / 14) * 100));
+  // T1: weeks 1-13 (13 weeks total)
+  const t1Progress = !hasValidWeek ? 0 : boundedWeek >= 13 ? 100 : Math.round((boundedWeek / 13) * 100);
+  // T2: weeks 14-27 (14 weeks total)
+  const t2Progress = !hasValidWeek || boundedWeek < 14 ? 0 : boundedWeek >= 27 ? 100 : Math.round(((boundedWeek - 13) / 14) * 100);
+  // T3: weeks 28-40 (13 weeks total)
+  const t3Progress = !hasValidWeek || boundedWeek < 28 ? 0 : Math.min(100, Math.round(((boundedWeek - 27) / 13) * 100));
 
   // Voice readout of the active trimester guidance
   const handleToggleVoice = () => {
@@ -493,10 +506,14 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
                   Gestation & Trimester Progress
                 </h2>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#223030] text-[#EFEFE9] text-xs font-bold shadow-xs">
-                  Week {boundedWeek} of 40
+                  {hasValidWeek ? `Week ${displayWeek} of 40` : 'LMP / Due Date Needed'}
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full bg-[#BBA58F]/30 text-[#523D35] text-xs font-bold border border-[#BBA58F]/50">
-                  {overallPregnancyProgress}% Complete
+                <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
+                  overdue
+                    ? 'bg-amber-100 text-amber-900 border-amber-300'
+                    : 'bg-[#BBA58F]/30 text-[#523D35] border-[#BBA58F]/50'
+                }`}>
+                  {overdue ? 'Overdue — Contact Doctor' : `${overallPregnancyProgress}% Complete`}
                 </span>
               </div>
               <p className="text-xs text-[#523D35] font-medium">
@@ -545,8 +562,10 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
 
       {/* Interactive Trimester Timeline Visualizer */}
       <TrimesterTimelineChart
-        currentWeek={boundedWeek}
+        currentWeek={hasValidWeek ? displayWeek : null}
         expectedDueDate={dueDate}
+        isOverdue={overdue}
+        isPregnancyEnded={isPregnancyEnded}
       />
 
       {/* 2. Interactive Tri-Part Trimester Progress Bar */}
@@ -554,27 +573,39 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
         <div className="flex items-center justify-between text-xs font-bold text-[#523D35]">
           <div className="flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-[#523D35]" />
-            <span>Due Date Target: <strong className="text-[#223030]">{dueDate || 'Term 40 Weeks'}</strong></span>
+            <span>Due Date Target: <strong className="text-[#223030]">{dueDate || 'Not set'}</strong></span>
           </div>
           <div className="flex items-center gap-1.5">
             <Baby className="w-3.5 h-3.5 text-[#523D35]" />
-            <span><strong className="text-[#223030]">{weeksRemaining}</strong> weeks remaining</span>
+            <span>
+              {!hasValidWeek ? (
+                <strong className="text-[#223030]">Set LMP or Due Date</strong>
+              ) : overdue ? (
+                <strong className="text-amber-800">Overdue — contact your doctor</strong>
+              ) : (
+                <>
+                  <strong className="text-[#223030]">{weeksRemaining}</strong> weeks remaining
+                </>
+              )}
+            </span>
           </div>
         </div>
 
         {/* 3 Segments Visual Bar */}
         <div className="relative pt-6 pb-2">
           {/* Dynamic Pin Indicator for Exact Current Week */}
-          <div
-            className="absolute top-0 transform -translate-x-1/2 transition-all duration-500 z-10 flex flex-col items-center"
-            style={{ left: `${Math.max(4, Math.min(96, (boundedWeek / 40) * 100))}%` }}
-          >
-            <div className="px-2 py-0.5 rounded-md bg-[#223030] text-[#EFEFE9] text-[10px] font-extrabold shadow-md flex items-center gap-1 whitespace-nowrap border border-[#BBA58F]">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-              <span>You are here: W{boundedWeek}</span>
+          {hasValidWeek && (
+            <div
+              className="absolute top-0 transform -translate-x-1/2 transition-all duration-500 z-10 flex flex-col items-center"
+              style={{ left: `${Math.max(4, Math.min(96, (boundedWeek / 40) * 100))}%` }}
+            >
+              <div className="px-2 py-0.5 rounded-md bg-[#223030] text-[#EFEFE9] text-[10px] font-extrabold shadow-md flex items-center gap-1 whitespace-nowrap border border-[#BBA58F]">
+                <span className={`w-1.5 h-1.5 rounded-full ${overdue ? 'bg-amber-400' : 'bg-emerald-400'} animate-ping`} />
+                <span>You are here: W{displayWeek}</span>
+              </div>
+              <div className="w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-t-[5px] border-t-[#223030]" />
             </div>
-            <div className="w-0 h-0 border-l-[4px] border-l-transparent border-r-[4px] border-r-transparent border-t-[5px] border-t-[#223030]" />
-          </div>
+          )}
 
           {/* Progress Tracks */}
           <div className="grid grid-cols-12 gap-1.5 sm:gap-2 h-4 sm:h-5 rounded-full p-1 bg-[#E8D9CD] border border-[#959D90]/40">

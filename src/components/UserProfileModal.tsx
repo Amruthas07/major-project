@@ -1,9 +1,14 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { UserProfile } from '../types';
-import { User, Heart, X, Check, Save, Shield, MapPin, AlertTriangle, Plus, Calendar, Scale, Ruler, Utensils, Search, CheckCircle2 } from 'lucide-react';
+import { User, Heart, X, Check, Save, Shield, MapPin, AlertTriangle, Plus, Calendar, Scale, Ruler, Utensils, Search, CheckCircle2, Baby, Sparkles } from 'lucide-react';
 import { useLanguage } from '../services/language_service';
 import { normalizeDietPreference } from '../utils/diet_preference';
 import { AdministrativeLocationService, AdminLocationEntry } from '../services/administrative_location_service';
+import {
+  calculatePregnancyStage,
+  calculateDueDateFromLmp,
+  getTodayLocalIsoDate
+} from '../utils/pregnancy_stage';
 
 interface UserProfileModalProps {
   profile: UserProfile;
@@ -33,7 +38,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [formData, setFormData] = useState<UserProfile>({
     ...profile,
     dietPreference: profile.dietPreference || 'Vegetarian',
-    pregnancyMonth: profile.pregnancyMonth || Math.min(9, Math.max(1, Math.floor((profile.weeksPregnant - 1) / 4) + 1)),
+    lmpDate: profile.lmpDate || '',
+    dueDate: profile.dueDate || '',
+    revisedDueDate: profile.revisedDueDate || '',
+    pregnancyStatus: profile.pregnancyStatus || 'active',
+    deliveryDate: profile.deliveryDate || '',
     allergies: profile.allergies || []
   });
 
@@ -43,11 +52,35 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
       setFormData({
         ...profile,
         dietPreference: profile.dietPreference || 'Vegetarian',
-        pregnancyMonth: profile.pregnancyMonth || Math.min(9, Math.max(1, Math.floor((profile.weeksPregnant - 1) / 4) + 1)),
+        lmpDate: profile.lmpDate || '',
+        dueDate: profile.dueDate || '',
+        revisedDueDate: profile.revisedDueDate || '',
+        pregnancyStatus: profile.pregnancyStatus || 'active',
+        deliveryDate: profile.deliveryDate || '',
         allergies: profile.allergies || []
       });
     }
   }, [isOpen, profile]);
+
+  const previewStage = useMemo(
+    () =>
+      calculatePregnancyStage({
+        lmpDate: formData.lmpDate,
+        dueDate: formData.dueDate,
+        revisedDueDate: formData.revisedDueDate,
+        pregnancyStatus: formData.pregnancyStatus,
+        deliveryDate: formData.deliveryDate,
+        endedAt: formData.endedAt
+      }),
+    [
+      formData.lmpDate,
+      formData.dueDate,
+      formData.revisedDueDate,
+      formData.pregnancyStatus,
+      formData.deliveryDate,
+      formData.endedAt
+    ]
+  );
 
   const [customAllergy, setCustomAllergy] = useState('');
   const [newAvoidFood, setNewAvoidFood] = useState('');
@@ -131,12 +164,12 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleMonthChange = (month: number) => {
-    const weeks = Math.min(40, Math.max(2, (month - 1) * 4 + 2));
+  const handleLmpChange = (newLmp: string) => {
+    const calculatedEdd = newLmp ? calculateDueDateFromLmp(newLmp) : null;
     setFormData((prev) => ({
       ...prev,
-      pregnancyMonth: month,
-      weeksPregnant: weeks
+      lmpDate: newLmp,
+      dueDate: prev.dueDate || calculatedEdd || ''
     }));
   };
 
@@ -175,7 +208,26 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(formData);
+    const computed = calculatePregnancyStage({
+      lmpDate: formData.lmpDate,
+      dueDate: formData.dueDate,
+      revisedDueDate: formData.revisedDueDate,
+      pregnancyStatus: formData.pregnancyStatus,
+      deliveryDate: formData.deliveryDate,
+      endedAt: formData.endedAt
+    });
+    const finalStatus = formData.pregnancyStatus || 'active';
+    onSave({
+      ...formData,
+      lmpDate: formData.lmpDate || computed.effectiveLmpDate || '',
+      dueDate: formData.dueDate || computed.effectiveDueDate || '',
+      revisedDueDate: formData.revisedDueDate || '',
+      pregnancyStatus: finalStatus,
+      deliveryDate: finalStatus === 'delivered' ? (formData.deliveryDate || getTodayLocalIsoDate()) : undefined,
+      endedAt: finalStatus !== 'active' ? (formData.endedAt || getTodayLocalIsoDate()) : undefined,
+      weeksPregnant: computed.week || 0,
+      pregnancyMonth: computed.pregnancyMonth
+    });
     onClose();
   };
 
@@ -235,60 +287,118 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             </div>
           </div>
 
-          {/* Section 2: Pregnancy Month & Trimester */}
-          <div>
-            <div className="flex items-center justify-between mb-2.5 pb-1 border-b border-[#959D90]/30">
+          {/* Section 2: Pregnancy Dates, Stage Calculation & Delivery Status */}
+          <div className="space-y-3">
+            <div className="flex items-center justify-between mb-2 pb-1 border-b border-[#959D90]/30 flex-wrap gap-2">
               <h4 className="font-extrabold text-[#223030] text-xs uppercase tracking-wider flex items-center gap-1.5">
                 <Heart className="w-3.5 h-3.5 text-[#523D35]" />
-                <span>{t('profile.gestation', 'Pregnancy Month & Gestation')}</span>
+                <span>{t('profile.gestation', 'Pregnancy Dates & Stage Tracking')}</span>
               </h4>
-              <span className="font-bold text-[#223030] bg-[#E8D9CD] px-2.5 py-0.5 rounded-full text-[11px]">
-                {t('timeline.month', 'Month')} {formData.pregnancyMonth || 6} • {t('timeline.week', 'Week')} {formData.weeksPregnant}
+              <span className={`font-bold px-2.5 py-0.5 rounded-full text-[11px] ${
+                previewStage.isPregnancyEnded
+                  ? 'bg-[#223030] text-white'
+                  : previewStage.isOverdue
+                  ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                  : previewStage.hasStageData
+                  ? 'bg-[#E8D9CD] text-[#223030]'
+                  : 'bg-amber-50 text-amber-900 border border-amber-200'
+              }`}>
+                {previewStage.isPregnancyEnded
+                  ? previewStage.pregnancyStatus === 'delivered'
+                    ? t('stage.delivered_badge', 'Delivery Recorded')
+                    : t('stage.ended_badge', 'Tracking Ended')
+                  : !previewStage.hasStageData || !previewStage.week
+                  ? t('stage.missing_badge', 'Enter LMP or Due Date')
+                  : previewStage.isOverdue
+                  ? `Week ${previewStage.week} • Overdue`
+                  : `Week ${previewStage.week} • ${previewStage.trimester}`}
               </span>
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-9 gap-1.5 mb-3">
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => {
-                const isSelected = (formData.pregnancyMonth || 6) === m;
-                const tri = m <= 3 ? '1st Tri' : m <= 6 ? '2nd Tri' : '3rd Tri';
-                return (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => handleMonthChange(m)}
-                    className={`py-2 px-1 rounded-xl text-center border transition flex flex-col items-center justify-center cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#223030] border-[#523D35] text-[#EFEFE9] font-black shadow-xs'
-                        : 'bg-[#E8D9CD] border-[#959D90]/40 text-[#223030] hover:bg-[#BBA58F]/40'
-                    }`}
-                  >
-                    <span className="text-xs font-black">Mo {m}</span>
-                    <span className={`text-[8px] ${isSelected ? 'text-[#BBA58F]' : 'text-[#523D35]'}`}>
-                      {tri}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-3 gap-3">
+            {/* Date Inputs: LMP, Original EDD, Doctor's Revised EDD */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="font-bold text-[#523D35] block mb-1">{t('profile.pregnancyWeek', 'Weeks Pregnant')}</label>
+                <label className="font-bold text-[#523D35] block mb-1">
+                  {t('profile.lmpDate', 'Last Menstrual Period (LMP)')}
+                </label>
                 <input
-                  type="number"
-                  min="1"
-                  max="40"
-                  required
-                  value={formData.weeksPregnant}
-                  onChange={(e) => {
-                    const w = Number(e.target.value);
-                    const m = Math.min(9, Math.max(1, Math.floor((w - 1) / 4) + 1));
-                    setFormData({ ...formData, weeksPregnant: w, pregnancyMonth: m });
-                  }}
-                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#959D90]/50 text-[#223030] font-bold outline-none"
+                  type="date"
+                  max={getTodayLocalIsoDate()}
+                  value={formData.lmpDate || ''}
+                  onChange={(e) => handleLmpChange(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#959D90]/50 text-[#223030] font-semibold outline-none focus:border-[#523D35]"
                 />
               </div>
 
+              <div>
+                <label className="font-bold text-[#523D35] block mb-1">
+                  {t('profile.dueDate', 'Expected Due Date (EDD)')}
+                </label>
+                <input
+                  type="date"
+                  value={formData.dueDate || ''}
+                  onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#959D90]/50 text-[#223030] font-semibold outline-none focus:border-[#523D35]"
+                />
+              </div>
+
+              <div>
+                <label className="font-bold text-[#523D35] block mb-1">
+                  {t('profile.revisedDueDate', "Doctor's Revised EDD (Optional)")}
+                </label>
+                <input
+                  type="date"
+                  value={formData.revisedDueDate || ''}
+                  onChange={(e) => setFormData({ ...formData, revisedDueDate: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl bg-white border border-[#959D90]/50 text-[#223030] font-semibold outline-none focus:border-[#523D35]"
+                />
+              </div>
+            </div>
+
+            {/* Live Stage Calculation Preview */}
+            <div className={`p-3 rounded-2xl border ${
+              previewStage.isOverdue
+                ? 'bg-amber-50 border-amber-300 text-amber-950'
+                : previewStage.needsDateInput
+                ? 'bg-amber-50/70 border-amber-200 text-amber-950'
+                : 'bg-white border-[#959D90]/40 text-[#223030]'
+            }`}>
+              {previewStage.isPregnancyEnded ? (
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <Baby className="w-4 h-4 text-[#523D35]" />
+                    <span className="font-bold">
+                      {previewStage.pregnancyStatus === 'delivered'
+                        ? `Delivery recorded${formData.deliveryDate ? ` on ${formData.deliveryDate}` : ''}. Reminders stopped.`
+                        : 'Pregnancy tracking ended. Reminders stopped.'}
+                    </span>
+                  </div>
+                </div>
+              ) : previewStage.needsDateInput ? (
+                <p className="text-[11px] font-semibold">
+                  Enter your <strong>LMP Date</strong> or <strong>Expected Due Date</strong> above. If your doctor gave a revised due date, enter it to override LMP/EDD. PregNutri AI never guesses a default week.
+                </p>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-4 h-4 text-[#523D35]" />
+                    <span className="font-bold">
+                      Week {previewStage.week} • {previewStage.trimester}
+                      {previewStage.isOverdue
+                        ? ` • Overdue (+${previewStage.overdueDays}d past 40w — contact your doctor)`
+                        : ` • ${previewStage.weeksToDelivery} weeks to delivery`}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-semibold text-[#523D35]">
+                    Source: {previewStage.source === 'revised_due_date' ? "Doctor's Revised EDD" : previewStage.source === 'lmp' ? 'LMP Date' : 'Expected Due Date'}
+                    {previewStage.effectiveDueDate ? ` (EDD ${previewStage.effectiveDueDate})` : ''}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Blood Group + Pregnancy Tracking Status (Active / Delivered / End Tracking) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
               <div>
                 <label className="font-bold text-[#523D35] block mb-1">{t('profile.bloodGroup', 'Blood Group')}</label>
                 <input
@@ -300,14 +410,44 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               </div>
 
               <div>
-                <label className="font-bold text-[#523D35] block mb-1">{t('profile.dueDate', 'Estimated Due Date')}</label>
-                <input
-                  type="date"
-                  value={formData.dueDate}
-                  onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                <label className="font-bold text-[#523D35] block mb-1">
+                  {t('profile.trackingStatus', 'Pregnancy Tracking Status')}
+                </label>
+                <select
+                  value={formData.pregnancyStatus || 'active'}
+                  onChange={(e) => {
+                    const nextStatus = e.target.value as 'active' | 'delivered' | 'ended';
+                    setFormData({
+                      ...formData,
+                      pregnancyStatus: nextStatus,
+                      deliveryDate:
+                        nextStatus === 'delivered'
+                          ? formData.deliveryDate || getTodayLocalIsoDate()
+                          : undefined
+                    });
+                  }}
                   className="w-full px-3 py-2 rounded-xl bg-white border border-[#959D90]/50 text-[#223030] font-semibold outline-none"
-                />
+                >
+                  <option value="active">{t('stage.statusActive', 'Active Pregnancy (Reminders On)')}</option>
+                  <option value="delivered">{t('stage.statusDelivered', 'Baby Delivered (Stop Reminders)')}</option>
+                  <option value="ended">{t('stage.statusEnded', 'End Pregnancy Tracking (Stop Reminders)')}</option>
+                </select>
               </div>
+
+              {formData.pregnancyStatus === 'delivered' && (
+                <div className="sm:col-span-2">
+                  <label className="font-bold text-[#523D35] block mb-1">
+                    {t('stage.delivery_date', 'Delivery Date')}
+                  </label>
+                  <input
+                    type="date"
+                    max={getTodayLocalIsoDate()}
+                    value={formData.deliveryDate || getTodayLocalIsoDate()}
+                    onChange={(e) => setFormData({ ...formData, deliveryDate: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl bg-white border border-[#959D90]/50 text-[#223030] font-semibold outline-none"
+                  />
+                </div>
+              )}
             </div>
           </div>
 

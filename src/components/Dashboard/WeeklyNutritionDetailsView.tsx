@@ -22,6 +22,8 @@ import { useAppContext } from '../../context/AppContext';
 import { useLanguage } from '../../services/language_service';
 import { firestoreService, hasRealFirebase } from '../../firebase';
 import { getLocalDateString, getLocalTodayDateString } from '../../utils/date_utils';
+import { calculatePregnancyWeekForDate, getTrimesterFromWeek } from '../../utils/pregnancy_stage';
+import { usePregnancyStage } from '../../hooks/usePregnancyStage';
 import { DailyCalendarRecord, DayMealItem, LoggedMealRecord } from '../../types';
 
 interface WeeklyNutritionDetailsViewProps {
@@ -124,8 +126,9 @@ export const WeeklyNutritionDetailsView: React.FC<WeeklyNutritionDetailsViewProp
   } = useAppContext();
 
   const { t, currentLanguageCode } = useLanguage();
+  const stage = usePregnancyStage(userProfile);
   const userId = currentUser?.id || (currentUser as any)?.uid || 'user_default';
-  const todayStr = useMemo(() => getLocalTodayDateString(), []);
+  const todayStr = stage.referenceDate || getLocalTodayDateString();
 
   // Real Firestore calendar records cache
   const [calendarRecords, setCalendarRecords] = useState<Record<string, DailyCalendarRecord>>({});
@@ -262,21 +265,20 @@ export const WeeklyNutritionDetailsView: React.FC<WeeklyNutritionDetailsViewProp
         return false;
       });
 
-      // Gestational week calculation
-      let gestationalWeek = calRecord.gestationalWeek;
-      if (!gestationalWeek) {
-        const todD = new Date(todayStr);
-        const diffDays = Math.round((dateObj.getTime() - todD.getTime()) / (1000 * 60 * 60 * 24));
-        const currentWeeks = userProfile.weeksPregnant || 24;
-        gestationalWeek = Math.max(1, Math.min(42, Math.floor(currentWeeks + diffDays / 7)));
-      }
+      // Gestational week calculation from single source of truth (date-derived; never assume a default week)
+      const gestationalWeek =
+        calRecord.gestationalWeek && calRecord.gestationalWeek > 0
+          ? calRecord.gestationalWeek
+          : calculatePregnancyWeekForDate(userProfile, dateStr) ?? undefined;
 
-      const trimester =
-        gestationalWeek <= 12
+      const trimesterObj = gestationalWeek ? getTrimesterFromWeek(gestationalWeek) : null;
+      const trimester = trimesterObj
+        ? trimesterObj === '1st Trimester'
           ? t('trimester.first', '1st Trimester')
-          : gestationalWeek <= 27
+          : trimesterObj === '2nd Trimester'
           ? t('trimester.second', '2nd Trimester')
-          : t('trimester.third', '3rd Trimester');
+          : t('trimester.third', '3rd Trimester')
+        : t('stage.notSet', 'Dates Needed');
 
       // Initialize standard 5 meal slots
       const defaultSlots: Record<string, ProcessedMealSlot> = {
@@ -723,7 +725,9 @@ export const WeeklyNutritionDetailsView: React.FC<WeeklyNutritionDetailsViewProp
               {activeDay.dayName}, {formatFullDate(activeDay.dateStr, currentLanguageCode)}
             </h3>
             <p className="text-[11px] text-[#523D35]">
-              {t('calendar.gestationalWeek', 'Gestational Week')} {activeDay.gestationalWeek} • {activeDay.trimester}
+              {activeDay.gestationalWeek
+                ? `${t('calendar.gestationalWeek', 'Gestational Week')} ${activeDay.gestationalWeek} • ${activeDay.trimester}`
+                : t('stage.missing_badge', 'Set LMP / Due Date')}
             </p>
           </div>
         </div>

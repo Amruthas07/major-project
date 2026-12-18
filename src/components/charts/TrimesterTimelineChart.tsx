@@ -1,80 +1,76 @@
 import React, { useMemo } from 'react';
-import { Calendar, CheckCircle2, Circle, Clock, Sparkles } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, Sparkles, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../../services/language_service';
-import { PregnancyTrimester } from '../../types';
 
 interface TrimesterTimelineChartProps {
-  currentWeek: number;
+  currentWeek?: number | null;
   expectedDueDate?: string;
+  isOverdue?: boolean;
+  isPregnancyEnded?: boolean;
   className?: string;
 }
 
 export const TrimesterTimelineChart: React.FC<TrimesterTimelineChartProps> = ({
-  currentWeek = 24,
+  currentWeek = null,
   expectedDueDate,
+  isOverdue,
+  isPregnancyEnded = false,
   className = ''
 }) => {
   const { t, currentLanguageCode } = useLanguage();
 
-  const clampedWeek = Math.max(1, Math.min(40, currentWeek));
-  const remainingWeeks = Math.max(0, 40 - clampedWeek);
-  const progressPct = Math.round((clampedWeek / 40) * 100);
+  const hasWeek = typeof currentWeek === 'number' && currentWeek > 0;
+  const displayWeek = hasWeek ? currentWeek : 0;
+  const clampedWeek = hasWeek ? Math.max(1, Math.min(40, displayWeek)) : 0;
+  const remainingWeeks = hasWeek ? Math.max(0, 40 - displayWeek) : null;
+  const progressPct = hasWeek ? Math.min(100, Math.round((displayWeek / 40) * 100)) : 0;
+  const overdue = Boolean(isOverdue ?? (hasWeek && displayWeek > 40));
 
-  const currentTrimester: PregnancyTrimester = useMemo(() => {
-    if (clampedWeek <= 12) return '1st Trimester';
-    if (clampedWeek <= 26) return '2nd Trimester';
-    return '3rd Trimester';
-  }, [clampedWeek]);
-
-  // Trimesters config per user specification:
-  // 1st: 1-12, 2nd: 13-26, 3rd: 27-40
-  const trimesters = [
+  // Canonical Trimester Cutoffs:
+  // 1st: 1–13, 2nd: 14–27, 3rd: 28–40+
+  const trimesters = useMemo(() => [
     {
       id: 'T1',
-      nameKey: 'charts.trimester1',
+      nameKey: 'charts.trimester1Name',
       defaultName: '1st Trimester',
-      weeks: '1–12',
+      weeks: '1–13',
       startWeek: 1,
-      endWeek: 12,
-      isCompleted: clampedWeek > 12,
-      isCurrent: clampedWeek >= 1 && clampedWeek <= 12
+      endWeek: 13,
+      isCompleted: hasWeek && displayWeek > 13,
+      isCurrent: hasWeek && displayWeek >= 1 && displayWeek <= 13
     },
     {
       id: 'T2',
-      nameKey: 'charts.trimester2',
+      nameKey: 'charts.trimester2Name',
       defaultName: '2nd Trimester',
-      weeks: '13–26',
-      startWeek: 13,
-      endWeek: 26,
-      isCompleted: clampedWeek > 26,
-      isCurrent: clampedWeek >= 13 && clampedWeek <= 26
+      weeks: '14–27',
+      startWeek: 14,
+      endWeek: 27,
+      isCompleted: hasWeek && displayWeek > 27,
+      isCurrent: hasWeek && displayWeek >= 14 && displayWeek <= 27
     },
     {
       id: 'T3',
-      nameKey: 'charts.trimester3',
+      nameKey: 'charts.trimester3Name',
       defaultName: '3rd Trimester',
-      weeks: '27–40',
-      startWeek: 27,
+      weeks: '28–40',
+      startWeek: 28,
       endWeek: 40,
-      isCompleted: clampedWeek >= 40,
-      isCurrent: clampedWeek >= 27 && clampedWeek <= 40
+      isCompleted: hasWeek && displayWeek >= 40 && !overdue,
+      isCurrent: hasWeek && displayWeek >= 28
     }
-  ];
+  ], [hasWeek, displayWeek, overdue]);
 
   const formattedDueDate = useMemo(() => {
     if (!expectedDueDate) {
-      const today = new Date();
-      const daysRemaining = remainingWeeks * 7;
-      const targetDate = new Date(today.getTime() + daysRemaining * 86400000);
-      return targetDate.toLocaleDateString(
-        currentLanguageCode === 'kn' ? 'kn-IN' : currentLanguageCode === 'hi' ? 'hi-IN' : 'en-IN',
-        { day: 'numeric', month: 'short', year: 'numeric' }
-      );
+      return t('stage.notSet', 'Not set');
     }
     try {
-      const d = new Date(expectedDueDate);
-      if (!isNaN(d.getTime())) {
-        return d.toLocaleDateString(
+      const parsed = expectedDueDate.includes('T')
+        ? new Date(expectedDueDate)
+        : new Date(`${expectedDueDate}T00:00:00`);
+      if (!isNaN(parsed.getTime())) {
+        return parsed.toLocaleDateString(
           currentLanguageCode === 'kn' ? 'kn-IN' : currentLanguageCode === 'hi' ? 'hi-IN' : 'en-IN',
           { day: 'numeric', month: 'short', year: 'numeric' }
         );
@@ -83,28 +79,44 @@ export const TrimesterTimelineChart: React.FC<TrimesterTimelineChartProps> = ({
       // fallback
     }
     return expectedDueDate;
-  }, [expectedDueDate, remainingWeeks, currentLanguageCode]);
+  }, [expectedDueDate, currentLanguageCode, t]);
 
   return (
     <div className={`p-5 sm:p-6 bg-white/90 backdrop-blur-sm rounded-3xl border border-[#BBA58F]/30 shadow-sm space-y-5 ${className}`}>
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#BBA58F]/20">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm font-black text-[#223030]">
-              {t('common.week', 'Week')} {clampedWeek} of 40
+              {hasWeek ? `${t('common.week', 'Week')} ${displayWeek} of 40` : t('stage.missing_badge', 'Pregnancy Stage Not Set')}
             </span>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-teal-50 text-teal-800 border border-teal-200">
-              {progressPct}% {t('common.completed', 'Completed')}
-            </span>
+            {hasWeek && (
+              <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${
+                overdue
+                  ? 'bg-amber-100 text-amber-900 border-amber-300'
+                  : 'bg-teal-50 text-teal-800 border-teal-200'
+              }`}>
+                {overdue ? t('stage.overdue_badge', 'Overdue — Contact Doctor') : `${progressPct}% ${t('common.completed', 'Completed')}`}
+              </span>
+            )}
           </div>
           <p className="text-xs font-semibold text-[#523D35]/80 mt-0.5">
-            {remainingWeeks} {t('charts.remainingWeeks', 'weeks remaining')}
+            {isPregnancyEnded
+              ? t('stage.stopped', 'Pregnancy tracking ended')
+              : !hasWeek
+              ? t('stage.addDates', 'Enter your LMP or Due Date to track trimester progress')
+              : overdue
+              ? t('stage.overdue_title', 'You are past 40 weeks — please contact your doctor promptly.')
+              : `${remainingWeeks} ${t('charts.remainingWeeks', 'weeks remaining')}`}
           </p>
         </div>
 
         <div className="flex items-center gap-2 text-xs font-bold text-[#223030] bg-[#FBF8F5] px-3 py-1.5 rounded-2xl border border-[#BBA58F]/25 self-start sm:self-auto">
-          <Calendar className="w-4 h-4 text-rose-500 shrink-0" />
+          {overdue ? (
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+          ) : (
+            <Calendar className="w-4 h-4 text-rose-500 shrink-0" />
+          )}
           <span>{t('charts.expectedDueDate', 'Expected Due Date')}:</span>
           <span className="text-rose-700">{formattedDueDate}</span>
         </div>
@@ -115,10 +127,12 @@ export const TrimesterTimelineChart: React.FC<TrimesterTimelineChartProps> = ({
         <div className="grid grid-cols-3 gap-2">
           {trimesters.map((tItem) => {
             let fillPct = 0;
-            if (clampedWeek >= tItem.endWeek) {
-              fillPct = 100;
-            } else if (clampedWeek >= tItem.startWeek) {
-              fillPct = Math.round(((clampedWeek - tItem.startWeek + 1) / (tItem.endWeek - tItem.startWeek + 1)) * 100);
+            if (hasWeek) {
+              if (clampedWeek >= tItem.endWeek) {
+                fillPct = 100;
+              } else if (clampedWeek >= tItem.startWeek) {
+                fillPct = Math.round(((clampedWeek - tItem.startWeek + 1) / (tItem.endWeek - tItem.startWeek + 1)) * 100);
+              }
             }
 
             return (
@@ -129,12 +143,13 @@ export const TrimesterTimelineChart: React.FC<TrimesterTimelineChartProps> = ({
                   </span>
                   <span className="text-[#523D35]/60 text-[10px]">W{tItem.weeks}</span>
                 </div>
-                {/* Track */}
                 <div className="h-2.5 w-full bg-[#E8D9CD]/40 rounded-full overflow-hidden">
                   <div
                     className={`h-full rounded-full transition-all duration-700 ${
                       tItem.isCurrent
-                        ? 'bg-gradient-to-r from-teal-600 to-teal-400'
+                        ? overdue
+                          ? 'bg-gradient-to-r from-amber-500 to-red-500'
+                          : 'bg-gradient-to-r from-teal-600 to-teal-400'
                         : tItem.isCompleted
                         ? 'bg-teal-700'
                         : 'bg-transparent'

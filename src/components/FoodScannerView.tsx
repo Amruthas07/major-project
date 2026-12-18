@@ -33,6 +33,8 @@ import {
   loggedMealTypeToSlot, 
   recordScannedMealToDailyLog 
 } from '../services/mealRoutingService';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { StageAlertBanner } from './StageAlertBanner';
 
 interface FoodScannerViewProps {
   profile: UserProfile;
@@ -52,6 +54,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
   onNavigateTab
 }) => {
   const { addFoodToPlan, openAddToPlanModal, selectedDay } = useAppContext();
+  const stage = usePregnancyStage(profile);
   const { t, currentLanguageCode, tIngredient } = useLanguage();
   const [activeSubTab, setActiveSubTab] = useState<'scanner' | 'receipt' | 'history' | 'analytics'>('scanner');
   
@@ -112,7 +115,12 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
         body: JSON.stringify({
           dishes,
           language: lang,
-          weeksPregnant: profile?.weeksPregnant || 24
+          weeksPregnant: stage.week ?? undefined,
+          profile: {
+            ...profile,
+            weeksPregnant: stage.week ?? undefined,
+            calculatedTrimester: stage.trimester ?? undefined
+          }
         })
       });
       if (response.ok) {
@@ -340,7 +348,11 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           image: selectedImage,
-          profile: profile,
+          profile: {
+            ...profile,
+            weeksPregnant: stage.week ?? undefined,
+            calculatedTrimester: stage.trimester ?? undefined
+          },
           location: globalLocation,
           language: currentLanguageCode
         })
@@ -633,7 +645,11 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           image: base64,
-          profile: profile,
+          profile: {
+            ...profile,
+            weeksPregnant: stage.week ?? undefined,
+            calculatedTrimester: stage.trimester ?? undefined
+          },
           location: globalLocation
         })
       });
@@ -831,6 +847,8 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
           </p>
         </div>
       </div>
+
+      <StageAlertBanner compact />
 
       {/* Success Notification Banner */}
       {successBanner && (
@@ -1934,31 +1952,31 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
               <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-center">
                 <p className="text-[10px] uppercase font-bold text-amber-700">Avg Calories</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{avgCalories}</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Target: 2350 kcal</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">Target: {targets.targets.calories.target} kcal</p>
               </div>
 
               <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-2xl text-center">
                 <p className="text-[10px] uppercase font-bold text-indigo-700">Avg Protein</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{avgProtein}g</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Target: 68-75g</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">Target: {targets.targets.protein.target}g</p>
               </div>
 
               <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-center">
                 <p className="text-[10px] uppercase font-bold text-emerald-700">Avg Fibre</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{avgFiber}g</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Target: 28g</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">Target: {targets.targets.fiber.target}g</p>
               </div>
 
               <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-center">
                 <p className="text-[10px] uppercase font-bold text-rose-700">Avg Iron</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{avgIron}mg</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Target: 27mg</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">Target: {targets.targets.iron.target}mg</p>
               </div>
 
               <div className="p-4 bg-cyan-50 border border-cyan-200 rounded-2xl text-center col-span-2 sm:col-span-1">
                 <p className="text-[10px] uppercase font-bold text-cyan-700">Avg Calcium</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{avgCalcium}mg</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Target: 1000-1200mg</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">Target: {targets.targets.calcium.target}mg</p>
               </div>
             </div>
 

@@ -7,6 +7,8 @@
  * and Institute of Medicine (IOM) clinical reference standards for pregnancy weight gain.
  */
 
+import { calculatePregnancyStage, type PregnancyStageInput } from './pregnancy_stage';
+
 export type BmiCategory = 'Underweight' | 'Normal Weight' | 'Overweight' | 'Obese';
 
 export type WeightGainStatus = 'within' | 'below' | 'above' | 'insufficient_data';
@@ -126,22 +128,38 @@ export function calculateMaternalWeightGuidance(params: {
   prePregnancyWeightKg?: number;
   currentWeightKg?: number;
   weeksPregnant?: number;
+  lmpDate?: string;
+  dueDate?: string;
+  revisedDueDate?: string;
+  pregnancyStatus?: PregnancyStageInput['pregnancyStatus'];
   pregnancyType?: 'singleton' | 'twins' | 'multiple';
 }): MaternalWeightGuidanceResult {
   const heightCm = params.heightCm || 0;
   const prePregnancyWeightKg = params.prePregnancyWeightKg || 0;
   const currentWeightKg = params.currentWeightKg || prePregnancyWeightKg;
-  const currentWeek = Math.min(40, Math.max(1, params.weeksPregnant || 20));
+  const stage = calculatePregnancyStage({
+    lmpDate: params.lmpDate,
+    dueDate: params.dueDate,
+    revisedDueDate: params.revisedDueDate,
+    pregnancyStatus: params.pregnancyStatus
+  });
+  const rawWeek = stage.hasStageData && stage.week !== null
+    ? stage.week
+    : (params.weeksPregnant && params.weeksPregnant > 0 ? params.weeksPregnant : 0);
+  const currentWeek = rawWeek > 0 ? Math.min(42, Math.max(1, rawWeek)) : 0;
   const pregnancyType = params.pregnancyType || 'singleton';
 
   const clinicalSource = 'ICMR-NIN 2020 Dietary Guidelines for Indians & FOGSI Clinical Antenatal Reference';
   const disclaimer = 'Recommendations are clinical reference ranges based on pre-pregnancy BMI. Individual gestational weight trends must be reviewed by your treating obstetrician. Never attempt intentional weight loss during pregnancy.';
 
-  // Check if essential baseline data is present
-  if (heightCm <= 50 || prePregnancyWeightKg <= 25) {
+  // Check if essential baseline data (including valid pregnancy dates/week) is present
+  if (heightCm <= 50 || prePregnancyWeightKg <= 25 || currentWeek <= 0) {
     return {
       canCalculate: false,
-      missingDataReason: 'Pre-pregnancy weight or height is missing. Please update your profile to generate reliable weight-gain guidance.',
+      missingDataReason:
+        currentWeek <= 0
+          ? 'Pregnancy dates (LMP or Due Date) are missing. Please add your dates in Profile to generate gestational weight-gain guidance.'
+          : 'Pre-pregnancy weight or height is missing. Please update your profile to generate reliable weight-gain guidance.',
       heightCm,
       prePregnancyWeightKg,
       currentWeightKg,

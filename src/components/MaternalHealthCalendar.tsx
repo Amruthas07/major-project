@@ -28,6 +28,8 @@ import { useLanguage, DualText } from '../services/language_service';
 import { firestoreService, hasRealFirebase } from '../firebase';
 import { getLocalDateString, getLocalTodayDateString, getUserTimeZone } from '../utils/date_utils';
 import { DailyCalendarRecord, DayMealItem, WeightRecord } from '../types';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { calculatePregnancyWeekForDate, getTrimesterFromWeek } from '../utils/pregnancy_stage';
 
 interface MaternalHealthCalendarProps {
   className?: string;
@@ -45,6 +47,7 @@ export const MaternalHealthCalendar: React.FC<MaternalHealthCalendarProps> = ({ 
     addLoggedMeal
   } = useAppContext();
 
+  const stage = usePregnancyStage();
   const { t, currentLanguageCode, isEnglish } = useLanguage();
   const todayStr = useMemo(() => getLocalTodayDateString(), []);
 
@@ -218,22 +221,15 @@ export const MaternalHealthCalendar: React.FC<MaternalHealthCalendarProps> = ({ 
         ? directRecord.weightDeltaKg
         : undefined;
 
-    // Calculate Gestational Week on Selected Date
-    let gestationalWeek = directRecord.gestationalWeek;
-    if (!gestationalWeek) {
-      const selD = new Date(selectedDate);
-      const todD = new Date(todayStr);
-      const diffDays = Math.round((selD.getTime() - todD.getTime()) / (1000 * 60 * 60 * 24));
-      const currentWeeks = userProfile.weeksPregnant || 24;
-      gestationalWeek = Math.max(1, Math.min(42, Math.floor(currentWeeks + diffDays / 7)));
-    }
-
-    const trimester =
-      gestationalWeek <= 12
-        ? '1st Trimester'
-        : gestationalWeek <= 27
-        ? '2nd Trimester'
-        : '3rd Trimester';
+    // Calculate Gestational Week on Selected Date from canonical date-based stage logic
+    const computedWeek =
+      directRecord.gestationalWeek && directRecord.gestationalWeek > 0
+        ? directRecord.gestationalWeek
+        : calculatePregnancyWeekForDate(userProfile, selectedDate);
+    const gestationalWeek = computedWeek ?? 0;
+    const trimester = computedWeek
+      ? getTrimesterFromWeek(computedWeek)
+      : (directRecord.trimester || '');
 
     // Doctor appointment check
     const appointments = directRecord.appointments || [];
@@ -445,7 +441,7 @@ export const MaternalHealthCalendar: React.FC<MaternalHealthCalendarProps> = ({ 
       // Also if weight was entered, sync with weightRecords in AppContext
       if (editForm.weightKg && addWeightRecord) {
         addWeightRecord({
-          week: activeDayRecord.gestationalWeek || 24,
+          week: activeDayRecord.gestationalWeek > 0 ? activeDayRecord.gestationalWeek : (stage.week || 0),
           weightKg: Number(editForm.weightKg),
           date: selectedDate,
           bmi: 22.5,
@@ -550,7 +546,15 @@ export const MaternalHealthCalendar: React.FC<MaternalHealthCalendarProps> = ({ 
             </span>
             <span>•</span>
             <span className="text-[#959D90] font-medium">
-              {t('common.week', 'Week')} {userProfile.weeksPregnant || 24} ({selectedTrimester || '2nd Trimester'})
+              {stage.isPregnancyEnded
+                ? stage.pregnancyStatus === 'delivered'
+                  ? t('stage.delivered_badge', 'Delivery Recorded')
+                  : t('stage.ended_badge', 'Tracking Ended')
+                : stage.needsDateInput
+                ? t('stage.missing_badge', 'Enter LMP / Due Date')
+                : `${t('common.week', 'Week')} ${stage.week} (${stage.trimester})${
+                    stage.isOverdue ? ` • ${t('stage.overdueShort', 'Overdue')}` : ''
+                  }`}
             </span>
           </div>
 
@@ -718,11 +722,17 @@ export const MaternalHealthCalendar: React.FC<MaternalHealthCalendarProps> = ({ 
           <div>
             <div className="flex items-center gap-2 mb-1">
               <span className="text-xs font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-[#523D35] text-[#E8D9CD]">
-                {t('common.week', 'Week')} {activeDayRecord.gestationalWeek}
+                {activeDayRecord.gestationalWeek > 0
+                  ? `${t('common.week', 'Week')} ${activeDayRecord.gestationalWeek}`
+                  : stage.isPregnancyEnded
+                  ? t('stage.ended_short', 'Ended')
+                  : t('stage.notSet', 'Dates Needed')}
               </span>
-              <span className="text-xs font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-0.5 rounded-full">
-                {activeDayRecord.trimester}
-              </span>
+              {activeDayRecord.trimester && (
+                <span className="text-xs font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-0.5 rounded-full">
+                  {activeDayRecord.trimester}
+                </span>
+              )}
               {selectedDate === todayStr && (
                 <span className="text-xs font-black text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
                   {t('calendar.today', 'Today')}
@@ -871,7 +881,9 @@ export const MaternalHealthCalendar: React.FC<MaternalHealthCalendarProps> = ({ 
                   {activeDayRecord.weightKg !== undefined ? `${activeDayRecord.weightKg} kg` : '—'}
                 </span>
                 <span className="text-[10px] text-[#523D35] block mt-0.5">
-                  Week {activeDayRecord.gestationalWeek}
+                  {activeDayRecord.gestationalWeek > 0
+                    ? `${t('common.week', 'Week')} ${activeDayRecord.gestationalWeek}`
+                    : t('stage.notSet', 'Dates Needed')}
                 </span>
               </div>
 

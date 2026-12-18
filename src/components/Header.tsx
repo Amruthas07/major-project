@@ -4,6 +4,7 @@ import { Sparkles, Globe, User, LogOut, ChevronDown, Heart, ShieldCheck, MapPin,
 import { useLanguage, ALL_INDIAN_LANGUAGES, DualText } from '../services/language_service';
 import { useAppContext } from '../context/AppContext';
 import { firestoreService, hasRealFirebase, serverTimestamp } from '../firebase';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
 
 interface HeaderProps {
   profile: UserProfile;
@@ -108,7 +109,8 @@ export const Header: React.FC<HeaderProps> = ({
     );
   }, [langSearch]);
 
-  const trimesterNumber = profile.weeksPregnant <= 12 ? 1 : profile.weeksPregnant <= 28 ? 2 : 3;
+  const stage = usePregnancyStage(profile);
+  const trimesterNumber = stage.trimesterNumber || null;
 
   return (
     <header className="bg-[#223030] text-[#EFEFE9] border-b border-[#523D35]/60 sticky top-0 z-40 shadow-md">
@@ -295,17 +297,54 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
 
             {/* Pregnancy Week Pill */}
-            <div className="hidden lg:flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-[#523D35]/50 border border-[#523D35] text-xs">
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              className={`hidden lg:flex items-center space-x-2 px-3 py-1.5 rounded-lg border text-xs cursor-pointer transition ${
+                stage.isOverdue
+                  ? 'bg-amber-900/50 border-amber-400/60 hover:bg-amber-900/70'
+                  : 'bg-[#523D35]/50 border-[#523D35] hover:bg-[#523D35]/80'
+              }`}
+              title="Manage LMP, Due Date, and Pregnancy Tracking"
+            >
               <Heart className="w-3.5 h-3.5 text-[#BBA58F] fill-[#BBA58F]/20" />
-              <div className="flex flex-col">
-                <span className="text-[#EFEFE9] font-semibold text-xs leading-tight flex items-center gap-1">
-                  <DualText textKey="common.week" fallback="Week" className="text-[#EFEFE9] font-semibold" /> {profile.weeksPregnant}
-                </span>
-                <span className="text-[#E8D9CD] text-[10px] leading-none flex items-center gap-1">
-                  <DualText textKey="common.trimester" fallback="Trimester" className="text-[#E8D9CD]" /> {trimesterNumber}
-                </span>
+              <div className="flex flex-col text-left">
+                {stage.isPregnancyEnded ? (
+                  <>
+                    <span className="text-[#EFEFE9] font-semibold text-xs leading-tight">
+                      {stage.pregnancyStatus === 'delivered' ? t('stage.delivered_short', 'Delivered') : t('stage.ended_short', 'Ended')}
+                    </span>
+                    <span className="text-[#E8D9CD] text-[10px] leading-none">
+                      {t('stage.remindersOff', 'Reminders off')}
+                    </span>
+                  </>
+                ) : !stage.hasStageData || !stage.week ? (
+                  <>
+                    <span className="text-[#EFEFE9] font-semibold text-xs leading-tight">
+                      {t('stage.setDates', 'Set Dates')}
+                    </span>
+                    <span className="text-[#E8D9CD] text-[10px] leading-none">
+                      LMP / EDD
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="text-[#EFEFE9] font-semibold text-xs leading-tight flex items-center gap-1">
+                      <DualText textKey="common.week" fallback="Week" className="text-[#EFEFE9] font-semibold" /> {stage.week}
+                    </span>
+                    <span className={`text-[10px] leading-none flex items-center gap-1 ${stage.isOverdue ? 'text-amber-200 font-bold' : 'text-[#E8D9CD]'}`}>
+                      {stage.isOverdue ? (
+                        <span>Overdue</span>
+                      ) : (
+                        <>
+                          <DualText textKey="common.trimester" fallback="Trimester" className="text-[#E8D9CD]" /> {trimesterNumber}
+                        </>
+                      )}
+                    </span>
+                  </>
+                )}
               </div>
-            </div>
+            </button>
 
             {/* User Profile / Auth Button */}
             {currentUser ? (

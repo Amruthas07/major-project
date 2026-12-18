@@ -19,6 +19,7 @@ import { voiceService } from '../services/voice_service';
 import { Maternal3DArt } from './Maternal3DArt';
 import { useAppContext } from '../context/AppContext';
 import { AiNutritionInsightsCard } from './charts';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
 
 
 interface AskAiViewProps {
@@ -29,6 +30,7 @@ interface AskAiViewProps {
 export const AskAiView: React.FC<AskAiViewProps> = ({ profile, globalLocation }) => {
   const { currentLanguageCode, t } = useLanguage();
   const { getSelectedDayNutrition, trimesterRdaTargets } = useAppContext();
+  const stage = usePregnancyStage(profile);
   const dayNutrition = getSelectedDayNutrition ? getSelectedDayNutrition() : undefined;
 
   const activeState = globalLocation?.state || profile.state || 'Karnataka';
@@ -38,19 +40,37 @@ export const AskAiView: React.FC<AskAiViewProps> = ({ profile, globalLocation })
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
 
   const getWelcomeText = () => {
+    if (stage.isPregnancyEnded) {
+      return `Hello mother! Pregnancy tracking is marked as ${stage.pregnancyStatus === 'delivered' ? 'delivered' : 'ended'}. I am still happy to help you with wholesome ${activeState} family and maternal nutrition advice.`;
+    }
+    if (!stage.hasStageData || !stage.week) {
+      switch (currentLanguageCode) {
+        case 'hi':
+          return `नमस्ते! मैं प्रेगन्यूट्री एआई मातृत्व पोषण सहायक हूँ। सटीक सप्ताह और पोषण लक्ष्यों के लिए कृपया अपनी प्रोफ़ाइल में LMP या प्रसव तिथि जोड़ें। मैं ${activeState} के स्थानीय आहार के बारे में आपके प्रश्नों का उत्तर देने के लिए तैयार हूँ।`;
+        case 'kn':
+          return `ನಮಸ್ಕಾರ! ನಾನು ಪ್ರೆಗ್ನ್ಯೂಟ್ರಿ ಎಐ ಪೌಷ್ಟಿಕಾಂಶ ಸಹಾಯಕ. ನಿಖರವಾದ ವಾರ ಮತ್ತು ಪೌಷ್ಟಿಕಾಂಶ ಗುರಿಗಳಿಗಾಗಿ ದಯವಿಟ್ಟು ಪ್ರೊಫೈಲ್‌ನಲ್ಲಿ LMP ಅಥವಾ ಪ್ರಸವ ದಿನಾಂಕವನ್ನು ನಮೂದಿಸಿ.`;
+        default:
+          return `Hello mother! I am PregNutri AI, tailored for **${activeCity}, ${activeState}** (${activeRegion}). Add your LMP or expected due date in your profile to unlock exact trimester nutrition targets, or ask any food question now!`;
+      }
+    }
+
+    const overdueNote = stage.isOverdue
+      ? ' Note: You are past 40 weeks — please contact your doctor promptly.'
+      : '';
+
     switch (currentLanguageCode) {
       case 'hi':
-        return `नमस्ते! मैं प्रेगन्यूट्री एआई मातृत्व पोषण सहायक हूँ। आपका स्वागत है। मैं आपकी गर्भावस्था (सप्ताह ${profile.weeksPregnant}) और ${activeState} के स्थानीय आहार के अनुसार सहायता के लिए तैयार हूँ।`;
+        return `नमस्ते! मैं प्रेगन्यूट्री एआई मातृत्व पोषण सहायक हूँ। आपका स्वागत है। मैं आपकी गर्भावस्था (सप्ताह ${stage.week}, ${stage.trimester}) और ${activeState} के स्थानीय आहार के अनुसार सहायता के लिए तैयार हूँ।`;
       case 'kn':
-        return `ನಮಸ್ಕಾರ! ನಾನು ಪ್ರೆಗ್ನ್ಯೂಟ್ರಿ ಎಐ ಪೌಷ್ಟಿಕಾಂಶ ಸಹಾಯಕ. ನಿಮ್ಮ ${activeState} ಪ್ರದೇಶ ಮತ್ತು ${profile.weeksPregnant}ನೇ ವಾರದ ಗರ್ಭಾವಸ್ಥೆಗೆ ಸೂಕ್ತವಾದ ಆಹಾರ ಸಲಹೆಗಳನ್ನು ಕೇಳಿ.`;
+        return `ನಮಸ್ಕಾರ! ನಾನು ಪ್ರೆಗ್ನ್ಯೂಟ್ರಿ ಎಐ ಪೌಷ್ಟಿಕಾಂಶ ಸಹಾಯಕ. ನಿಮ್ಮ ${activeState} ಪ್ರದೇಶ ಮತ್ತು ${stage.week}ನೇ ವಾರದ ಗರ್ಭಾವಸ್ಥೆಗೆ (${stage.trimester}) ಸೂಕ್ತವಾದ ಆಹಾರ ಸಲಹೆಗಳನ್ನು ಕೇಳಿ.`;
       case 'ta':
-        return `வணக்கம்! நான் உங்கள் தாய்மை ஊட்டச்சத்து உதவியாளர். ${activeState} பாரம்பரிய உணவுகள் மற்றும் உங்கள் கர்ப்ப கால ஊட்டச்சத்து பற்றிய கேள்விகளைக் கேட்கலாம்.`;
+        return `வணக்கம்! நான் உங்கள் தாய்மை ஊட்டச்சத்து உதவியாளர். ${activeState} பாரம்பரிய உணவுகள் மற்றும் உங்கள் கர்ப்ப வாரம் ${stage.week} (${stage.trimester}) ஊட்டச்சத்து பற்றிய கேள்விகளைக் கேட்கலாம்.`;
       case 'te':
-        return `నమస్కారం! నేను మీ ప్రెగ్‌న్యూట్రి AI సహాయకురాలిని. ${activeState} స్థానిక ఆహారాలు మరియు ప్రసూతి పోషకాలపై సందేహాలను అడగండి.`;
+        return `నమస్కారం! నేను మీ ప్రెగ్‌న్యూట్రి AI సహాయకురాలిని. ${activeState} స్థానిక ఆహారాలు మరియు మీ ${stage.week}వ వారం (${stage.trimester}) పోషకాలపై సందేహాలను అడగండి.`;
       case 'ml':
-        return `നമസ്കാരം! ഞാൻ നിങ്ങളുടെ പ്രെഗ്ന്യൂട്രി എഐ സഹായിയാണ്. ${activeState}-ലെ പരമ്പരാഗത ഭക്ഷണങ്ങളെക്കുറിച്ചും ഗർഭകാല ആരോഗ്യത്തെക്കുറിച്ചും ചോദിക്കാം.`;
+        return `നമസ്കാരം! ഞാൻ നിങ്ങളുടെ പ്രെഗ്ന്യൂട്രി എഐ സഹായിയാണ്. ${activeState}-ലെ പരമ്പരാഗത ഭക്ഷണങ്ങളെക്കുറിച്ചും നിങ്ങളുടെ ${stage.week}-ാം ആഴ്ച (${stage.trimester}) ആരോഗ്യത്തെക്കുറിച്ചും ചോദിക്കാം.`;
       default:
-        return `Hello mother! I am PregNutri AI, your clinical maternal nutrition companion. I am currently tailored for your location in **${activeCity}, ${activeState}** (${activeRegion}). Ask me any pregnancy nutrition, local food safety, or regional meal questions!`;
+        return `Hello mother! I am PregNutri AI, your clinical maternal nutrition companion for **Week ${stage.week} (${stage.trimester})** in **${activeCity}, ${activeState}** (${activeRegion}).${overdueNote} Ask me any pregnancy nutrition, local food safety, or regional meal questions!`;
     }
   };
 
@@ -88,7 +108,7 @@ export const AskAiView: React.FC<AskAiViewProps> = ({ profile, globalLocation })
         }
       ]);
     }
-  }, [currentLanguageCode]);
+  }, [currentLanguageCode, stage.week, stage.trimester, stage.needsDateInput, stage.isPregnancyEnded]);
 
   const quickQuestions = currentLanguageCode === 'hi' ? [
     `${activeState} के आयरन युक्त स्थानीय खाद्य पदार्थ`,
@@ -244,11 +264,18 @@ Visit your nearest local Anganwadi or PHC with your MCP Card and Aadhaar to regi
 • **Why It Works:** Provides sustained complex carbohydrates with low glycemic surge, steady protein for fetal tissue synthesis, and natural electrolytes.`;
     }
 
+    const stageLabel = stage.isPregnancyEnded
+      ? `your post-pregnancy nutrition`
+      : stage.hasStageData && stage.week && stage.trimesterNumber
+      ? `your **Week ${stage.week} (Trimester ${stage.trimesterNumber})**`
+      : `your maternal nutrition (set your LMP or due date in Profile for exact trimester targets)`;
+    const waterLiters = ((trimesterRdaTargets?.waterMl || 2500) / 1000).toFixed(1);
+
     return `Thank you for your question regarding **"${query}"**.
 
-During your **Week ${profile.weeksPregnant} (Trimester ${profile.weeksPregnant <= 12 ? 1 : profile.weeksPregnant <= 28 ? 2 : 3})** in **${activeState}**, your body prioritizes rapid fetal skeletal development and blood volume expansion.
+During ${stageLabel} in **${activeState}**, your body prioritizes fetal development, healthy weight progression, and iron/calcium balance.${stage.isOverdue ? '\n\n⚠️ **Overdue Notice:** You are past 40 weeks — please contact your doctor promptly.' : ''}
 
-• **Local Guidance for ${activeState}:** Maintain a nutrient-dense diet emphasizing ${profile.dietPreference.toLowerCase()} proteins (such as Paneer, Moong Dal, Eggs, Sundal), high-calcium local grains (Ragi, Jowar, Whole Wheat), and plenty of fresh hydration (2.5L daily).
+• **Local Guidance for ${activeState}:** Maintain a nutrient-dense diet emphasizing ${profile.dietPreference.toLowerCase()} proteins (such as Paneer, Moong Dal, Eggs, Sundal), high-calcium local grains (Ragi, Jowar, Whole Wheat), and plenty of fresh hydration (${waterLiters}L daily).
 • **Safety Check:** Always ensure all dairy products are pasteurized, vegetables are thoroughly washed, and eggs/meats are fully cooked.
 
 Would you like specific recipe ideas or food safety checks for any particular dish in ${activeState}?`;
@@ -279,8 +306,12 @@ Would you like specific recipe ideas or food safety checks for any particular di
           language: currentLanguageCode,
           profile: {
             name: profile.name,
-            weeksPregnant: profile.weeksPregnant,
-            pregnancyMonth: profile.pregnancyMonth,
+            weeksPregnant: stage.week ?? undefined,
+            pregnancyMonth: stage.pregnancyMonth ?? undefined,
+            lmpDate: profile.lmpDate,
+            dueDate: profile.dueDate,
+            revisedDueDate: profile.revisedDueDate,
+            pregnancyStatus: profile.pregnancyStatus,
             heightCm: profile.heightCm || 162,
             currentWeightKg: profile.currentWeightKg || 60,
             prePregnancyWeightKg: profile.prePregnancyWeightKg || 54,
@@ -361,7 +392,7 @@ Would you like specific recipe ideas or food safety checks for any particular di
                 {
                   id: 'init-1',
                   sender: 'assistant',
-                  text: `Hello mother! I am PregNutri AI. I am tuned for your location in **${activeCity}, ${activeState}**. Ask me any pregnancy nutrition or local food safety question!`,
+                  text: getWelcomeText(),
                   timestamp: 'Just now'
                 }
               ])

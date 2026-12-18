@@ -6,6 +6,7 @@ import {
   MedicationItem
 } from '../types';
 import { useLanguage } from '../services/language_service';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
 import {
   FileBarChart2,
   TrendingUp,
@@ -59,13 +60,14 @@ export const ClinicalReportView: React.FC<ClinicalReportViewProps> = ({
   onAddMedication
 }) => {
   const { t } = useLanguage();
+  const stage = usePregnancyStage(profile);
   const [activeSubTab, setActiveSubTab] = useState<
     'weight-curve' | 'reports' | 'medications' | 'companion-card'
   >('weight-curve');
 
   // New weight logging modal state
   const [showWeightModal, setShowWeightModal] = useState(false);
-  const [newWeek, setNewWeek] = useState(profile.weeksPregnant);
+  const [newWeek, setNewWeek] = useState(stage.week || 1);
   const [newWeight, setNewWeight] = useState(60.5);
 
   // New report modal state
@@ -246,7 +248,10 @@ export const ClinicalReportView: React.FC<ClinicalReportViewProps> = ({
 
               <button
                 type="button"
-                onClick={() => setShowWeightModal(true)}
+                onClick={() => {
+                  setNewWeek(stage.week || 1);
+                  setShowWeightModal(true);
+                }}
                 className="px-3.5 py-2 rounded-xl bg-[#223030] hover:bg-[#523D35] text-[#EFEFE9] text-xs font-bold flex items-center gap-1.5 shadow-xs transition self-start cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
@@ -537,12 +542,18 @@ export const ClinicalReportView: React.FC<ClinicalReportViewProps> = ({
                   <div>
                     <span className="text-[#E8D9CD]/70 block">{t('reports.stage', 'Current Gestation')}:</span>
                     <span className="font-bold text-[#BBA58F]">
-                      {t('common.week', 'Week')} {profile.weeksPregnant} ({t('common.trimester', 'Trimester')} {profile.weeksPregnant <= 12 ? 1 : profile.weeksPregnant <= 28 ? 2 : 3})
+                      {stage.isPregnancyEnded
+                        ? stage.pregnancyStatus === 'delivered'
+                          ? t('stage.delivered_badge', 'Delivery Recorded')
+                          : t('stage.ended_badge', 'Tracking Ended')
+                        : stage.needsDateInput
+                        ? t('stage.missing_badge', 'Set LMP / Due Date')
+                        : `${t('common.week', 'Week')} ${stage.week} (${t('common.trimester', 'Trimester')} ${stage.trimesterNumber})`}
                     </span>
                   </div>
                   <div>
                     <span className="text-[#E8D9CD]/70 block">{t('dashboard.doctorVisit', 'Estimated Due Date')}:</span>
-                    <span className="font-bold text-[#EFEFE9]">{profile.dueDate}</span>
+                    <span className="font-bold text-[#EFEFE9]">{stage.effectiveDueDate || profile.dueDate || '—'}</span>
                   </div>
                 </div>
               </div>

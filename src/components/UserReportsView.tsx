@@ -29,6 +29,7 @@ import { LoggedMealRecord } from '../types';
 import { NavTabId } from './MainNavigation';
 import { ReportsInteractiveCharts } from './charts';
 import { MaternalHealthCalendar } from './MaternalHealthCalendar';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
 
 interface UserReportsViewProps {
   onNavigateTab: (tab: NavTabId) => void;
@@ -48,6 +49,7 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
     trimesterRdaTargets
   } = useAppContext();
 
+  const stage = usePregnancyStage();
   const { language, currentLanguageCode, t } = useLanguage();
 
   // Top-level Sub-Tab in Reports View: 'reports' | 'calendar'
@@ -407,7 +409,7 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
     }
 
     const userName = userProfile.name || 'Mother';
-    const weekNum = userProfile.weeksPregnant || 24;
+    const weekNum = stage.hasStageData && stage.week ? stage.week : 0;
 
     const spokenText = voiceService.buildReportVoiceSummary(
       {
@@ -593,8 +595,21 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
           <div className="bg-[#EFEFE9]/60 p-3 rounded-xl border border-[#BBA58F]/20">
             <span className="text-[11px] text-[#959D90] uppercase font-bold tracking-wider block">{t('reports.stage', 'Pregnancy Stage')}</span>
             <span className="text-sm font-black text-[#223030] block mt-0.5">
-              {t('common.week', 'Week')} {userProfile.weeksPregnant || 24}
-              <span className="text-xs font-medium text-[#523D35] ml-1">({selectedTrimester || '2nd Trimester'})</span>
+              {stage.isPregnancyEnded ? (
+                stage.pregnancyStatus === 'delivered'
+                  ? t('stage.delivered_badge', 'Delivery Recorded')
+                  : t('stage.ended_badge', 'Tracking Ended')
+              ) : stage.needsDateInput ? (
+                t('stage.missing_badge', 'Enter LMP / Due Date')
+              ) : (
+                <>
+                  {t('common.week', 'Week')} {stage.week}
+                  <span className="text-xs font-medium text-[#523D35] ml-1">({stage.trimester})</span>
+                  {stage.isOverdue && (
+                    <span className="text-[11px] font-bold text-amber-800 ml-1">• {t('stage.overdueShort', 'Overdue')}</span>
+                  )}
+                </>
+              )}
             </span>
           </div>
 
@@ -914,13 +929,13 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
                 <div className="p-3.5 bg-[#EFEFE9]/50 rounded-xl border border-[#BBA58F]/20">
                   <div className="flex justify-between items-center text-xs text-[#523D35] font-semibold">
                     <span>{t('calories', 'Calories')}</span>
-                    <span className="text-[10px] text-[#959D90]">{t('rda', 'RDA')} ~2,300</span>
+                    <span className="text-[10px] text-[#959D90]">{t('rda', 'RDA')} {trimesterRdaTargets.calories}</span>
                   </div>
                   <div className="text-xl font-black text-[#223030] mt-1">{nutritionStats.avgCalories} kcal</div>
                   <div className="w-full bg-[#BBA58F]/20 h-1.5 rounded-full mt-2 overflow-hidden">
                     <div
                       className="bg-[#523D35] h-full rounded-full transition-all"
-                      style={{ width: `${Math.min(100, Math.round((nutritionStats.avgCalories / 2300) * 100))}%` }}
+                      style={{ width: `${Math.min(100, Math.round((nutritionStats.avgCalories / trimesterRdaTargets.calories) * 100))}%` }}
                     />
                   </div>
                 </div>
@@ -929,13 +944,13 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
                 <div className="p-3.5 bg-[#EFEFE9]/50 rounded-xl border border-[#BBA58F]/20">
                   <div className="flex justify-between items-center text-xs text-[#523D35] font-semibold">
                     <span>{t('protein', 'Protein')}</span>
-                    <span className="text-[10px] text-[#959D90]">{t('rda', 'RDA')} ~65-70g</span>
+                    <span className="text-[10px] text-[#959D90]">{t('rda', 'RDA')} {trimesterRdaTargets.protein}g</span>
                   </div>
                   <div className="text-xl font-black text-[#223030] mt-1">{nutritionStats.avgProtein} g</div>
                   <div className="w-full bg-[#BBA58F]/20 h-1.5 rounded-full mt-2 overflow-hidden">
                     <div
                       className="bg-[#523D35] h-full rounded-full transition-all"
-                      style={{ width: `${Math.min(100, Math.round((nutritionStats.avgProtein / 68) * 100))}%` }}
+                      style={{ width: `${Math.min(100, Math.round((nutritionStats.avgProtein / trimesterRdaTargets.protein) * 100))}%` }}
                     />
                   </div>
                 </div>
@@ -944,13 +959,13 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
                 <div className="p-3.5 bg-[#EFEFE9]/50 rounded-xl border border-[#BBA58F]/20">
                   <div className="flex justify-between items-center text-xs text-[#523D35] font-semibold">
                     <span>{t('iron', 'Iron')}</span>
-                    <span className="text-[10px] text-[#959D90]">{t('rda', 'RDA')} ~27mg</span>
+                    <span className="text-[10px] text-[#959D90]">{t('rda', 'RDA')} {trimesterRdaTargets.iron}mg</span>
                   </div>
                   <div className="text-xl font-black text-[#223030] mt-1">{nutritionStats.avgIron} mg</div>
                   <div className="w-full bg-[#BBA58F]/20 h-1.5 rounded-full mt-2 overflow-hidden">
                     <div
                       className="bg-[#523D35] h-full rounded-full transition-all"
-                      style={{ width: `${Math.min(100, Math.round((nutritionStats.avgIron / 27) * 100))}%` }}
+                      style={{ width: `${Math.min(100, Math.round((nutritionStats.avgIron / trimesterRdaTargets.iron) * 100))}%` }}
                     />
                   </div>
                 </div>
@@ -959,13 +974,13 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
                 <div className="p-3.5 bg-[#EFEFE9]/50 rounded-xl border border-[#BBA58F]/20">
                   <div className="flex justify-between items-center text-xs text-[#523D35] font-semibold">
                     <span>{t('calcium', 'Calcium')}</span>
-                    <span className="text-[10px] text-[#959D90]">{t('rda', 'RDA')} ~1,000mg</span>
+                    <span className="text-[10px] text-[#959D90]">{t('rda', 'RDA')} {trimesterRdaTargets.calcium}mg</span>
                   </div>
                   <div className="text-xl font-black text-[#223030] mt-1">{nutritionStats.avgCalcium} mg</div>
                   <div className="w-full bg-[#BBA58F]/20 h-1.5 rounded-full mt-2 overflow-hidden">
                     <div
                       className="bg-[#523D35] h-full rounded-full transition-all"
-                      style={{ width: `${Math.min(100, Math.round((nutritionStats.avgCalcium / 1000) * 100))}%` }}
+                      style={{ width: `${Math.min(100, Math.round((nutritionStats.avgCalcium / trimesterRdaTargets.calcium) * 100))}%` }}
                     />
                   </div>
                 </div>
@@ -1001,7 +1016,7 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
                 <div className="p-3.5 bg-[#EFEFE9]/50 rounded-xl border border-[#BBA58F]/20">
                   <div className="flex justify-between items-center text-xs text-[#523D35] font-semibold">
                     <span>{t('folate', 'Folate')}</span>
-                    <span className="text-[10px] text-[#959D90]">{t('rda', 'RDA')} ~570mcg</span>
+                    <span className="text-[10px] text-[#959D90]">{t('rda', 'RDA')} {trimesterRdaTargets.folate}mcg</span>
                   </div>
                   <div className="text-xl font-black text-[#223030] mt-1">{nutritionStats.avgFolate} mcg</div>
                 </div>

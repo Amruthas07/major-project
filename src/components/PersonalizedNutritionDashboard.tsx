@@ -42,7 +42,11 @@ export const PersonalizedNutritionDashboard: React.FC<PersonalizedNutritionDashb
           <div className="flex flex-wrap items-center gap-2 mb-1.5">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#523D35] text-[#E8D9CD] text-[11px] font-black uppercase tracking-wider border border-[#BBA58F]/30 shadow-2xs">
               <Sparkles className="w-3.5 h-3.5 text-[#BBA58F]" />
-              <span>{plan.currentTrimester} (Week {plan.weeksPregnant}) • {plan.userState}</span>
+              <span>
+                {plan.weeksPregnant > 0
+                  ? `${plan.currentTrimester} (Week ${plan.weeksPregnant})`
+                  : `${plan.currentTrimester} (${t('stage.notSet', 'Set Dates')})`} • {plan.userState}
+              </span>
             </span>
 
             <span className="px-3 py-1 rounded-full bg-[#223030] text-[#EFEFE9] text-[11px] font-bold">

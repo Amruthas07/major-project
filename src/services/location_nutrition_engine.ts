@@ -1,7 +1,9 @@
 import { KaggleFoodItem, GlobalLocationState, PregnancyTrimester, PlannedMeal } from '../types';
 import { KAGGLE_PROCESSED_FOOD_DATABASE } from './kaggle_food_pipeline';
-import { normalizeDietPreference, isFoodEligibleForDiet } from '../utils/diet_preference';
-import { isMatchingState, normalizeStateName } from '../utils/state_food_filter';
+import { normalizeDietPreference } from '../utils/diet_preference';
+import { isMatchingState } from '../utils/state_food_filter';
+import { ICMR_NIN_2020_BASE_TARGETS } from '../config/icmr_nin_2020_targets';
+import { getTrimesterFromWeek } from '../utils/pregnancy_stage';
 
 export interface LocationRankingResult {
   items: KaggleFoodItem[];
@@ -97,12 +99,10 @@ export class LocationNutritionEngine {
   }
 
   /**
-   * Helper to derive Trimester from pregnancy weeks
+   * Helper to derive Trimester from pregnancy weeks (canonical: 1-13, 14-27, 28+)
    */
   public static getTrimesterFromWeeks(weeks: number): PregnancyTrimester {
-    if (weeks <= 13) return '1st Trimester';
-    if (weeks <= 27) return '2nd Trimester';
-    return '3rd Trimester';
+    return getTrimesterFromWeek(weeks);
   }
 
   /**
@@ -192,12 +192,12 @@ export class LocationNutritionEngine {
       return {
         trimester: '1st Trimester',
         keyPillars: ['Active Folate (B9)', 'Bioavailable Iron', 'Vitamin B6 (Nausea Relief)', 'Calcium Matrix', 'Hydration Support'],
-        clinicalFocus: 'Crucial for neural tube development, embryonic cell division, blood volume expansion, and managing morning sickness.',
-        calorieTarget: 2050,
-        proteinTarget: 60,
-        ironTarget: 27,
-        calciumTarget: 1000,
-        folateTarget: 570,
+        clinicalFocus: ICMR_NIN_2020_BASE_TARGETS['1st Trimester'].clinicalFocus,
+        calorieTarget: ICMR_NIN_2020_BASE_TARGETS['1st Trimester'].calories,
+        proteinTarget: ICMR_NIN_2020_BASE_TARGETS['1st Trimester'].protein,
+        ironTarget: ICMR_NIN_2020_BASE_TARGETS['1st Trimester'].iron,
+        calciumTarget: ICMR_NIN_2020_BASE_TARGETS['1st Trimester'].calcium,
+        folateTarget: ICMR_NIN_2020_BASE_TARGETS['1st Trimester'].folate,
         recommendedDishes: dishes
       };
     } else if (trimester === '2nd Trimester') {
@@ -262,12 +262,12 @@ export class LocationNutritionEngine {
       return {
         trimester: '2nd Trimester',
         keyPillars: ['High Protein Growth', 'Iron & Hemoglobin Booster', 'Calcium Skeletal Matrix', 'Vitamin D & Omega-3', 'Fiber Synergy'],
-        clinicalFocus: 'Peak fetal growth phase, bone calcification, red blood cell synthesis, and preventing maternal gestational constipation.',
-        calorieTarget: 2350,
-        proteinTarget: 68,
-        ironTarget: 27,
-        calciumTarget: 1000,
-        folateTarget: 570,
+        clinicalFocus: ICMR_NIN_2020_BASE_TARGETS['2nd Trimester'].clinicalFocus,
+        calorieTarget: ICMR_NIN_2020_BASE_TARGETS['2nd Trimester'].calories,
+        proteinTarget: ICMR_NIN_2020_BASE_TARGETS['2nd Trimester'].protein,
+        ironTarget: ICMR_NIN_2020_BASE_TARGETS['2nd Trimester'].iron,
+        calciumTarget: ICMR_NIN_2020_BASE_TARGETS['2nd Trimester'].calcium,
+        folateTarget: ICMR_NIN_2020_BASE_TARGETS['2nd Trimester'].folate,
         recommendedDishes: dishes
       };
     } else {
@@ -331,12 +331,13 @@ export class LocationNutritionEngine {
       }
       return {
         trimester: '3rd Trimester',
-        focus: 'Optimal fetal brain and lung maturation, sustained energy, labor preparation, and rich iron/calcium stores.',
-        calorieTarget: 2550,
-        proteinTarget: 78,
-        ironTarget: 27,
-        calciumTarget: 1200,
-        folateTarget: 570,
+        keyPillars: ['Peak Protein Growth', 'Skeletal Calcium (1200mg)', 'Hemoglobin & Iron', 'Healthy Fiber & Hydration', 'Delivery Stamina'],
+        clinicalFocus: ICMR_NIN_2020_BASE_TARGETS['3rd Trimester'].clinicalFocus,
+        calorieTarget: ICMR_NIN_2020_BASE_TARGETS['3rd Trimester'].calories,
+        proteinTarget: ICMR_NIN_2020_BASE_TARGETS['3rd Trimester'].protein,
+        ironTarget: ICMR_NIN_2020_BASE_TARGETS['3rd Trimester'].iron,
+        calciumTarget: ICMR_NIN_2020_BASE_TARGETS['3rd Trimester'].calcium,
+        folateTarget: ICMR_NIN_2020_BASE_TARGETS['3rd Trimester'].folate,
         recommendedDishes: dishes
       };
     }
@@ -344,12 +345,17 @@ export class LocationNutritionEngine {
 
   /**
    * Generate an Authentic Location-Aware & Trimester-Aware 7-Day Meal Plan
-   * Truly dynamically generated according to the user's specific Indian State
+   * Respects Indian State, Diet Preference, Allergies, Medical Conditions, and Trimester.
    */
   public static generateLocationMealPlan(
     location: GlobalLocationState,
     dietPreference: string = 'Vegetarian',
-    trimester: PregnancyTrimester = '2nd Trimester'
+    trimester: PregnancyTrimester = '2nd Trimester',
+    options?: {
+      allergies?: string[];
+      medicalConditions?: string[];
+      doctorAdvisedFoodsToAvoid?: string[];
+    }
   ): PlannedMeal[] {
     const isStateKA = isMatchingState(location.state, 'Karnataka');
     const isStateTN = isMatchingState(location.state, 'Tamil Nadu');
@@ -834,24 +840,105 @@ export class LocationNutritionEngine {
       }
     }
 
+    const allergies = (options?.allergies || []).map((a) => a.toLowerCase().trim()).filter(Boolean);
+    const avoidedByDoctor = (options?.doctorAdvisedFoodsToAvoid || []).map((a) => a.toLowerCase().trim()).filter(Boolean);
+    const conditions = (options?.medicalConditions || []).map((c) => c.toLowerCase().trim()).filter(Boolean);
+
+    const hasPeanutOrNutAllergy = allergies.some((a) =>
+      a.includes('peanut') || a.includes('groundnut') || a.includes('nut') || a.includes('almond')
+    );
+    const hasDairyAllergy = allergies.some((a) =>
+      a.includes('dairy') || a.includes('milk') || a.includes('lactose') || a.includes('curd') || a.includes('paneer')
+    );
+    const hasSesameAllergy = allergies.some((a) => a.includes('sesame') || a.includes('til'));
+    const hasGlutenAllergy = allergies.some((a) => a.includes('gluten') || a.includes('wheat'));
+
+    const hasGdm = conditions.some((c) => c.includes('diabetes') || c.includes('gdm') || c.includes('sugar'));
+    const hasAnemia = conditions.some((c) => c.includes('anemia') || c.includes('iron') || c.includes('hb'));
+    const hasHypertension = conditions.some((c) => c.includes('hypertension') || c.includes('bp') || c.includes('preeclampsia'));
+
     days.forEach((dayName, dayIndex) => {
       const dayMeals = templates[dayIndex % templates.length];
       dayMeals.forEach((meal, mealIndex) => {
-        // Apply slight nutritional adjustments for 1st vs 2nd vs 3rd Trimester
-        const trimesterMultiplier = trimester === '1st Trimester' ? 0.92 : trimester === '3rd Trimester' ? 1.08 : 1.0;
+        // Adjust portions & nutrition cleanly per trimester (1st -> gentler, 2nd -> +300 kcal, 3rd -> +500 kcal & calcium focus)
+        let trimesterMultiplier = trimester === '1st Trimester' ? 0.92 : trimester === '3rd Trimester' ? 1.1 : 1.0;
+        if (hasGdm) {
+          trimesterMultiplier *= 0.95;
+        }
+
+        let safeName = meal.name;
+        let safePortion = meal.portion;
+        let extraCalcium = trimester === '3rd Trimester' && meal.category === 'Dinner' ? 40 : 0;
+        let extraIron = hasAnemia && (meal.category === 'Lunch' || meal.category === 'Dinner') ? 1.5 : 0;
+
+        if (hasPeanutOrNutAllergy && /peanut|groundnut|almond|walnut|badam|cashew/i.test(safeName + ' ' + safePortion)) {
+          safeName = safeName
+            .replace(/with Roasted Peanuts|& Roasted Peanuts|& Handful of Roasted Peanuts|with Peanuts &/gi, 'with Roasted Pumpkin Seeds')
+            .replace(/Almonds|Badam|Walnuts/gi, 'Roasted Sunflower & Pumpkin Seeds');
+          safePortion = safePortion.replace(/peanuts|almonds|nuts/gi, 'roasted seeds');
+        }
+
+        if (hasDairyAllergy && /milk|curd|raita|buttermilk|majjige|neer mor|taak|paneer|ghee|butter|benne|payasam/i.test(safeName + ' ' + safePortion)) {
+          if (meal.category === 'Dinner') {
+            safeName = safeName
+              .replace(/& Warm Haldi Milk|& Bedtime Turmeric Milk|& Bedtime Milk|& Warm Milk|& Milk/gi, '& Warm Ginger-Tulsi Soaked Flax Drink (Dairy-Free)')
+              .replace(/Warm .*Milk.*/i, 'Warm Calcium-Fortified Ragi & Sesame Soy Milk');
+            safePortion = safePortion.replace(/1 glass milk/gi, '1 glass calcium-fortified plant milk');
+          } else {
+            safeName = safeName
+              .replace(/Spiced Majjige.*|Neer Mor.*|Spiced Telangana Majjige.*/i, 'Fresh Mint-Lemon Electrolyte Water with Roasted Makhana')
+              .replace(/Curd Rice|Thayir Sadam/gi, 'Lemon Herb Brown Rice Bowl with Sprouts');
+          }
+          safePortion = safePortion.replace(/cucumber raita|homemade curd|curd/gi, 'fresh cucumber salad');
+        }
+
+        if (hasSesameAllergy && /sesame|til/i.test(safeName)) {
+          safeName = safeName.replace(/Sesame Seeds|Roasted Sesame|Sesame/gi, 'Flaxseeds');
+        }
+
+        if (hasGlutenAllergy && /wheat|phulka|chapati|dalia/i.test(safeName)) {
+          safeName = safeName
+            .replace(/Whole Wheat Roti|Phulkas|Wheat Dosa/gi, 'Ragi / Jowar Millet Roti')
+            .replace(/Dalia/gi, 'Foxtail Millet');
+        }
+
+        // Check custom doctor/user allergens & avoided foods
+        const customAvoidMatch = [...allergies, ...avoidedByDoctor].find(
+          (term) => term.length > 2 && safeName.toLowerCase().includes(term)
+        );
+        if (customAvoidMatch) {
+          safeName = `Steamed Millet & Moong Dal Vegetable Bowl (Allergen-Safe Alternative)`;
+          safePortion = '1 wholesome bowl + cucumber lemon salad';
+        }
+
+        if (hasGdm && /jaggery|payasam|sweet|banana|chikki/i.test(safeName)) {
+          safeName = safeName.replace(/with Sesame Jaggery|with Jaggery/gi, '(No Added Sugar / Jaggery)');
+          if (/payasam|banana/i.test(safeName)) {
+            safeName = 'Unsweetened Ragi & Roasted Chana Savory Bowl (Low-GI GDM Safe)';
+          }
+          safePortion = `${safePortion} • Low-GI portion`;
+        }
+
+        if (hasAnemia && (meal.category === 'Lunch' || meal.category === 'Dinner')) {
+          safePortion = `${safePortion} + fresh lemon (Vit-C iron boost)`;
+        }
+
+        if (hasHypertension && (meal.category === 'Lunch' || meal.category === 'Dinner')) {
+          safePortion = `${safePortion} (low sodium)`;
+        }
 
         allMeals.push({
           id: `${(location.state || 'IN').substring(0, 2).toLowerCase()}-${dayName.toLowerCase().substring(0, 3)}-${mealIndex + 1}`,
           day: dayName as any,
           category: meal.category as any,
-          name: meal.name,
-          portion: meal.portion,
+          name: safeName,
+          portion: safePortion,
           calories: Math.round(meal.calories * trimesterMultiplier),
           protein: Number((meal.protein * trimesterMultiplier).toFixed(1)),
-          iron: Number((meal.iron * trimesterMultiplier).toFixed(1)),
-          calcium: Math.round(meal.calcium * trimesterMultiplier),
+          iron: Number((meal.iron * trimesterMultiplier + extraIron).toFixed(1)),
+          calcium: Math.round(meal.calcium * trimesterMultiplier + extraCalcium),
           folate: Math.round(meal.folate * trimesterMultiplier),
-          isCompleted: dayIndex === 0 && mealIndex < 2,
+          isCompleted: false,
           foodId: meal.foodId
         });
       });

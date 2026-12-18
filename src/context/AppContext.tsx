@@ -21,6 +21,15 @@ import { firestoreService, auth, hasRealFirebase } from '../firebase';
 import { waterSoundService } from '../services/water_sound_service';
 import { notificationService } from '../services/notification_service';
 import {
+  calculatePregnancyStage,
+  PregnancyStageInfo,
+  getNextMidnightDelayMs
+} from '../utils/pregnancy_stage';
+import {
+  getAuthoritativeRdaTargets,
+  ICMR_NIN_2020_BASE_TARGETS
+} from '../config/icmr_nin_2020_targets';
+import {
   getLocalTodayDateString,
   getLocalDateString,
   getLocalDayOfWeek,
@@ -28,8 +37,7 @@ import {
   getUserTimeZone,
   parseTimeInTimeZone,
   calculateNextUpcomingReminder,
-  UpcomingReminderInfo,
-  calculatePregnancyProgression
+  UpcomingReminderInfo
 } from '../utils/date_utils';
 import { MealReminderSettings } from '../types';
 import {
@@ -167,7 +175,17 @@ interface AppContextType {
   setGlobalLocation: (loc: GlobalLocationState) => void;
   updateLocation: (loc: GlobalLocationState) => void;
 
-  // Trimester & Day Selectors
+  // Pregnancy Stage (Single Source of Truth) & Trimester / Day Selectors
+  todayDateStr: string;
+  pregnancyStage: PregnancyStageInfo;
+  trimesterTransitionNotice: {
+    fromTrimester: PregnancyTrimester | null;
+    toTrimester: PregnancyTrimester;
+    changes: string[];
+  } | null;
+  dismissTrimesterTransitionNotice: () => void;
+  recordDeliveryOrEndTracking: (options: { status: 'delivered' | 'ended'; deliveryDate?: string }) => void;
+  resumePregnancyTracking: (options: { lmpDate?: string; dueDate?: string; revisedDueDate?: string }) => void;
   selectedTrimester: PregnancyTrimester;
   setSelectedTrimester: (trimester: PregnancyTrimester) => void;
   selectedDay: DayOfWeek;
@@ -279,7 +297,8 @@ const STORAGE_KEY_LOGGED_MEALS = 'pregnutri_logged_meals_v3';
 const STORAGE_KEY_WEIGHT = 'pregnutri_weight_records_v3';
 const STORAGE_KEY_REPORTS = 'pregnutri_reports_v3';
 const STORAGE_KEY_MEDS = 'pregnutri_medications_v3';
-const STORAGE_KEY_TRIMESTER = 'pregnutri_selected_trimester_v3';
+const STORAGE_KEY_LEGACY_TRIMESTER = 'pregnutri_selected_trimester_v3';
+const STORAGE_KEY_MEAL_PLAN_TRIMESTER = 'pregnutri_meal_plan_trimester_v1';
 const STORAGE_KEY_DAY = 'pregnutri_selected_day_v3';
 const STORAGE_KEY_CHECKLIST = 'pregnutri_health_checklist_v3';
 
@@ -641,28 +660,112 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [userProfile.village, userProfile.taluk, userProfile.district, userProfile.state, userProfile.city, userProfile.pincode]);
 
-  // 4. Selected Trimester (synchronized with profile weeks pregnant by default)
-  const defaultTrimester = useMemo<PregnancyTrimester>(() => {
-    if (userProfile.weeksPregnant <= 12) return '1st Trimester';
-    if (userProfile.weeksPregnant <= 27) return '2nd Trimester';
-    return '3rd Trimester';
-  }, [userProfile.weeksPregnant]);
+  // Live Real-Time Clock, Timezone & Exact Midnight Rollover Tracking
+  const [currentLiveTimestamp, setCurrentLiveTimestamp] = useState<number>(Date.now());
+
+  const userTimeZone = useMemo(() => {
+    return getUserTimeZone(
+      userProfile.state || userProfile.city || globalLocation.state || globalLocation.country
+    );
+  }, [userProfile.state, userProfile.city, globalLocation.state, globalLocation.country]);
+
+  // Today's local date string - advances automatically at midnight without losing historical logs
+  const todayDateStr = useMemo(() => {
+    return getLocalDateString(new Date(currentLiveTimestamp), userTimeZone);
+  }, [currentLiveTimestamp, userTimeZone]);
+
+  useEffect(() => {
+    const onTick = () => {
+      setCurrentLiveTimestamp(Date.now());
+    };
+
+    let midnightTimeoutId: ReturnType<typeof setTimeout> | null = null;
+    const scheduleMidnightTick = () => {
+      if (midnightTimeoutId) clearTimeout(midnightTimeoutId);
+      midnightTimeoutId = setTimeout(() => {
+        onTick();
+        scheduleMidnightTick();
+      }, getNextMidnightDelayMs(new Date()));
+    };
+    scheduleMidnightTick();
+
+    document.addEventListener('visibilitychange', onTick);
+    window.addEventListener('focus', onTick);
+    window.addEventListener('storage', onTick);
+    const intervalId = setInterval(onTick, 10000);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onTick);
+      window.removeEventListener('focus', onTick);
+      window.removeEventListener('storage', onTick);
+      clearInterval(intervalId);
+      if (midnightTimeoutId) clearTimeout(midnightTimeoutId);
+    };
+  }, [todayDateStr]);
+
+  // 4. Pregnancy Stage (Single Source of Truth derived strictly from LMP / Due Date / Revised Due Date)
+  const pregnancyStage = useMemo<PregnancyStageInfo>(() => {
+    return calculatePregnancyStage(userProfile, todayDateStr);
+  }, [userProfile, todayDateStr]);
+
+  const [trimesterTransitionNotice, setTrimesterTransitionNotice] = useState<{
+    fromTrimester: PregnancyTrimester | null;
+    toTrimester: PregnancyTrimester;
+    changes: string[];
+  } | null>(null);
 
   const [selectedTrimester, setSelectedTrimesterState] = useState<PregnancyTrimester>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_TRIMESTER);
-      if (saved === '1st Trimester' || saved === '2nd Trimester' || saved === '3rd Trimester') {
-        return saved;
-      }
+      // Clear stale hardcoded trimester cache from prior builds
+      localStorage.removeItem(STORAGE_KEY_LEGACY_TRIMESTER);
     } catch (e) {}
-    return defaultTrimester;
+    return pregnancyStage.trimester || '2nd Trimester';
   });
 
   const setSelectedTrimester = (trimester: PregnancyTrimester) => {
     setSelectedTrimesterState(trimester);
-    try {
-      localStorage.setItem(STORAGE_KEY_TRIMESTER, trimester);
-    } catch (e) {}
+  };
+
+  // Keep selectedTrimester & cached profile weeks synced with calculated pregnancyStage (including past midnight)
+  useEffect(() => {
+    if (pregnancyStage.hasStageData && pregnancyStage.trimester && pregnancyStage.week !== null) {
+      setSelectedTrimesterState(pregnancyStage.trimester);
+      if (
+        userProfile.weeksPregnant !== pregnancyStage.week ||
+        (pregnancyStage.effectiveDueDate && userProfile.dueDate !== pregnancyStage.effectiveDueDate) ||
+        (pregnancyStage.effectiveLmpDate && userProfile.lmpDate !== pregnancyStage.effectiveLmpDate)
+      ) {
+        updateUserProfile((prev) => ({
+          ...prev,
+          weeksPregnant: pregnancyStage.week!,
+          pregnancyMonth: pregnancyStage.pregnancyMonth || prev.pregnancyMonth,
+          lmpDate: pregnancyStage.effectiveLmpDate || prev.lmpDate,
+          dueDate: pregnancyStage.effectiveDueDate || prev.dueDate
+        }));
+      }
+    } else if (!pregnancyStage.hasStageData && !pregnancyStage.isPregnancyEnded && userProfile.weeksPregnant !== 0) {
+      // Clear stale/assumed week when no valid LMP or due date exists
+      updateUserProfile((prev) => ({
+        ...prev,
+        weeksPregnant: 0,
+        pregnancyMonth: undefined
+      }));
+    }
+  }, [
+    pregnancyStage.hasStageData,
+    pregnancyStage.isPregnancyEnded,
+    pregnancyStage.trimester,
+    pregnancyStage.week,
+    pregnancyStage.pregnancyMonth,
+    pregnancyStage.effectiveDueDate,
+    pregnancyStage.effectiveLmpDate
+  ]);
+
+  const dismissTrimesterTransitionNotice = () => {
+    setTrimesterTransitionNotice(null);
+    if (pregnancyStage.trimester) {
+      updateUserProfile({ lastAcknowledgedTrimester: pregnancyStage.trimester });
+    }
   };
 
   // 5. Selected Day of the Week (defaults to today's day in local timezone)
@@ -698,11 +801,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     } catch (e) {
       console.warn('Failed to load meals from storage', e);
     }
-    // Generate full, rich 7-day authentic meal schedule tailored to initial location (Karnataka)
     return LocationNutritionEngine.generateLocationMealPlan(
       GlobalLocationService.getLocation(),
-      INITIAL_USER_PROFILE.dietPreference,
-      '2nd Trimester'
+      userProfile.dietPreference,
+      pregnancyStage.trimester || '2nd Trimester',
+      {
+        allergies: userProfile.allergies,
+        medicalConditions: userProfile.medicalConditions,
+        doctorAdvisedFoodsToAvoid: userProfile.doctorAdvisedFoodsToAvoid
+      }
     );
   });
 
@@ -711,23 +818,107 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setMeals(updatedMeals);
     try {
       localStorage.setItem(STORAGE_KEY_MEALS, JSON.stringify(updatedMeals));
+      if (currentUser?.id) {
+        localStorage.setItem(`meals_${currentUser.id}`, JSON.stringify(updatedMeals));
+      }
     } catch (e) {}
   };
 
-  // 7. Regenerate location meal plan
+  // 7. Regenerate location meal plan (respecting location, diet, allergies, medical conditions & trimester)
   const regenerateLocationMealPlan = (
     locationOverride?: GlobalLocationState,
     trimesterOverride?: PregnancyTrimester
   ) => {
     const loc = locationOverride || globalLocation;
-    const trim = trimesterOverride || selectedTrimester;
+    const trim = trimesterOverride || pregnancyStage.trimester || selectedTrimester;
     const newPlan = LocationNutritionEngine.generateLocationMealPlan(
       loc,
       userProfile.dietPreference,
-      trim
+      trim,
+      {
+        allergies: userProfile.allergies,
+        medicalConditions: userProfile.medicalConditions,
+        doctorAdvisedFoodsToAvoid: userProfile.doctorAdvisedFoodsToAvoid
+      }
     );
     persistMeals(newPlan);
+    try {
+      const planKey = currentUser?.id
+        ? `pregnutri_meal_plan_trimester_${currentUser.id}`
+        : STORAGE_KEY_MEAL_PLAN_TRIMESTER;
+      localStorage.setItem(planKey, trim);
+    } catch (e) {}
   };
+
+  // Automatically regenerate upcoming planned meals whenever the user's calculated trimester changes.
+  // Never modifies past logs (loggedMeals, dailyWaterLogs, daily_meal_logs, or calendar_records).
+  useEffect(() => {
+    if (!pregnancyStage.hasStageData || !pregnancyStage.trimester) return;
+    const activeTrimester = pregnancyStage.trimester;
+    const planKey = currentUser?.id
+      ? `pregnutri_meal_plan_trimester_${currentUser.id}`
+      : STORAGE_KEY_MEAL_PLAN_TRIMESTER;
+
+    let prevPlanTrimester: string | null = null;
+    try {
+      prevPlanTrimester = localStorage.getItem(planKey);
+    } catch (e) {}
+
+    if (prevPlanTrimester !== activeTrimester) {
+      const newPlan = LocationNutritionEngine.generateLocationMealPlan(
+        globalLocation,
+        userProfile.dietPreference,
+        activeTrimester,
+        {
+          allergies: userProfile.allergies,
+          medicalConditions: userProfile.medicalConditions,
+          doctorAdvisedFoodsToAvoid: userProfile.doctorAdvisedFoodsToAvoid
+        }
+      );
+      persistMeals(newPlan);
+      try {
+        localStorage.setItem(planKey, activeTrimester);
+      } catch (e) {}
+
+      const acknowledged = userProfile.lastAcknowledgedTrimester;
+      const priorTrimester =
+        acknowledged && acknowledged !== activeTrimester
+          ? acknowledged
+          : prevPlanTrimester &&
+            prevPlanTrimester !== activeTrimester &&
+            (prevPlanTrimester === '1st Trimester' ||
+              prevPlanTrimester === '2nd Trimester' ||
+              prevPlanTrimester === '3rd Trimester')
+          ? (prevPlanTrimester as PregnancyTrimester)
+          : null;
+
+      if (priorTrimester) {
+        setTrimesterTransitionNotice({
+          fromTrimester: priorTrimester,
+          toTrimester: activeTrimester,
+          changes: ICMR_NIN_2020_BASE_TARGETS[activeTrimester].transitionChanges
+        });
+      } else if (!acknowledged) {
+        updateUserProfile({ lastAcknowledgedTrimester: activeTrimester });
+      }
+    } else if (
+      userProfile.lastAcknowledgedTrimester &&
+      userProfile.lastAcknowledgedTrimester !== activeTrimester
+    ) {
+      setTrimesterTransitionNotice({
+        fromTrimester: userProfile.lastAcknowledgedTrimester,
+        toTrimester: activeTrimester,
+        changes: ICMR_NIN_2020_BASE_TARGETS[activeTrimester].transitionChanges
+      });
+    }
+  }, [
+    pregnancyStage.hasStageData,
+    pregnancyStage.trimester,
+    currentUser?.id,
+    globalLocation.state,
+    userProfile.dietPreference,
+    userProfile.lastAcknowledgedTrimester
+  ]);
 
   // 8. Add food to plan (Centralized handler - keeps planned meals and logged meals synchronized)
   const addFoodToPlan = ({
@@ -1007,41 +1198,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return {};
   });
 
-  // Live Real-Time Clock & Timezone Tracking (Synchronized with device time & location)
-  const [currentLiveTimestamp, setCurrentLiveTimestamp] = useState<number>(Date.now());
-
-  const userTimeZone = useMemo(() => {
-    return getUserTimeZone(
-      userProfile.state || userProfile.city || globalLocation.state || globalLocation.country
-    );
-  }, [userProfile.state, userProfile.city, globalLocation.state, globalLocation.country]);
-
-  // Today's local date string - automatically advances at midnight without losing historical logs!
-  const todayDateStr = useMemo(() => {
-    return getLocalDateString(new Date(currentLiveTimestamp), userTimeZone);
-  }, [currentLiveTimestamp, userTimeZone]);
-
   const waterIntakeMl = dailyWaterLogs[todayDateStr] || 0;
-
-  // Heartbeat & Date Rollover Listener:
-  // Synchronizes real clock on interval, tab visibility change, focus, and cross-tab storage events.
-  useEffect(() => {
-    const onTick = () => {
-      setCurrentLiveTimestamp(Date.now());
-    };
-
-    document.addEventListener('visibilitychange', onTick);
-    window.addEventListener('focus', onTick);
-    window.addEventListener('storage', onTick);
-
-    const intervalId = setInterval(onTick, 10000);
-    return () => {
-      document.removeEventListener('visibilitychange', onTick);
-      window.removeEventListener('focus', onTick);
-      window.removeEventListener('storage', onTick);
-      clearInterval(intervalId);
-    };
-  }, []);
 
   const updateWaterIntake = (amountMl: number) => {
     const validAmount = Math.max(0, amountMl);
@@ -1175,11 +1332,61 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   };
 
+  const recordDeliveryOrEndTracking = ({
+    status,
+    deliveryDate
+  }: {
+    status: 'delivered' | 'ended';
+    deliveryDate?: string;
+  }) => {
+    setActiveWaterAlert(null);
+    setActiveReminderAlert(null);
+    setTrimesterTransitionNotice(null);
+    updateUserProfile((prev) => ({
+      ...prev,
+      pregnancyStatus: status,
+      deliveryDate: status === 'delivered' ? deliveryDate || todayDateStr : undefined,
+      endedAt: new Date().toISOString()
+    }));
+  };
+
+  const resumePregnancyTracking = ({
+    lmpDate,
+    dueDate,
+    revisedDueDate
+  }: {
+    lmpDate?: string;
+    dueDate?: string;
+    revisedDueDate?: string;
+  }) => {
+    const nextStage = calculatePregnancyStage(
+      { lmpDate, dueDate, revisedDueDate, pregnancyStatus: 'active' },
+      todayDateStr
+    );
+    updateUserProfile((prev) => ({
+      ...prev,
+      pregnancyStatus: 'active',
+      deliveryDate: undefined,
+      endedAt: undefined,
+      lmpDate: nextStage.effectiveLmpDate || lmpDate || '',
+      dueDate: nextStage.effectiveDueDate || dueDate || '',
+      revisedDueDate: revisedDueDate || '',
+      weeksPregnant: nextStage.week || 0,
+      pregnancyMonth: nextStage.pregnancyMonth || undefined,
+      lastAcknowledgedTrimester: nextStage.trimester || prev.lastAcknowledgedTrimester
+    }));
+  };
+
   // Automated background interval checker for:
   // 1. Water intake reminders
   // 2. 5 maternal meal intervals (Breakfast, Mid-Morning Snack, Lunch, Evening Snack, Dinner)
   // 3. Prenatal doctor visit appointments
   useEffect(() => {
+    // Stop all pregnancy reminders immediately if delivery was recorded or tracking ended
+    if (pregnancyStage.isPregnancyEnded) {
+      return;
+    }
+
     const now = currentLiveTimestamp;
     const todayStr = getLocalDateString(new Date(now), userTimeZone);
 
@@ -1307,6 +1514,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
     }
   }, [
+    pregnancyStage.isPregnancyEnded,
     currentLiveTimestamp,
     userTimeZone,
     waterReminderSettings.enabled,
@@ -1318,6 +1526,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Recalculate upcoming reminders dynamically from actual current time and saved schedules
   const nextUpcomingReminder = useMemo<UpcomingReminderInfo>(() => {
+    if (pregnancyStage.isPregnancyEnded) {
+      return {
+        type: 'none',
+        label: 'Pregnancy tracking paused',
+        timeStr: '',
+        targetMs: 0,
+        minutesRemaining: 0
+      };
+    }
     const lastTs = Number(localStorage.getItem(STORAGE_KEY_WATER_REMINDER_TIME) || 0);
     return calculateNextUpcomingReminder(
       waterReminderSettings,
@@ -1327,6 +1544,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       userTimeZone
     );
   }, [
+    pregnancyStage.isPregnancyEnded,
     currentLiveTimestamp,
     waterReminderSettings,
     userProfile.mealReminderSettings,
@@ -1404,10 +1622,25 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
 
       if (loadedProfile) {
-        setUserProfile(loadedProfile);
+        const recalculated = calculatePregnancyStage(loadedProfile, todayDateStr);
+        const normalizedProfile: UserProfile = recalculated.hasStageData
+          ? {
+              ...loadedProfile,
+              weeksPregnant: recalculated.week || 0,
+              pregnancyMonth: recalculated.pregnancyMonth || loadedProfile.pregnancyMonth,
+              lmpDate: recalculated.effectiveLmpDate || loadedProfile.lmpDate,
+              dueDate: recalculated.effectiveDueDate || loadedProfile.dueDate
+            }
+          : {
+              ...loadedProfile,
+              weeksPregnant: 0,
+              pregnancyMonth: undefined
+            };
+        setUserProfile(normalizedProfile);
         try {
-          localStorage.setItem(`profile_${user.id}`, JSON.stringify(loadedProfile));
-          localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(loadedProfile));
+          localStorage.removeItem(STORAGE_KEY_LEGACY_TRIMESTER);
+          localStorage.setItem(`profile_${user.id}`, JSON.stringify(normalizedProfile));
+          localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(normalizedProfile));
         } catch (e) {}
       } else {
         const fallbackProf: UserProfile = {
@@ -1435,10 +1668,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         });
       }
 
-      // Load user-specific meals and consumed meal logs
+      // Load user-specific meals (only if trimester matches; otherwise trimester effect regenerates upcoming meals)
       try {
+        const effectiveProfile = loadedProfile || INITIAL_USER_PROFILE;
+        const userStage = calculatePregnancyStage(effectiveProfile, todayDateStr);
+        const storedPlanTrim = localStorage.getItem(`pregnutri_meal_plan_trimester_${user.id}`);
         const userMealsStr = localStorage.getItem(`meals_${user.id}`);
-        if (userMealsStr) {
+        if (
+          userMealsStr &&
+          (!userStage.trimester || !storedPlanTrim || storedPlanTrim === userStage.trimester)
+        ) {
           const parsedMeals = JSON.parse(userMealsStr);
           if (Array.isArray(parsedMeals) && parsedMeals.length > 0) {
             setMeals(parsedMeals);
@@ -1456,37 +1695,54 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const saveInitialProfileSetup = async (profile: UserProfile, location: GlobalLocationState) => {
+    const recalculated = calculatePregnancyStage(profile, todayDateStr);
+    const syncedProfile: UserProfile = {
+      ...profile,
+      lmpDate: recalculated.effectiveLmpDate || profile.lmpDate || '',
+      dueDate: recalculated.effectiveDueDate || profile.dueDate || '',
+      revisedDueDate: profile.revisedDueDate || '',
+      pregnancyStatus: profile.pregnancyStatus || 'active',
+      weeksPregnant: recalculated.week || 0,
+      pregnancyMonth: recalculated.pregnancyMonth || undefined,
+      lastAcknowledgedTrimester: recalculated.trimester || profile.lastAcknowledgedTrimester
+    };
+
     if (currentUser) {
-      authService.saveCompleteUserProfile(currentUser.id, profile, location);
-      setCurrentUser({ ...currentUser, hasCompletedProfile: true, name: profile.name });
+      authService.saveCompleteUserProfile(currentUser.id, syncedProfile, location);
+      setCurrentUser({ ...currentUser, hasCompletedProfile: true, name: syncedProfile.name });
       try {
-        localStorage.setItem(`profile_${currentUser.id}`, JSON.stringify(profile));
+        localStorage.removeItem(STORAGE_KEY_LEGACY_TRIMESTER);
+        localStorage.setItem(`profile_${currentUser.id}`, JSON.stringify(syncedProfile));
+        localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(syncedProfile));
         await firestoreService.setDoc('users', currentUser.id, {
           uid: currentUser.id,
-          name: profile.name,
-          email: profile.email || (currentUser.emailOrPhone.includes('@') ? currentUser.emailOrPhone : ''),
-          phone: profile.mobileNumber || (!currentUser.emailOrPhone.includes('@') ? currentUser.emailOrPhone : ''),
-          age: profile.age,
-          weeksPregnant: profile.weeksPregnant,
-          pregnancyMonth: profile.pregnancyMonth,
-          dueDate: profile.dueDate,
-          heightCm: profile.heightCm,
-          currentWeightKg: profile.currentWeightKg,
-          prePregnancyWeightKg: profile.prePregnancyWeightKg,
-          dietPreference: profile.dietPreference,
-          state: profile.state,
-          district: profile.district,
-          taluk: profile.taluk,
-          village: profile.village,
-          pincode: profile.pincode,
-          allergies: profile.allergies,
+          name: syncedProfile.name,
+          email: syncedProfile.email || (currentUser.emailOrPhone.includes('@') ? currentUser.emailOrPhone : ''),
+          phone: syncedProfile.mobileNumber || (!currentUser.emailOrPhone.includes('@') ? currentUser.emailOrPhone : ''),
+          age: syncedProfile.age,
+          weeksPregnant: syncedProfile.weeksPregnant,
+          pregnancyMonth: syncedProfile.pregnancyMonth ?? null,
+          lmpDate: syncedProfile.lmpDate || '',
+          dueDate: syncedProfile.dueDate || '',
+          revisedDueDate: syncedProfile.revisedDueDate || '',
+          pregnancyStatus: syncedProfile.pregnancyStatus || 'active',
+          heightCm: syncedProfile.heightCm,
+          currentWeightKg: syncedProfile.currentWeightKg,
+          prePregnancyWeightKg: syncedProfile.prePregnancyWeightKg,
+          dietPreference: syncedProfile.dietPreference,
+          state: syncedProfile.state,
+          district: syncedProfile.district,
+          taluk: syncedProfile.taluk,
+          village: syncedProfile.village,
+          pincode: syncedProfile.pincode,
+          allergies: syncedProfile.allergies,
           updatedAt: new Date().toISOString()
         });
       } catch (err) {
         console.warn('Firestore sync failed', err);
       }
     }
-    setUserProfile(profile);
+    setUserProfile(syncedProfile);
     updateLocation(location);
     setIsProfileSetupModalOpen(false);
   };
@@ -1689,8 +1945,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return updated;
     });
     updateUserProfile({
-      currentWeightKg: record.weightKg,
-      weeksPregnant: record.week
+      currentWeightKg: record.weightKg
     });
   };
 
@@ -1769,52 +2024,33 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isSmartReminderModalOpen, setIsSmartReminderModalOpen] = useState(false);
   const [isSosModalOpen, setIsSosModalOpen] = useState(false);
 
-  // 20. Trimester ICMR RDA Targets
+  // 20. Trimester ICMR-NIN 2020 Authoritative RDA Targets (Single Source Config)
   const trimesterRdaTargets = useMemo<TrimesterRdaTargets>(() => {
-    if (selectedTrimester === '1st Trimester') {
-      return {
-        trimester: '1st Trimester',
-        calories: 2050,
-        protein: 60,
-        iron: 27,
-        calcium: 1000,
-        folate: 570,
-        carbs: 290,
-        fat: 40,
-        fiber: 28,
-        waterMl: 2500,
-        keyNutrients: ['Folate (B9)', 'Bioavailable Iron', 'Vitamin B6', 'Digestible Protein', 'Hydration']
-      };
-    } else if (selectedTrimester === '3rd Trimester') {
-      return {
-        trimester: '3rd Trimester',
-        calories: 2550,
-        protein: 78,
-        iron: 27,
-        calcium: 1200,
-        folate: 570,
-        carbs: 360,
-        fat: 50,
-        fiber: 30,
-        waterMl: 2700,
-        keyNutrients: ['High Protein', 'Skeletal Calcium', 'Iron & Hemoglobin', 'Magnesium', 'Dietary Fiber']
-      };
-    }
-    // Default 2nd Trimester
+    const activeTrimester = pregnancyStage.trimester || selectedTrimester;
+    const authTargets = getAuthoritativeRdaTargets(activeTrimester, userProfile);
     return {
-      trimester: '2nd Trimester',
-      calories: 2350,
-      protein: 68,
-      iron: 27,
-      calcium: 1000,
-      folate: 570,
-      carbs: 330,
-      fat: 45,
-      fiber: 28,
-      waterMl: 2500,
-      keyNutrients: ['Protein Matrix', 'Iron Stores', 'Bone Calcium', 'Vitamin D & Omega-3', 'Folate']
+      trimester: authTargets.trimester,
+      calories: authTargets.calories,
+      protein: authTargets.protein,
+      iron: authTargets.iron,
+      calcium: authTargets.calcium,
+      folate: authTargets.folate,
+      carbs: authTargets.carbs,
+      fat: authTargets.fat,
+      fiber: authTargets.fiber,
+      waterMl: authTargets.waterMl,
+      keyNutrients: authTargets.nutrientHighlights
     };
-  }, [selectedTrimester]);
+  }, [
+    pregnancyStage.trimester,
+    selectedTrimester,
+    userProfile.prePregnancyWeightKg,
+    userProfile.currentWeightKg,
+    userProfile.heightCm,
+    userProfile.pregnancyType,
+    userProfile.medicalConditions,
+    userProfile.waterIntakeGoalMl
+  ]);
 
   // 21. Centralized Nutrition Calculation for ANY day
   const getDayNutrition = (day: DayOfWeek): DayNutritionSummary => {
@@ -1941,7 +2177,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     localStorage.clear();
     setUserProfile(INITIAL_USER_PROFILE);
     setMeals(INITIAL_MEAL_PLAN);
-    updateWaterIntake(1750);
+    updateWaterIntake(0);
     setWaterReminderSettings({
       enabled: true,
       intervalMinutes: 60,
@@ -1953,6 +2189,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setWeightRecords(INITIAL_WEIGHT_RECORDS);
     setClinicalReports(INITIAL_CLINICAL_REPORTS);
     setMedications(INITIAL_MEDICATIONS);
+    setTrimesterTransitionNotice(null);
     setSelectedTrimester('2nd Trimester');
     setSelectedDay('Monday');
     setActiveTab('dashboard');
@@ -1969,6 +2206,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         globalLocation,
         setGlobalLocation: updateLocation,
         updateLocation,
+        todayDateStr,
+        pregnancyStage,
+        trimesterTransitionNotice,
+        dismissTrimesterTransitionNotice,
+        recordDeliveryOrEndTracking,
+        resumePregnancyTracking,
         selectedTrimester,
         setSelectedTrimester,
         selectedDay,

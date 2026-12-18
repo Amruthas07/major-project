@@ -42,6 +42,7 @@ export default function App() {
     setGlobalLocation,
     userProfile,
     setUserProfile,
+    updateUserProfile,
     loggedMeals,
     addLoggedMeal,
     deleteLoggedMeal,
@@ -278,7 +279,7 @@ export default function App() {
         profile={userProfile}
         isOpen={isProfileModalOpen}
         onClose={() => setIsProfileModalOpen(false)}
-        onSave={setUserProfile}
+        onSave={updateUserProfile}
       />
 
       {/* 6. Global Add to Plan Modal */}

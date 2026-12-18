@@ -49,7 +49,7 @@ export const VOICE_LABELS: Record<string, { listen: string; stop: string; listen
 
 export interface ReportVoiceSummaryData {
   userName: string;
-  weeksPregnant: number;
+  weeksPregnant?: number | null;
   periodLabel?: string;
   hasActivity: boolean;
   daysCount: number;
@@ -777,45 +777,47 @@ class VoiceService {
       }
     }
 
+    const hasWeek = typeof weeksPregnant === 'number' && weeksPregnant > 0;
+
     switch (lang) {
       case 'hi':
-        return `नमस्ते ${userName} जी। गर्भावस्था सप्ताह ${weeksPregnant} की प्रेगन्यूट्री एआई पोषण रिपोर्ट। आपने ${daysCount} दिनों में कुल ${mealsCount} भोजन दर्ज किए हैं। आपका दैनिक औसत ${avgCalories} कैलोरी और ${avgProtein} ग्राम प्रोटीन रहा। प्रतिदिन पानी का औसत ${avgWaterL} लीटर दर्ज हुआ। आपके पसंदीदा आहार रहे: ${foodsList}। यह केवल आपके द्वारा दर्ज डेटा पर आधारित पोषण ट्रैकिंग है, कोई चिकित्सकीय निदान नहीं।`;
+        return `नमस्ते ${userName} जी। ${hasWeek ? `गर्भावस्था सप्ताह ${weeksPregnant} की ` : ''}प्रेगन्यूट्री एआई पोषण रिपोर्ट। आपने ${daysCount} दिनों में कुल ${mealsCount} भोजन दर्ज किए हैं। आपका दैनिक औसत ${avgCalories} कैलोरी और ${avgProtein} ग्राम प्रोटीन रहा। प्रतिदिन पानी का औसत ${avgWaterL} लीटर दर्ज हुआ। आपके पसंदीदा आहार रहे: ${foodsList}। यह केवल आपके द्वारा दर्ज डेटा पर आधारित पोषण ट्रैकिंग है, कोई चिकित्सकीय निदान नहीं।`;
 
       case 'kn':
-        return `ನಮಸ್ಕಾರ ${userName}. ಗರ್ಭಧಾರಣೆಯ ವಾರ ${weeksPregnant} ರ ಪ್ರೆಗ್ನ್ಯೂಟ್ರಿ ಎಐ ಪೌಷ್ಟಿಕಾಂಶ ವರದಿ. ನೀವು ${daysCount} ದಿನಗಳಲ್ಲಿ ಒಟ್ಟು ${mealsCount} ಊಟಗಳನ್ನು ದಾಖಲಿಸಿದ್ದೀರಿ. ನಿಮ್ಮ ದೈನಂದಿನ ಸರಾಸರಿ ${avgCalories} ಕ್ಯಾಲೋರಿ ಮತ್ತು ${avgProtein} ಗ್ರಾಂ ಪ್ರೋಟೀನ್. ದಿನಕ್ಕೆ ಸರಾಸರಿ ${avgWaterL} ಲೀಟರ್ ನೀರು ಕುಡಿಯಲಾಗಿದೆ. ನಿಮ್ಮ ಪ್ರಮುಖ ಆಹಾರಗಳು: ${foodsList}. ಇದು ನಿಮ್ಮ ಸ್ವಂತ ನಮೂದುಗಳನ್ನು ಆಧರಿಸಿದ ಪೌಷ್ಟಿಕಾಂಶ ಹೋಲಿಕೆ ಮಾತ್ರ, ವೈದ್ಯಕೀಯ ರೋಗನಿರ್ಣಯವಲ್ಲ.`;
+        return `ನಮಸ್ಕಾರ ${userName}. ${hasWeek ? `ಗರ್ಭಧಾರಣೆಯ ವಾರ ${weeksPregnant} ರ ` : ''}ಪ್ರೆಗ್ನ್ಯೂಟ್ರಿ ಎಐ ಪೌಷ್ಟಿಕಾಂಶ ವರದಿ. ನೀವು ${daysCount} ದಿನಗಳಲ್ಲಿ ಒಟ್ಟು ${mealsCount} ಊಟಗಳನ್ನು ದಾಖಲಿಸಿದ್ದೀರಿ. ನಿಮ್ಮ ದೈನಂದಿನ ಸರಾಸರಿ ${avgCalories} ಕ್ಯಾಲೋರಿ ಮತ್ತು ${avgProtein} ಗ್ರಾಂ ಪ್ರೋಟೀನ್. ದಿನಕ್ಕೆ ಸರಾಸರಿ ${avgWaterL} ಲೀಟರ್ ನೀರು ಕುಡಿಯಲಾಗಿದೆ. ನಿಮ್ಮ ಪ್ರಮುಖ ಆಹಾರಗಳು: ${foodsList}. ಇದು ನಿಮ್ಮ ಸ್ವಂತ ನಮೂದುಗಳನ್ನು ಆಧರಿಸಿದ ಪೌಷ್ಟಿಕಾಂಶ ಹೋಲಿಕೆ ಮಾತ್ರ, ವೈದ್ಯಕೀಯ ರೋಗನಿರ್ಣಯವಲ್ಲ.`;
 
       case 'ta':
-        return `வணக்கம் ${userName}. கர்ப்ப வாரம் ${weeksPregnant} க்கான பிரெக்நியூட்ரி ஏஐ ஊட்டச்சத்து அறிக்கை. நீங்கள் ${daysCount} நாட்களில் மொத்தம் ${mealsCount} உணவுகளைப் பதிவு செய்துள்ளீர்கள். தினசரி சராசரி ${avgCalories} கலோரிகள் மற்றும் ${avgProtein} கிராம் புரதம். தினசரி தண்ணீர் உட்கொள்ளல் சராசரி ${avgWaterL} லிட்டர். நீங்கள் அதிகம் உட்கொண்ட உணவுகள்: ${foodsList}. இது உங்கள் பதிவுகளை அடிப்படையாகக் கொண்ட ஊட்டச்சத்து தகவல் மட்டுமே, மருத்துவ நோய் கண்டறிதல் அல்ல.`;
+        return `வணக்கம் ${userName}. ${hasWeek ? `கர்ப்ப வாரம் ${weeksPregnant} க்கான ` : ''}பிரெக்நியூட்ரி ஏஐ ஊட்டச்சத்து அறிக்கை. நீங்கள் ${daysCount} நாட்களில் மொத்தம் ${mealsCount} உணவுகளைப் பதிவு செய்துள்ளீர்கள். தினசரி சராசரி ${avgCalories} கலோரிகள் மற்றும் ${avgProtein} கிராம் புரதம். தினசரி தண்ணீர் உட்கொள்ளல் சராசரி ${avgWaterL} லிட்டர். நீங்கள் அதிகம் உட்கொண்ட உணவுகள்: ${foodsList}. இது உங்கள் பதிவுகளை அடிப்படையாகக் கொண்ட ஊட்டச்சத்து தகவல் மட்டுமே, மருத்துவ நோய் கண்டறிதல் அல்ல.`;
 
       case 'te':
-        return `నమస్కారం ${userName}. గర్భధారణ వారం ${weeksPregnant} కోసం ప్రెగ్న్యూట్రీ ఏఐ పోషకాహార నివేదిక. మీరు ${daysCount} రోజుల్లో మొత్తం ${mealsCount} భోజనాలను నమోదు చేశారు. మీ రోజువారీ సగటు ${avgCalories} కేలరీలు మరియు ${avgProtein} గ్రాముల ప్రోటీన్. సగటు నీటి వినియోగం రోజుకు ${avgWaterL} లీటర్లు. మీరు ఎక్కువగా తిన్న ఆహారాలు: ${foodsList}. ఇది మీరు నమోదు చేసిన వివరాల ఆధారంగా పోషకాహార సమాచారం మాత్రమే, వైద్య నిర్ధారణ కాదు.`;
+        return `నమస్కారం ${userName}. ${hasWeek ? `గర్భధారణ వారం ${weeksPregnant} కోసం ` : ''}ప్రెగ్న్యూట్రీ ఏఐ పోషకాహార నివేదిక. మీరు ${daysCount} రోజుల్లో మొత్తం ${mealsCount} భోజనాలను నమోదు చేశారు. మీ రోజువారీ సగటు ${avgCalories} కేలరీలు మరియు ${avgProtein} గ్రాముల ప్రోటీన్. సగటు నీటి వినియోగం రోజుకు ${avgWaterL} లీటర్లు. మీరు ఎక్కువగా తిన్న ఆహారాలు: ${foodsList}. ఇది మీరు నమోదు చేసిన వివరాల ఆధారంగా పోషకాహార సమాచారం మాత్రమే, వైద్య నిర్ధారణ కాదు.`;
 
       case 'ml':
-        return `നമസ്കാരം ${userName}. ഗർഭകാല ആഴ്ച ${weeksPregnant} ലെ പ്രെഗ്ന്യൂട്രി എഐ പോഷകാഹാര റിപ്പോർട്ട്. ${daysCount} ദിവസങ്ങളിലായി ${mealsCount} ഭക്ഷണങ്ങൾ രേഖപ്പെടുത്തിയിട്ടുണ്ട്. പ്രതിദിന ശരാശരി ${avgCalories} കലോറിയും ${avgProtein} ഗ്രാം പ്രോട്ടീനും. പ്രതിദിനം ശരാശരി ${avgWaterL} ലിറ്റർ വെള്ളം കുടിച്ചു. നിങ്ങൾ കഴിച്ച പ്രധാന ഭക്ഷണങ്ങൾ: ${foodsList}. ഇത് നിങ്ങളുടെ രേഖകളെ അടിസ്ഥാനമാക്കിയുള്ള പോഷക വിവരം മാത്രമാണ്, മെഡിക്കൽ രോഗനിർണ്ണയമല്ല.`;
+        return `നമസ്കാരം ${userName}. ${hasWeek ? `ഗർഭകാല ആഴ്ച ${weeksPregnant} ലെ ` : ''}പ്രെഗ്ന്യൂട്രി എഐ പോഷകാഹാര റിപ്പോർട്ട്. ${daysCount} ദിവസങ്ങളിലായി ${mealsCount} ഭക്ഷണങ്ങൾ രേഖപ്പെടുത്തിയിട്ടുണ്ട്. പ്രതിദിന ശരാശരി ${avgCalories} കലോറിയും ${avgProtein} ഗ്രാം പ്രോട്ടീനും. പ്രതിദിനം ശരാശരി ${avgWaterL} ലിറ്റർ വെള്ളം കുടിച്ചു. നിങ്ങൾ കഴിച്ച പ്രധാന ഭക്ഷണങ്ങൾ: ${foodsList}. ഇത് നിങ്ങളുടെ രേഖകളെ അടിസ്ഥാനമാക്കിയുള്ള പോഷക വിവരം മാത്രമാണ്, മെഡിക്കൽ രോഗനിർണ്ണയമല്ല.`;
 
       case 'mr':
-        return `नमस्कार ${userName}. गर्भधारणा आठवडा ${weeksPregnant} चा प्रेगन्यूट्री एआय पोषण अहवाल. आपण ${daysCount} दिवसांत एकूण ${mealsCount} जेवण नोंदवले आहे. सरासरी दररोज ${avgCalories} कॅलरी आणि ${avgProtein} ग्रॅम प्रथिने मिळाली. पाणी दररोज सरासरी ${avgWaterL} लिटर नोंदवले. मुख्य आहार: ${foodsList}. हा केवळ आपल्या नोंदींवर आधारित पोषण अहवाल आहे, वैद्यकीय निदान नाही.`;
+        return `नमस्कार ${userName}. ${hasWeek ? `गर्भधारणा आठवडा ${weeksPregnant} चा ` : ''}प्रेगन्यूट्री एआय पोषण अहवाल. आपण ${daysCount} दिवसांत एकूण ${mealsCount} जेवण नोंदवले आहे. सरासरी दररोज ${avgCalories} कॅलरी आणि ${avgProtein} ग्रॅम प्रथिने मिळाली. पाणी दररोज सरासरी ${avgWaterL} लिटर नोंदवले. मुख्य आहार: ${foodsList}. हा केवळ आपल्या नोंदींवर आधारित पोषण अहवाल आहे, वैद्यकीय निदान नाही.`;
 
       case 'bn':
-        return `নমস্কার ${userName}। গর্ভাবস্থার সপ্তাহ ${weeksPregnant}-এর প্রেগনিউত্রি এআই পুষ্টি রিপোর্ট। আপনি ${daysCount} দিনে মোট ${mealsCount} বার খাবার নথিভুক্ত করেছেন। আপনার দৈনিক গড় ছিল ${avgCalories} ক্যালোরি এবং ${avgProtein} গ্রাম প্রোটিন। দৈনিক গড় জল পান ${avgWaterL} লিটার। প্রধান খাবার: ${foodsList}। এটি আপনার নিজস্ব ডেটার উপর ভিত্তি করে পুষ্টি ট্র্যাকিং, কোনো চিকিৎসা নির্ণয় নয়।`;
+        return `নমস্কার ${userName}। ${hasWeek ? `গর্ভাবস্থার সপ্তাহ ${weeksPregnant}-এর ` : ''}প্রেগনিউত্রি এআই পুষ্টি রিপোর্ট। আপনি ${daysCount} দিনে মোট ${mealsCount} বার খাবার নথিভুক্ত করেছেন। আপনার দৈনিক গড় ছিল ${avgCalories} ক্যালোরি এবং ${avgProtein} গ্রাম প্রোটিন। দৈনিক গড় জল পান ${avgWaterL} লিটার। প্রধান খাবার: ${foodsList}। এটি আপনার নিজস্ব ডেটার উপর ভিত্তি করে পুষ্টি ট্র্যাকিং, কোনো চিকিৎসা নির্ণয় নয়।`;
 
       case 'gu':
-        return `નમસ્તે ${userName}. ગર્ભાવસ્થા સપ્તાહ ${weeksPregnant} માટે પ્રેગન્યૂટ્રી એઆઈ પોષણ રિપોર્ટ. તમે ${daysCount} દિવસોમાં કુલ ${mealsCount} ભોજન નોંધ્યા છે. તમારું દૈનિક સરેરાશ ${avgCalories} કેલરી અને ${avgProtein} ગ્રામ પ્રોટીન રહ્યું છે. દૈનિક પાણીનો વપરાશ સરેરાશ ${avgWaterL} લિટર નોંધાયો. મુખ્ય ખોરાક: ${foodsList}. આ તમારા પોતાના રેકોર્ડ પર આધારિત પોષણ સરખામણી છે, તબીબી નિદાન નથી.`;
+        return `નમસ્તે ${userName}. ${hasWeek ? `ગર્ભાવસ્થા સપ્તાહ ${weeksPregnant} માટે ` : ''}પ્રેગન્યૂટ્રી એઆઈ પોષણ રિપોર્ટ. તમે ${daysCount} દિવસોમાં કુલ ${mealsCount} ભોજન નોંધ્યા છે. તમારું દૈનિક સરેરાશ ${avgCalories} કેલરી અને ${avgProtein} ગ્રામ પ્રોટીન રહ્યું છે. દૈનિક પાણીનો વપરાશ સરેરાશ ${avgWaterL} લિટર નોંધાયો. મુખ્ય ખોરાક: ${foodsList}. આ તમારા પોતાના રેકોર્ડ પર આધારિત પોષણ સરખામણી છે, તબીબી નિદાન નથી.`;
 
       case 'pa':
-        return `ਨਮਸਤੇ ${userName}. ਗਰਭ ਅਵਸਥਾ ਹਫ਼ਤਾ ${weeksPregnant} ਲਈ ਪ੍ਰੈਗਨਿਊਟ੍ਰੀ ਏਆਈ ਪੋਸ਼ਣ ਰਿਪੋਰਟ। ਤੁਸੀਂ ${daysCount} ਦਿਨਾਂ ਵਿੱਚ ਕੁੱਲ ${mealsCount} ਭੋਜਨ ਦਰਜ ਕੀਤੇ ਹਨ। ਰੋਜ਼ਾਨਾ ਔਸਤ ${avgCalories} ਕੈਲੋਰੀ ਅਤੇ ${avgProtein} ਗ੍ਰਾਮ ਪ੍ਰੋਟੀਨ ਰਹੀ। ਰੋਜ਼ਾਨਾ ਪਾਣੀ ਦੀ ਔਸਤ ${avgWaterL} ਲੀਟਰ ਰਹੀ। ਮੁੱਖ ਭੋਜਨ: ${foodsList}।`;
+        return `ਨਮਸਤੇ ${userName}. ${hasWeek ? `ਗਰਭ ਅਵਸਥਾ ਹਫ਼ਤਾ ${weeksPregnant} ਲਈ ` : ''}ਪ੍ਰੈਗਨਿਊਟ੍ਰੀ ਏਆਈ ਪੋਸ਼ਣ ਰਿਪੋਰਟ। ਤੁਸੀਂ ${daysCount} ਦਿਨਾਂ ਵਿੱਚ ਕੁੱਲ ${mealsCount} ਭੋਜਨ ਦਰਜ ਕੀਤੇ ਹਨ। ਰੋਜ਼ਾਨਾ ਔਸਤ ${avgCalories} ਕੈਲੋਰੀ ਅਤੇ ${avgProtein} ਗ੍ਰਾਮ ਪ੍ਰੋਟੀਨ ਰਹੀ। ਰੋਜ਼ਾਨਾ ਪਾਣੀ ਦੀ ਔਸਤ ${avgWaterL} ਲੀਟਰ ਰਹੀ। ਮੁੱਖ ਭੋਜਨ: ${foodsList}।`;
 
       case 'or':
-        return `ନମସ୍କାର ${userName}। ଗର୍ଭାବସ୍ଥା ସପ୍ତାହ ${weeksPregnant} ପାଇଁ ପ୍ରେଗନିଉଟ୍ରି ଏଆଇ ପୋଷଣ ରିପୋର୍ଟ। ଆପଣ ${daysCount} ଦିନରେ ମୋଟ ${mealsCount} ଖାଦ୍ୟ ରେକର୍ଡ କରିଛନ୍ତି। ଦୈନିକ ହାରାହାରି ${avgCalories} କ୍ୟାଲୋରୀ ଏବଂ ${avgProtein} ଗ୍ରାମ୍ ପ୍ରୋଟିନ୍। ଦୈନିକ ହାରାହାରି ପାଣି ${avgWaterL} ଲିଟର।`;
+        return `ନମସ୍କାର ${userName}। ${hasWeek ? `ଗର୍ଭାବସ୍ଥା ସପ୍ତାହ ${weeksPregnant} ପାଇଁ ` : ''}ପ୍ରେଗନିଉଟ୍ରି ଏଆଇ ପୋଷଣ ରିପୋର୍ଟ। ଆପଣ ${daysCount} ଦିନରେ ମୋଟ ${mealsCount} ଖାଦ୍ୟ ରେକର୍ଡ କରିଛନ୍ତି। ଦୈନିକ ହାରାହାରି ${avgCalories} କ୍ୟାଲୋରୀ ଏବଂ ${avgProtein} ଗ୍ରାମ୍ ପ୍ରୋଟିନ୍। ଦୈନିକ ହାରାହାରି ପାଣି ${avgWaterL} ଲିଟର।`;
 
       case 'ur':
-        return `سلام ${userName}. ہفتہ حمل ${weeksPregnant} کی پریگنیوٹری اے آئی غذائی رپورٹ۔ آپ نے ${daysCount} دنوں میں کل ${mealsCount} کھانے ریکارڈ کیے ہیں۔ یومیہ اوسط ${avgCalories} کیلوریز اور ${avgProtein} گرام پروٹین ہے۔ یومیہ پانی کی اوسط ${avgWaterL} لیٹر رہی۔`;
+        return `سلام ${userName}. ${hasWeek ? `ہفتہ حمل ${weeksPregnant} کی ` : ''}پریگنیوٹری اے آئی غذائی رپورٹ۔ آپ نے ${daysCount} دنوں میں کل ${mealsCount} کھانے ریکارڈ کیے ہیں۔ یومیہ اوسط ${avgCalories} کیلوریز اور ${avgProtein} گرام پروٹین ہے۔ یومیہ پانی کی اوسط ${avgWaterL} لیٹر رہی۔`;
 
       case 'as':
-        return `নমস্কাৰ ${userName}। গৰ্ভাৱস্থা সপ্তাহ ${weeksPregnant} ৰ প্ৰেগনিউত্ৰি এআই পুষ্টি প্ৰতিবেদন। আপুনি ${daysCount} দিনত মুঠ ${mealsCount} বাৰ খাদ্য নথিভুক্ত কৰিছে। দৈনিক গড় ${avgCalories} কেলৰি আৰু ${avgProtein} গ্ৰাম প্ৰটিন। দৈনিক পানীৰ গড় ${avgWaterL} লিটাৰ।`;
+        return `নমস্কাৰ ${userName}। ${hasWeek ? `গৰ্ভাৱস্থা সপ্তাহ ${weeksPregnant} ৰ ` : ''}প্ৰেগনিউত্ৰি এআই পুষ্টি প্ৰতিবেদন। আপুনি ${daysCount} দিনত মুঠ ${mealsCount} বাৰ খাদ্য নথিভুক্ত কৰিছে। দৈনিক গড় ${avgCalories} কেলৰি আৰু ${avgProtein} গ্ৰাম প্ৰটিন। দৈনিক পানীৰ গড় ${avgWaterL} লিটাৰ।`;
 
       default:
-        return `PregNutri Activity Report for ${userName}, pregnancy week ${weeksPregnant}. You recorded ${mealsCount} meals across ${daysCount} active days. Daily average was ${avgCalories} calories and ${avgProtein} grams of protein. Average water intake was ${avgWaterL} liters per day. Most recorded foods included ${foodsList}. Nutrition tracking comparison only, not a clinical medical diagnosis. Based on your activity recorded in PregNutri AI.`;
+        return `PregNutri Activity Report for ${userName}${hasWeek ? `, pregnancy week ${weeksPregnant}` : ''}. You recorded ${mealsCount} meals across ${daysCount} active days. Daily average was ${avgCalories} calories and ${avgProtein} grams of protein. Average water intake was ${avgWaterL} liters per day. Most recorded foods included ${foodsList}. Nutrition tracking comparison only, not a clinical medical diagnosis. Based on your activity recorded in PregNutri AI.`;
     }
   }
 

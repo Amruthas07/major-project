@@ -7,6 +7,54 @@ import { KAGGLE_PROCESSED_FOOD_DATABASE } from './src/services/kaggle_food_pipel
 import { isMatchingState, normalizeStateName, toStructuredRecommendation } from './src/utils/state_food_filter.ts';
 import type { StructuredFoodRecommendation } from './src/utils/state_food_filter.ts';
 import { GOVERNMENT_WELFARE_SCHEMES } from './src/data/mockData.ts';
+import {
+  calculatePregnancyStage,
+  getTrimesterFromWeek
+} from './src/utils/pregnancy_stage.ts';
+import {
+  formatIcmrTargetsForPrompt,
+  ICMR_NIN_2020_BASE_TARGETS
+} from './src/config/icmr_nin_2020_targets.ts';
+
+function resolveServerPregnancyContext(profile: any, explicitWeeks?: number) {
+  const stage = calculatePregnancyStage(profile);
+  const resolvedWeeks =
+    stage.hasStageData && stage.week !== null
+      ? stage.week
+      : typeof explicitWeeks === 'number' && explicitWeeks > 0
+      ? Math.round(explicitWeeks)
+      : typeof profile?.weeksPregnant === 'number' && profile.weeksPregnant > 0
+      ? Math.round(profile.weeksPregnant)
+      : null;
+
+  const trimester =
+    stage.trimester ||
+    (resolvedWeeks !== null ? getTrimesterFromWeek(resolvedWeeks) : null);
+
+  const month =
+    stage.pregnancyMonth ||
+    profile?.pregnancyMonth ||
+    (resolvedWeeks !== null ? Math.min(9, Math.max(1, Math.ceil(resolvedWeeks / 4.44))) : null);
+
+  const gestationLabel = stage.isPregnancyEnded
+    ? `Pregnancy tracking ended (${stage.pregnancyStatus}${stage.deliveryDate ? ` on ${stage.deliveryDate}` : ''})`
+    : resolvedWeeks !== null && trimester
+    ? `${resolvedWeeks} Weeks Pregnant (${trimester}${month ? `, Month ${month} of 9` : ''}${stage.isOverdue ? ' — OVERDUE (>40 weeks, advise doctor contact)' : ''})`
+    : 'Not specified yet (advise user to enter LMP or Due Date in Profile; do NOT assume a pregnancy week)';
+
+  const targetSummary = trimester
+    ? formatIcmrTargetsForPrompt(trimester, profile)
+    : `General ICMR-NIN 2020 Reference (exact stage not set — advise entering LMP or Due Date; do NOT invent custom daily targets): T1=${ICMR_NIN_2020_BASE_TARGETS['1st Trimester'].calories}kcal/${ICMR_NIN_2020_BASE_TARGETS['1st Trimester'].protein}g protein, T2=${ICMR_NIN_2020_BASE_TARGETS['2nd Trimester'].calories}kcal/${ICMR_NIN_2020_BASE_TARGETS['2nd Trimester'].protein}g protein, T3=${ICMR_NIN_2020_BASE_TARGETS['3rd Trimester'].calories}kcal/${ICMR_NIN_2020_BASE_TARGETS['3rd Trimester'].protein}g protein.`;
+
+  return {
+    stage,
+    weeks: resolvedWeeks,
+    trimester,
+    month,
+    gestationLabel,
+    targetSummary
+  };
+}
 
 dotenv.config();
 
@@ -106,9 +154,8 @@ app.post('/api/chat', async (req, res) => {
     }
 
     const currentLang = language || 'en';
-    const weeks = profile?.weeksPregnant || 24;
-    const month = profile?.pregnancyMonth || Math.min(9, Math.max(1, Math.floor((weeks - 1) / 4) + 1));
-    const trimester = weeks <= 12 ? '1st Trimester' : weeks <= 28 ? '2nd Trimester' : '3rd Trimester';
+    const stageCtx = resolveServerPregnancyContext(profile);
+    const trimester = stageCtx.trimester || 'Pregnancy';
     const diet = profile?.dietPreference || profile?.diet || 'Vegetarian';
     const heightCm = profile?.heightCm || 162;
     const currentWeightKg = profile?.currentWeightKg || 60;
@@ -144,7 +191,8 @@ You are PregNutri AI, a certified Clinical Maternal Nutritionist and Obstetric H
 Your goal is to provide culturally attuned, empathetic, and medically grounded nutritional advice to the pregnant mother based on ICMR-NIN 2020 Maternal Guidelines.
 
 MOTHER'S CLINICAL PROFILE:
-- Gestation: ${weeks} Weeks Pregnant (${trimester}, Month ${month} of 9)
+- Gestation: ${stageCtx.gestationLabel}
+- Authoritative Daily Targets: ${stageCtx.targetSummary}
 - Physical Vitals: Height: ${heightCm} cm, Current Weight: ${currentWeightKg} kg, Pre-Pregnancy Weight: ${prePregnancyWeightKg} kg, Current BMI: ${bmi}
 - Dietary Preference: ${diet}
 - Location: ${village ? `${village} Village, ` : ''}${taluk ? `${taluk} Taluk, ` : ''}${district ? `${district}, ` : ''}${state}, India
@@ -170,12 +218,13 @@ CLINICAL & NUTRITIONAL GUIDELINES & CORE MANDATORY FILTERING RULES:
    - Check dietary preference: "${diet}".
    - If preference is Vegetarian ("Veg"): Output ONLY 100% Vegetarian dishes. Strictly exclude meat, poultry, fish, seafood, and eggs.
    - If preference is Non-Vegetarian ("Non-Veg"): Include BOTH traditional non-vegetarian dishes (e.g. Nati Koli Saaru, Fish Curry, Mutton Saaru) AND vegetarian options, ensuring all options conform to pregnancy safety guidelines (fully cooked meats/fish, pasteurized dairy).
-3. PREGNANCY SAFETY & NUTRITION:
-   - Tailor all recommendations to the mother's current trimester (${trimester}):
-     - 1st Trimester: Folic acid, Vitamin B6, hydration, combating nausea, light easily digestible foods.
-     - 2nd Trimester: Rapid fetal skeletal & blood volume expansion. High Iron (spinach, beetroot, lentils, dates), Calcium (ragi/finger millet, curd, paneer), protein, Vitamin C for iron absorption.
-     - 3rd Trimester: Brain & lung development, DHA, Omega-3, fiber to prevent constipation, sustained energy, adequate fluid intake (2.5-3L).
-   - Highlighting key nutrients required (Iron, Folic Acid, Calcium, Protein, Fibre).
+3. PREGNANCY SAFETY & NUTRITION (Weeks 1-13 = 1st Trimester, Weeks 14-27 = 2nd Trimester, Weeks 28+ = 3rd Trimester):
+   - Use ONLY the authoritative ICMR-NIN 2020 daily targets provided above. Never invent or alter daily nutrition target numbers.
+   - If overdue (>40 weeks), advise contacting her obstetrician promptly.
+   - Tailor recommendations to ${trimester}:
+     - 1st Trimester (Weeks 1–13): Folic acid, Vitamin B6, hydration, combating nausea, light easily digestible foods.
+     - 2nd Trimester (Weeks 14–27): Rapid fetal skeletal & blood volume expansion. High Iron, Calcium, Protein, Vitamin C for iron absorption.
+     - 3rd Trimester (Weeks 28+): Brain & lung maturation, peak protein & calcium (1,200 mg/day), fiber (30 g/day), hydration (2.7 L/day).
    - Food Safety: Clearly warn against unsafe foods (unripe/semi-ripe papaya, excess pineapple in T1, unpasteurized dairy, raw sprouts, undercooked eggs/meat, high-mercury fish, excess caffeine).
 4. STRUCTURED DATA & CLINICAL ADVICE:
    - When suggesting specific dishes or recipes, provide authentic local name + English name, confirm it is native to ${state}, specify whether VEGETARIAN or NON-VEGETARIAN, trimester suitability, and key maternal health benefits.
@@ -557,9 +606,8 @@ app.post('/api/analyze-recipe', async (req, res) => {
     };
     const targetLanguageName = langNameMap[currentLang] || 'English';
 
-    const weeks = profile?.weeksPregnant || 24;
-    const trimester = weeks <= 12 ? '1st Trimester' : weeks <= 28 ? '2nd Trimester' : '3rd Trimester';
-    const diet = profile?.diet || 'Vegetarian';
+    const stageCtx = resolveServerPregnancyContext(profile);
+    const diet = profile?.diet || profile?.dietPreference || 'Vegetarian';
     const deficiencies = profile?.deficiencies?.join(', ') || 'None';
     const allergies = profile?.allergies?.join(', ') || 'None';
 
@@ -570,7 +618,8 @@ The user has provided a traditional Indian recipe to analyze for pregnancy nutri
 - Region: ${region} India
 - State: ${state}
 - City / Location: ${city || 'Not specified'}
-- Maternal Profile: ${weeks} weeks pregnant (${trimester}), Diet: ${diet}, Deficiencies: [${deficiencies}], Allergies: [${allergies}]
+- Maternal Profile: ${stageCtx.gestationLabel}, Diet: ${diet}, Deficiencies: [${deficiencies}], Allergies: [${allergies}]
+- Daily Targets Reference: ${stageCtx.targetSummary}
 
 CRITICAL REQUIREMENTS:
 1. Do NOT replace or translate the user's traditional recipe name "${traditionalName}". Preserve the authentic local name.
@@ -746,9 +795,8 @@ app.post('/api/scan-food-photo', async (req, res) => {
     const base64Data = image.replace(/^data:image\/\w+;base64,/, "");
     const mimeType = image.match(/^data:(image\/\w+);base64,/)?.[1] || "image/jpeg";
 
-    const weeks = profile?.weeksPregnant || 24;
-    const trimester = weeks <= 12 ? '1st Trimester' : weeks <= 28 ? '2nd Trimester' : '3rd Trimester';
-    const diet = profile?.diet || 'Vegetarian';
+    const stageCtx = resolveServerPregnancyContext(profile);
+    const diet = profile?.diet || profile?.dietPreference || 'Vegetarian';
     const deficiencies = profile?.deficiencies?.join(', ') || 'None';
     const allergies = profile?.allergies?.join(', ') || 'None';
     const state = location?.state || profile?.state || 'Karnataka';
@@ -785,9 +833,11 @@ Set "rejectionReason": ""
 Identify all individual food items, side dishes, breads, rice, curries, dals, greens, dairy, or beverages visible on the plate or thali.
 
 Maternal Context:
-- Pregnancy stage: ${weeks} weeks (${trimester})
+- Pregnancy stage: ${stageCtx.gestationLabel}
+- Authoritative Daily Targets: ${stageCtx.targetSummary}
 - Diet preference: ${diet}
 - Stored Allergies: [${allergies}]
+- Deficiencies / Conditions: [${deficiencies}]
 - User Location / Culinary Region: ${state} ${city ? `(${city})` : ''}
 
 For each distinct food item on the plate:
@@ -1107,7 +1157,8 @@ Return a structured JSON object strictly conforming to the following schema:
 // 4b. AI Plate Overview & Maternal Assessment Endpoint
 app.post('/api/analyze-plate', async (req, res) => {
   try {
-    const { dishes = [], language = 'en', weeksPregnant = 24 } = req.body;
+    const { dishes = [], language = 'en', weeksPregnant, profile } = req.body;
+    const stageCtx = resolveServerPregnancyContext(profile, weeksPregnant);
     const currentLang = language || 'en';
     const langNameMap: Record<string, string> = {
       hi: 'Hindi (हिंदी)',
@@ -1121,7 +1172,8 @@ app.post('/api/analyze-plate', async (req, res) => {
     const dishListStr = Array.isArray(dishes) ? dishes.join(', ') : String(dishes);
 
     const prompt = `Analyze the plate containing: ${dishListStr}. 
-Provide the Plate Overview & Maternal Assessment and Safety & Nutrition details for a pregnant mother (${weeksPregnant} weeks).
+Provide the Plate Overview & Maternal Assessment and Safety & Nutrition details for a pregnant mother (${stageCtx.gestationLabel}).
+${stageCtx.targetSummary}
 CRITICAL: You MUST write the entire response in the target language corresponding to code: "${currentLang}" (e.g., if lang is 'kn', write entirely in Kannada script).
 
 Return a JSON object:
@@ -1191,16 +1243,16 @@ app.post('/api/scan-meal', async (req, res) => {
     const base64Data = image.replace(/^data:image\/\w+;base64,/, "");
     const mimeType = image.match(/^data:(image\/\w+);base64,/)?.[1] || "image/jpeg";
 
-    const weeks = profile?.weeksPregnant || 24;
-    const trimester = weeks <= 12 ? '1st' : weeks <= 28 ? '2nd' : '3rd';
-    const diet = profile?.diet || 'Vegetarian';
+    const stageCtx = resolveServerPregnancyContext(profile);
+    const diet = profile?.diet || profile?.dietPreference || 'Vegetarian';
     const deficiencies = profile?.deficiencies?.join(', ') || 'None';
     const allergies = profile?.allergies?.join(', ') || 'None';
     const state = profile?.state || 'Karnataka';
 
     const prompt = `
 Analyze this plate of food. Detect the traditional Indian dishes present. Estimate the weight/portion size and compute the nutritional content.
-This analysis is specifically customized for a pregnant mother in her ${trimester} trimester with a ${diet} diet, deficiencies in [${deficiencies}], and allergies to [${allergies}], living in ${state}.
+This analysis is specifically customized for a pregnant mother (${stageCtx.gestationLabel}) with a ${diet} diet, deficiencies in [${deficiencies}], and allergies to [${allergies}], living in ${state}.
+${stageCtx.targetSummary}
 
 Return a structured JSON object strictly conforming to the following fields:
 {
@@ -1343,13 +1395,14 @@ app.post('/api/scan-receipt', async (req, res) => {
     const base64Data = image.replace(/^data:image\/\w+;base64,/, "");
     const mimeType = image.match(/^data:(image\/\w+);base64,/)?.[1] || "image/jpeg";
 
-    const weeks = profile?.weeksPregnant || 24;
-    const trimester = weeks <= 12 ? '1st Trimester' : weeks <= 28 ? '2nd Trimester' : '3rd Trimester';
+    const stageCtx = resolveServerPregnancyContext(profile);
+    const trimester = stageCtx.trimester || 'pregnancy';
     const state = location?.state || profile?.state || 'Karnataka';
 
     const prompt = `
 You are an expert Indian Grocery Receipt and Maternal Nutrition Specialist for PregNutri AI.
 Analyze this grocery bill / food receipt image or text.
+Mother's stage: ${stageCtx.gestationLabel}. ${stageCtx.targetSummary}
 
 TASK:
 1. Extract all recognized food and grocery items purchased (e.g. Ragi flour, Toor dal, Spinach/Palak, Milk, Bananas, Curd, Ghee, Eggs, Dates, Jaggery, Almonds, Apples, etc.).
@@ -1360,7 +1413,7 @@ TASK:
    - Explain its specific maternal health benefit for a mother in ${trimester}.
    - Indicate which key nutrients it provides (e.g. Iron, Calcium, Folate, Protein, Fiber, Vit C).
    - Rate its pregnancy safety (Safe, In Moderation, Avoid).
-4. Suggest 3-5 authentic Indian pregnancy-friendly recipes that can be made using these purchased ingredients.
+4. Suggest 3-5 authentic Indian pregnancy-friendly recipes that can be made using these purchased ingredients in ${state}.
 5. Provide a summary of how this grocery purchase supports the mother's daily nutritional goals in ${trimester}.
 
 Return a structured JSON strictly conforming to this schema:
@@ -1522,14 +1575,17 @@ app.post('/api/analyze-report', async (req, res) => {
   try {
     const { reportName, reportType, hospitalName, doctorName, reportDate, notes, image, profile } = req.body;
     
+    const stageCtx = resolveServerPregnancyContext(profile);
+
     // Construct the prompt
     let prompt = `
 You are an expert obstetrician and maternal fetal medicine specialist.
 Analyze the following clinical report details and provide a structured medical summary with actionable advice for a pregnant mother.
 
 Clinical Profile of Mother:
-- Weeks Pregnant: ${profile?.weeksPregnant || 'Unknown'}
-- Diet preference: ${profile?.diet || 'Vegetarian'}
+- Pregnancy Stage: ${stageCtx.gestationLabel}
+- Daily Reference Targets: ${stageCtx.targetSummary}
+- Diet preference: ${profile?.diet || profile?.dietPreference || 'Vegetarian'}
 - Existing deficiencies: ${profile?.deficiencies?.join(', ') || 'None'}
 - Existing allergies: ${profile?.allergies?.join(', ') || 'None'}
 

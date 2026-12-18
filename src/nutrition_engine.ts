@@ -8,6 +8,8 @@
 
 import { FoodItem } from './data';
 import { FOOD_DATABASE_ITEMS } from './foods_db';
+import { calculatePregnancyStage, getTrimesterFromWeek } from './utils/pregnancy_stage';
+import { getAuthoritativeRdaTargets } from './config/icmr_nin_2020_targets';
 
 export interface DetailedNutrients {
   // Macronutrients
@@ -363,50 +365,31 @@ export const MATERNAL_DAILY_TARGETS: Record<keyof DetailedNutrients, number> = O
 // HELPER: GET MATERNAL NUTRITION TARGETS
 // -------------------------------------------------------------
 export function getMaternalNutritionTargets(profile: any): NutritionTargetSet {
-  const weeks = profile?.weeksPregnant || 24;
-  let trimester: '1st Trimester' | '2nd Trimester' | '3rd Trimester' = '2nd Trimester';
-  if (weeks <= 12) trimester = '1st Trimester';
-  else if (weeks > 28) trimester = '3rd Trimester';
+  const stage = calculatePregnancyStage(profile);
+  const weeks = stage.week || (profile?.weeksPregnant > 0 ? profile.weeksPregnant : 0);
+  const trimester = stage.trimester || (weeks > 0 ? getTrimesterFromWeek(weeks) : '2nd Trimester');
 
-  const preWeight = profile?.prePregnancyWeight || 58;
-  const heightM = (profile?.heightCm || 162) / 100;
-  const bmi = preWeight / (heightM * heightM);
+  const authTargets = getAuthoritativeRdaTargets(trimester, {
+    prePregnancyWeightKg: profile?.prePregnancyWeightKg ?? profile?.prePregnancyWeight,
+    currentWeightKg: profile?.currentWeightKg,
+    heightCm: profile?.heightCm,
+    pregnancyType: profile?.pregnancyType,
+    medicalConditions: profile?.medicalConditions || profile?.deficiencies
+  });
 
-  // Trimester calorie and protein adjustments (ICMR-NIN recommendation: +350 kcal in 2nd/3rd trimester, +22.7g protein in 2nd/3rd)
-  let calorieTarget = 2000;
-  let proteinTarget = 65;
-  let ironTarget = 27;
-  let calciumTarget = 1000;
-  let folateTarget = 570;
-
-  if (trimester === '1st Trimester') {
-    calorieTarget = 2050;
-    proteinTarget = 65;
-  } else if (trimester === '2nd Trimester') {
-    calorieTarget = 2350;
-    proteinTarget = 78;
-    calciumTarget = 1200;
-  } else {
-    calorieTarget = 2450;
-    proteinTarget = 82;
-    calciumTarget = 1200;
-  }
-
-  // Adjust for pre-pregnancy BMI if underweight or overweight
-  if (bmi < 18.5) {
-    calorieTarget += 150;
-    proteinTarget += 5;
-  } else if (bmi > 25) {
-    calorieTarget -= 100;
-  }
+  const calorieTarget = authTargets.calories;
+  const proteinTarget = authTargets.protein;
+  let ironTarget = authTargets.iron;
+  let calciumTarget = authTargets.calcium;
+  const folateTarget = authTargets.folate;
 
   // Adjust if specific deficiencies are noted
   const deficiencies = (profile?.deficiencies || []).map((d: string) => d.toLowerCase());
   if (deficiencies.some((d: string) => d.includes('iron') || d.includes('anemia'))) {
-    ironTarget = 30; // Elevated target for anemia support
+    ironTarget = Math.max(ironTarget, 35); // Elevated target for anemia support
   }
   if (deficiencies.some((d: string) => d.includes('calcium'))) {
-    calciumTarget = 1300;
+    calciumTarget = Math.max(calciumTarget, 1300);
   }
 
   const targetsRecord: Record<keyof DetailedNutrients, NutritionTargetItem> = {} as any;

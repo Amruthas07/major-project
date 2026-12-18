@@ -8,6 +8,7 @@ import {
   Flame, Dumbbell, HeartPulse, Droplets, Info, Scale, Plus, CheckCircle2 
 } from 'lucide-react';
 import { LoggedMealRecord, DetailedNutrients, getMaternalNutritionTargets } from '../nutrition_engine';
+import { calculatePregnancyStage } from '../utils/pregnancy_stage';
 
 interface NutritionAnalyticsViewProps {
   loggedMeals: LoggedMealRecord[];
@@ -34,8 +35,9 @@ export const NutritionAnalyticsView: React.FC<NutritionAnalyticsViewProps> = ({
   const calcTarget = targets.calcium?.target ?? 1000;
   const fiberTarget = targets.fiber?.target ?? 35;
 
-  const currentWeek = activeProfile?.pregnancyWeek || 24;
-  const prePregnancyWeight = activeProfile?.weightKg || 58;
+  const stage = useMemo(() => calculatePregnancyStage(activeProfile), [activeProfile]);
+  const currentWeek = stage.week;
+  const prePregnancyWeight = activeProfile?.weightKg || activeProfile?.prePregnancyWeightKg || 58;
   const userHeightCm = activeProfile?.heightCm || 162;
 
   // Initial BMI Calculation
@@ -52,7 +54,7 @@ export const NutritionAnalyticsView: React.FC<NutritionAnalyticsViewProps> = ({
     { week: 24, weightKg: prePregnancyWeight + 6.5 }
   ]);
 
-  const [newLogWeek, setNewLogWeek] = useState<number>(currentWeek);
+  const [newLogWeek, setNewLogWeek] = useState<number>(currentWeek || 1);
   const [newLogWeight, setNewLogWeight] = useState<string>('');
   const [logSuccess, setLogSuccess] = useState<boolean>(false);
 
@@ -87,7 +89,7 @@ export const NutritionAnalyticsView: React.FC<NutritionAnalyticsViewProps> = ({
 
       data.push({
         week: w,
-        actualWeight: matchActual ? matchActual.weightKg : (w === currentWeek ? prePregnancyWeight + 6.5 : undefined),
+        actualWeight: matchActual ? matchActual.weightKg : (currentWeek !== null && w === currentWeek ? prePregnancyWeight + 6.5 : undefined),
         minRecommended: Math.round((prePregnancyWeight + minGain) * 10) / 10,
         maxRecommended: Math.round((prePregnancyWeight + maxGain) * 10) / 10,
         idealTarget: Math.round((prePregnancyWeight + idealGain) * 10) / 10,
@@ -207,7 +209,13 @@ export const NutritionAnalyticsView: React.FC<NutritionAnalyticsViewProps> = ({
             {targetSet.trimester} Target
           </span>
           <span className="text-xs font-bold px-3 py-1.5 bg-emerald-50 text-emerald-700 rounded-xl border border-emerald-100">
-            Week {currentWeek} Active
+            {stage.isPregnancyEnded
+              ? stage.pregnancyStatus === 'delivered'
+                ? 'Delivery Recorded'
+                : 'Tracking Ended'
+              : currentWeek !== null
+              ? `Week ${currentWeek} Active${stage.isOverdue ? ' (Overdue)' : ''}`
+              : 'Set LMP / Due Date'}
           </span>
         </div>
       </div>

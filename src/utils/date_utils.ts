@@ -430,43 +430,60 @@ export function calculateNextUpcomingReminder(
   };
 }
 
+import {
+  calculatePregnancyStage as calcCanonicalStage,
+  getTrimesterFromWeek
+} from './pregnancy_stage';
+
 /**
- * Pregnancy progression calculator.
- * If user has an estimated due date, computes weeks pregnant from due date (280 days gestation).
- * If no due date is provided, uses the saved weeksPregnant from the profile without fabricating a due date.
+ * Pregnancy progression calculator (delegates to shared single source of truth).
+ * Uses doctor-revised due date, LMP, or due date. Never fabricates a default week when dates are absent.
  */
 export function calculatePregnancyProgression(
   savedWeeks: number,
-  dueDateStr?: string
-): { weeksPregnant: number; trimester: PregnancyTrimester; isCalculatedFromDueDate: boolean } {
-  if (dueDateStr) {
-    const due = new Date(dueDateStr);
-    if (!isNaN(due.getTime())) {
-      const now = new Date();
-      // Difference in full days
-      const msDiff = due.getTime() - now.getTime();
-      const daysRemaining = Math.round(msDiff / (1000 * 60 * 60 * 24));
-      // Full gestation = 280 days (40 weeks)
-      const calculatedWeeks = Math.max(1, Math.min(42, Math.floor((280 - daysRemaining) / 7)));
-      const trimester: PregnancyTrimester =
-        calculatedWeeks <= 12 ? '1st Trimester' : calculatedWeeks <= 27 ? '2nd Trimester' : '3rd Trimester';
+  dueDateStr?: string,
+  lmpDateStr?: string,
+  revisedDueDateStr?: string
+): {
+  weeksPregnant: number | null;
+  trimester: PregnancyTrimester | null;
+  isCalculatedFromDueDate: boolean;
+  weeksToDelivery: number | null;
+  isOverdue: boolean;
+} {
+  const stage = calcCanonicalStage({
+    lmpDate: lmpDateStr,
+    dueDate: dueDateStr,
+    revisedDueDate: revisedDueDateStr
+  });
 
-      return {
-        weeksPregnant: calculatedWeeks,
-        trimester,
-        isCalculatedFromDueDate: true
-      };
-    }
+  if (stage.hasStageData && stage.week !== null && stage.trimester !== null) {
+    return {
+      weeksPregnant: stage.week,
+      trimester: stage.trimester,
+      isCalculatedFromDueDate: true,
+      weeksToDelivery: stage.weeksToDelivery,
+      isOverdue: stage.isOverdue
+    };
   }
 
-  const safeWeeks = Math.max(1, Math.min(42, savedWeeks || 20));
-  const trimester: PregnancyTrimester =
-    safeWeeks <= 12 ? '1st Trimester' : safeWeeks <= 27 ? '2nd Trimester' : '3rd Trimester';
+  if (savedWeeks && savedWeeks > 0) {
+    const safeWeeks = Math.max(1, Math.min(45, Math.round(savedWeeks)));
+    return {
+      weeksPregnant: safeWeeks,
+      trimester: getTrimesterFromWeek(safeWeeks),
+      isCalculatedFromDueDate: false,
+      weeksToDelivery: Math.max(0, 40 - safeWeeks),
+      isOverdue: safeWeeks > 40
+    };
+  }
 
   return {
-    weeksPregnant: safeWeeks,
-    trimester,
-    isCalculatedFromDueDate: false
+    weeksPregnant: null,
+    trimester: null,
+    isCalculatedFromDueDate: false,
+    weeksToDelivery: null,
+    isOverdue: false
   };
 }
 

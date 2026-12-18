@@ -15,6 +15,7 @@ import { isMatchingState, normalizeStateName } from '../utils/state_food_filter'
 import { normalizeDietPreference } from '../utils/diet_preference';
 import { checkFoodAllergies } from '../utils/allergy_checker';
 import { getLocalDateString, getLocalTodayDateString } from '../utils/date_utils';
+import { calculatePregnancyStage, getTrimesterFromWeek } from '../utils/pregnancy_stage';
 import { firestoreService, hasRealFirebase } from '../firebase';
 
 export interface MealSlotRecommendation {
@@ -321,7 +322,12 @@ export function getPersonalizedRecommendations(
   const targetState = normalizeStateName(profile.state || location?.state || 'Karnataka') || 'Karnataka';
   const isVeg = normalizeDietPreference(profile.dietPreference) === 'vegetarian';
   const allergies = profile.allergies || [];
-  const trimester = profile.weeksPregnant <= 12 ? '1st Trimester' : profile.weeksPregnant <= 27 ? '2nd Trimester' : '3rd Trimester';
+  const stage = calculatePregnancyStage(profile);
+  const trimester =
+    stage.trimester ||
+    (profile.weeksPregnant && profile.weeksPregnant > 0
+      ? getTrimesterFromWeek(profile.weeksPregnant)
+      : '2nd Trimester');
 
   const hasDiabetes = Boolean(
     profile.medicalConditions?.some(c => c.toLowerCase().includes('diabetes') || c.toLowerCase().includes('sugar') || c.toLowerCase().includes('gdm'))

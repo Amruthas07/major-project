@@ -29,6 +29,12 @@ import { GlobalLocationService } from '../services/global_location_service';
 import { StateData, DistrictData, TalukData, VillageTownData } from '../data/india_geographic_hierarchy';
 import { useLanguage } from '../services/language_service';
 import { normalizeDietPreference } from '../utils/diet_preference';
+import {
+  calculatePregnancyStage,
+  calculateDueDateFromLmp,
+  estimateDatesFromWeek,
+  getTodayLocalIsoDate
+} from '../utils/pregnancy_stage';
 
 interface PregnancyProfileSetupModalProps {
   isOpen: boolean;
@@ -100,14 +106,14 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
   const [heightCm, setHeightCm] = useState<number>(initialProfile?.heightCm || 160);
   const [currentWeightKg, setCurrentWeightKg] = useState<number>(initialProfile?.currentWeightKg || 58.0);
   const [prePregnancyWeightKg, setPrePregnancyWeightKg] = useState<number>(initialProfile?.prePregnancyWeightKg || 52.0);
-  const [pregnancyMonth, setPregnancyMonth] = useState<number>(initialProfile?.pregnancyMonth || 5);
-  const [weeksPregnant, setWeeksPregnant] = useState<number>(initialProfile?.weeksPregnant || 20);
-  const [dueDate, setDueDate] = useState<string>(() => {
-    if (initialProfile?.dueDate) return initialProfile.dueDate;
-    const d = new Date();
-    d.setDate(d.getDate() + 140);
-    return d.toISOString().split('T')[0];
-  });
+  const [lmpDate, setLmpDate] = useState<string>(initialProfile?.lmpDate || '');
+  const [dueDate, setDueDate] = useState<string>(initialProfile?.dueDate || '');
+  const [revisedDueDate, setRevisedDueDate] = useState<string>(initialProfile?.revisedDueDate || '');
+  const [useWeekEstimateHelper, setUseWeekEstimateHelper] = useState<boolean>(false);
+  const [estimatedWeekInput, setEstimatedWeekInput] = useState<number>(
+    initialProfile?.weeksPregnant && initialProfile.weeksPregnant > 0 ? initialProfile.weeksPregnant : 0
+  );
+  const [stagePromptNotice, setStagePromptNotice] = useState<string | null>(null);
 
   // STEP 1 LOCATION (Cascading)
   const allStates: StateData[] = GlobalLocationService.getInstance().getAllStates();
@@ -199,9 +205,12 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       if (initialProfile.heightCm) setHeightCm(initialProfile.heightCm);
       if (initialProfile.currentWeightKg) setCurrentWeightKg(initialProfile.currentWeightKg);
       if (initialProfile.prePregnancyWeightKg) setPrePregnancyWeightKg(initialProfile.prePregnancyWeightKg);
-      if (initialProfile.pregnancyMonth) setPregnancyMonth(initialProfile.pregnancyMonth);
-      if (initialProfile.weeksPregnant) setWeeksPregnant(initialProfile.weeksPregnant);
-      if (initialProfile.dueDate) setDueDate(initialProfile.dueDate);
+      if (initialProfile.lmpDate !== undefined) setLmpDate(initialProfile.lmpDate || '');
+      if (initialProfile.dueDate !== undefined) setDueDate(initialProfile.dueDate || '');
+      if (initialProfile.revisedDueDate !== undefined) setRevisedDueDate(initialProfile.revisedDueDate || '');
+      if (initialProfile.weeksPregnant && initialProfile.weeksPregnant > 0) {
+        setEstimatedWeekInput(initialProfile.weeksPregnant);
+      }
       if (initialProfile.state) setSelectedState(initialProfile.state);
       if (initialProfile.district) setSelectedDistrict(initialProfile.district);
       if (initialProfile.taluk) setSelectedTaluk(initialProfile.taluk);
@@ -264,22 +273,31 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     }
   }, [selectedState, selectedDistrict, selectedTaluk]);
 
-  // Month & Week Sync
-  const handleMonthChange = (m: number) => {
-    setPregnancyMonth(m);
-    const approxWeek = Math.min(40, Math.max(2, (m - 1) * 4 + 2));
-    setWeeksPregnant(approxWeek);
-    const remainingMonths = 9 - m;
-    const targetDate = new Date();
-    targetDate.setDate(targetDate.getDate() + Math.max(14, remainingMonths * 30));
-    setDueDate(targetDate.toISOString().split('T')[0]);
+  const liveStage = calculatePregnancyStage({
+    lmpDate,
+    dueDate,
+    revisedDueDate,
+    pregnancyStatus: initialProfile?.pregnancyStatus || 'active',
+    deliveryDate: initialProfile?.deliveryDate,
+    endedAt: initialProfile?.endedAt
+  });
+
+  const handleLmpDateChange = (newLmp: string) => {
+    setLmpDate(newLmp);
+    setStagePromptNotice(null);
+    if (newLmp && !dueDate) {
+      const edd = calculateDueDateFromLmp(newLmp);
+      if (edd) setDueDate(edd);
+    }
   };
 
-  const handleWeekChange = (w: number) => {
+  const handleApplyEstimatedWeek = (w: number) => {
     const safeW = Math.min(40, Math.max(1, w));
-    setWeeksPregnant(safeW);
-    const m = Math.min(9, Math.max(1, Math.floor((safeW - 1) / 4) + 1));
-    setPregnancyMonth(m);
+    setEstimatedWeekInput(safeW);
+    const est = estimateDatesFromWeek(safeW);
+    setLmpDate(est.lmpDate);
+    setDueDate(est.dueDate);
+    setStagePromptNotice(null);
   };
 
   // GPS Resolution
@@ -418,13 +436,25 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       formattedAddress: `${activeVillage}, ${selectedTaluk ? `${selectedTaluk} Taluk, ` : ''}${selectedDistrict}, ${selectedState} - ${pincode}`
     };
 
+    const computed = calculatePregnancyStage({
+      lmpDate,
+      dueDate,
+      revisedDueDate,
+      pregnancyStatus: initialProfile?.pregnancyStatus || 'active',
+      deliveryDate: initialProfile?.deliveryDate,
+      endedAt: initialProfile?.endedAt
+    });
+
     const finalProfile: UserProfile = {
       ...initialProfile,
       name: fullName.trim() || initialName || 'Mother',
       age: Number(age) || 26,
-      weeksPregnant: Number(weeksPregnant) || 20,
-      pregnancyMonth: Number(pregnancyMonth) || 5,
-      dueDate,
+      lmpDate: lmpDate || computed.effectiveLmpDate || '',
+      dueDate: dueDate || computed.effectiveDueDate || '',
+      revisedDueDate: revisedDueDate || '',
+      pregnancyStatus: initialProfile?.pregnancyStatus || 'active',
+      weeksPregnant: computed.week || 0,
+      pregnancyMonth: computed.pregnancyMonth,
       heightCm: Number(heightCm) || 160,
       currentWeightKg: Number(currentWeightKg) || 58.0,
       prePregnancyWeightKg: Number(prePregnancyWeightKg) || 52.0,
@@ -622,40 +652,113 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                 </div>
               </div>
 
-              {/* Weeks Pregnant & Due Date */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-xs font-bold text-[#523D35]">Current Pregnancy Week</label>
-                    <span className="text-xs font-black text-[#223030] bg-[#E8D9CD] px-2 py-0.5 rounded-md">
-                      Week {weeksPregnant} (Month {pregnancyMonth})
+              {/* Pregnancy Dates: LMP, Expected Due Date & Revised EDD (No Default Assumed) */}
+              <div className="bg-[#E8D9CD]/60 p-4 rounded-2xl border border-[#959D90]/50 space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="text-xs font-extrabold text-[#223030] uppercase tracking-wider flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5 text-[#523D35]" />
+                    <span>Pregnancy Dates (Exact Stage Calculation)</span>
+                  </span>
+                  {liveStage.hasStageData && liveStage.week ? (
+                    <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${
+                      liveStage.isOverdue
+                        ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                        : 'bg-[#223030] text-[#EFEFE9]'
+                    }`}>
+                      Week {liveStage.week} • {liveStage.trimester}
+                      {liveStage.isOverdue ? ' (Overdue — Contact Doctor)' : ` (${liveStage.weeksToDelivery}w left)`}
                     </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+                      LMP or Due Date Required
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[11px] font-bold text-[#523D35] block mb-1">
+                      Last Menstrual Period (LMP)
+                    </label>
+                    <input
+                      type="date"
+                      max={getTodayLocalIsoDate()}
+                      value={lmpDate}
+                      onChange={(e) => handleLmpDateChange(e.target.value)}
+                      className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none"
+                    />
                   </div>
-                  <input
-                    type="range"
-                    min="1"
-                    max="40"
-                    value={weeksPregnant}
-                    onChange={(e) => handleWeekChange(Number(e.target.value))}
-                    className="w-full accent-[#523D35] cursor-pointer"
-                  />
-                  <div className="flex justify-between text-[10px] text-[#959D90] font-bold mt-1">
-                    <span>Week 1</span>
-                    <span>Week 20 (Mid)</span>
-                    <span>Week 40</span>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-[#523D35] block mb-1">
+                      Expected Due Date (EDD)
+                    </label>
+                    <input
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => {
+                        setDueDate(e.target.value);
+                        setStagePromptNotice(null);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-bold text-[#523D35] block mb-1">
+                      Doctor&apos;s Revised EDD (Optional)
+                    </label>
+                    <input
+                      type="date"
+                      value={revisedDueDate}
+                      onChange={(e) => {
+                        setRevisedDueDate(e.target.value);
+                        setStagePromptNotice(null);
+                      }}
+                      className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none"
+                    />
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-xs font-bold text-[#523D35] block mb-1">Expected Delivery Date (EDD)</label>
-                  <input
-                    type="date"
-                    required
-                    value={dueDate}
-                    onChange={(e) => setDueDate(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none"
-                  />
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setUseWeekEstimateHelper((prev) => !prev)}
+                    className="text-[11px] font-bold text-[#523D35] underline hover:text-[#223030] cursor-pointer"
+                  >
+                    {useWeekEstimateHelper
+                      ? 'Hide approximate week helper'
+                      : "Don't know your exact LMP/Due Date? Estimate from current week"}
+                  </button>
+                  {stagePromptNotice && (
+                    <span className="text-[11px] font-bold text-amber-800">{stagePromptNotice}</span>
+                  )}
                 </div>
+
+                {useWeekEstimateHelper && (
+                  <div className="p-3 rounded-xl bg-white border border-[#959D90]/40 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-bold text-[#523D35]">Select Approximate Current Week (1–40)</label>
+                      <span className="text-xs font-black text-[#223030] bg-[#E8D9CD] px-2 py-0.5 rounded-md">
+                        {estimatedWeekInput > 0 ? `Week ${estimatedWeekInput}` : 'Not selected'}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="1"
+                      max="40"
+                      value={estimatedWeekInput > 0 ? estimatedWeekInput : 1}
+                      onChange={(e) => handleApplyEstimatedWeek(Number(e.target.value))}
+                      className="w-full accent-[#523D35] cursor-pointer"
+                    />
+                    <div className="flex justify-between text-[10px] text-[#959D90] font-bold">
+                      <span>Week 1 (T1)</span>
+                      <span>Week 14 (T2)</span>
+                      <span>Week 28 (T3)</span>
+                      <span>Week 40</span>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Geographic Cascading Location */}

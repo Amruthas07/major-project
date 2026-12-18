@@ -23,6 +23,11 @@ import { useLanguage } from '../services/language_service';
 import { getFirebaseErrorMessage } from '../firebase';
 import { Maternal3DArt } from './Maternal3DArt';
 import { ExpectantMotherArt } from './ExpectantMotherArt';
+import {
+  calculatePregnancyStage,
+  calculateDueDateFromLmp,
+  getTodayLocalIsoDate
+} from '../utils/pregnancy_stage';
 
 interface AuthModalProps {
   isOpen: boolean;
@@ -57,8 +62,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [showRegPassword, setShowRegPassword] = useState(false);
   const [showRegConfirmPassword, setShowRegConfirmPassword] = useState(false);
 
-  // [Pregnancy & Regional Profile]
-  const [regPregnancyMonth, setRegPregnancyMonth] = useState<number>(6);
+  // [Pregnancy & Regional Profile] (Optional dates on signup — never assume a default week)
+  const [regLmpDate, setRegLmpDate] = useState<string>('');
+  const [regDueDate, setRegDueDate] = useState<string>('');
   const [regState, setRegState] = useState<string>('Karnataka');
   const [regDietPreference, setRegDietPreference] = useState<'Vegetarian' | 'Non-Vegetarian'>('Vegetarian');
 
@@ -184,13 +190,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       return;
     }
 
-    // 5. Regional & Pregnancy Profile validation
+    // 5. Regional Profile validation
     if (!regState) {
       setErrorMsg('Please select your Indian State.');
-      return;
-    }
-    if (!regPregnancyMonth || regPregnancyMonth < 1 || regPregnancyMonth > 9) {
-      setErrorMsg('Please select your current pregnancy month (1 to 9).');
       return;
     }
 
@@ -202,11 +204,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
     setIsLoading(true);
     try {
+      const stageFromDates = calculatePregnancyStage({
+        lmpDate: regLmpDate,
+        dueDate: regDueDate
+      });
       const res = await authService.firebaseSignUp({
         fullName: trimmedName,
         email: trimmedEmail,
         password: regPassword,
-        pregnancyMonth: regPregnancyMonth,
+        lmpDate: stageFromDates.effectiveLmpDate || regLmpDate || undefined,
+        dueDate: stageFromDates.effectiveDueDate || regDueDate || undefined,
+        pregnancyMonth: stageFromDates.pregnancyMonth,
         state: regState,
         dietPreference: regDietPreference
       });
@@ -220,7 +228,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setSuccessMsg(`Account created successfully! Welcome, ${trimmedName}. Loading your dashboard...`);
       setTimeout(() => {
         setIsLoading(false);
-        onAuthSuccess(res.user!, false);
+        onAuthSuccess(res.user!, !stageFromDates.hasStageData);
       }, 350);
     } catch (err: any) {
       setIsLoading(false);
@@ -240,12 +248,16 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setIsGoogleLoading(true);
 
     try {
+      const stageFromDates = calculatePregnancyStage({
+        lmpDate: regLmpDate,
+        dueDate: regDueDate
+      });
       const signInOptions = options?.preserveRegistrationFields
         ? {
             state: regState,
             dietPreference: regDietPreference,
-            pregnancyMonth: regPregnancyMonth,
-            weeksPregnant: Math.min(36, regPregnancyMonth * 4)
+            lmpDate: stageFromDates.effectiveLmpDate || regLmpDate || undefined,
+            dueDate: stageFromDates.effectiveDueDate || regDueDate || undefined
           }
         : undefined;
 
@@ -349,14 +361,26 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }, 200);
   };
 
-  // Trimester badge helper
-  const getTrimesterBadge = (month: number) => {
-    if (month <= 3) return { text: '1st Trimester (Weeks 1-12)', color: 'bg-emerald-100 text-emerald-800 border-emerald-300' };
-    if (month <= 6) return { text: '2nd Trimester (Weeks 13-27)', color: 'bg-amber-100 text-amber-800 border-amber-300' };
-    return { text: '3rd Trimester (Weeks 28-40)', color: 'bg-indigo-100 text-indigo-800 border-indigo-300' };
-  };
-
-  const trimesterBadge = getTrimesterBadge(regPregnancyMonth);
+  // Canonical Trimester badge derived live from optional signup dates
+  const signupStage = calculatePregnancyStage({ lmpDate: regLmpDate, dueDate: regDueDate });
+  const trimesterBadge = (() => {
+    if (!signupStage.hasStageData || !signupStage.trimester) {
+      return {
+        text: 'Ask LMP / Due Date in next step',
+        color: 'bg-[#E8D9CD] text-[#523D35] border-[#959D90]/40'
+      };
+    }
+    if (signupStage.trimester === '1st Trimester') {
+      return { text: `Week ${signupStage.week} • 1st Trimester (Weeks 1–13)`, color: 'bg-emerald-100 text-emerald-800 border-emerald-300' };
+    }
+    if (signupStage.trimester === '2nd Trimester') {
+      return { text: `Week ${signupStage.week} • 2nd Trimester (Weeks 14–27)`, color: 'bg-amber-100 text-amber-800 border-amber-300' };
+    }
+    return {
+      text: `Week ${signupStage.week} • ${signupStage.isOverdue ? 'Overdue — Contact Doctor' : '3rd Trimester (Weeks 28–40)'}`,
+      color: signupStage.isOverdue ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-indigo-100 text-indigo-800 border-indigo-300'
+    };
+  })();
 
   return (
     <div className="fixed inset-0 z-50 bg-[#223030]/65 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
@@ -816,26 +840,37 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </span>
                   </div>
 
-                  {/* Pregnancy Month Selector (1 to 9) */}
-                  <div className="mb-3">
-                    <label className="block text-xs font-medium text-[#223030] mb-1.5">
-                      Current Pregnancy Month: <strong className="text-[#523D35]">Month {regPregnancyMonth}</strong> <span className="text-rose-600">*</span>
-                    </label>
-                    <div className="grid grid-cols-9 gap-1">
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => setRegPregnancyMonth(m)}
-                          className={`py-1.5 text-xs font-bold rounded-lg border transition cursor-pointer text-center ${
-                            regPregnancyMonth === m
-                              ? 'bg-[#223030] text-[#EFEFE9] border-[#223030] shadow-xs'
-                              : 'bg-white text-[#523D35] border-[#959D90]/40 hover:bg-[#E8D9CD]'
-                          }`}
-                        >
-                          {m}
-                        </button>
-                      ))}
+                  {/* Optional LMP or Expected Due Date (never assumes a default week) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                    <div>
+                      <label className="block text-xs font-medium text-[#223030] mb-1">
+                        Last Menstrual Period (LMP) <span className="text-[10px] text-[#959D90]">(optional)</span>
+                      </label>
+                      <input
+                        type="date"
+                        max={getTodayLocalIsoDate()}
+                        value={regLmpDate}
+                        onChange={(e) => {
+                          const lmp = e.target.value;
+                          setRegLmpDate(lmp);
+                          if (lmp && !regDueDate) {
+                            const edd = calculateDueDateFromLmp(lmp);
+                            if (edd) setRegDueDate(edd);
+                          }
+                        }}
+                        className="w-full px-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] focus:border-[#523D35] focus:outline-none shadow-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-[#223030] mb-1">
+                        Expected Due Date <span className="text-[10px] text-[#959D90]">(optional)</span>
+                      </label>
+                      <input
+                        type="date"
+                        value={regDueDate}
+                        onChange={(e) => setRegDueDate(e.target.value)}
+                        className="w-full px-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] focus:border-[#523D35] focus:outline-none shadow-xs"
+                      />
                     </div>
                   </div>
 

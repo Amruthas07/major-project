@@ -23,6 +23,7 @@ import { useLanguage } from '../services/language_service';
 import { voiceService } from '../services/voice_service';
 import { Maternal3DArt } from './Maternal3DArt';
 import { AiNutritionInsightsCard } from './charts';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
 
 
 interface ChatMessage {
@@ -55,21 +56,23 @@ export const AiAssistantChatbot: React.FC = () => {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const weeks = userProfile?.weeksPregnant || 24;
-  const month = userProfile?.pregnancyMonth || Math.min(9, Math.max(1, Math.floor((weeks - 1) / 4) + 1));
-  const rawTrimester = weeks <= 12 ? '1st Trimester' : weeks <= 28 ? '2nd Trimester' : '3rd Trimester';
+  const stage = usePregnancyStage(userProfile);
+  const weeks = stage.week;
+  const month = stage.pregnancyMonth;
   const state = userProfile?.state || globalLocation?.state || 'Karnataka';
   const diet = userProfile?.dietPreference || 'Vegetarian';
 
-  const getLocalizedTrimester = (w: number, lang: string) => {
-    const num = w <= 12 ? '1' : w <= 28 ? '2' : '3';
+  const getLocalizedTrimester = (num: 1 | 2 | 3 | null, lang: string) => {
+    if (!num) {
+      return t('stage.missing_badge', 'Set LMP / Due Date');
+    }
     switch (lang) {
       case 'kn': return `${num}ನೇ ತ್ರೈಮಾಸಿಕ`;
       case 'hi': return `${num}री तिमाही`;
       case 'ta': return `${num}-ஆம் முப்பருவம்`;
       case 'te': return `${num}వ త్రైమాసికం`;
       case 'ml': return `${num}-ാം ത്രൈമാസികം`;
-      default: return w <= 12 ? '1st Trimester' : w <= 28 ? '2nd Trimester' : '3rd Trimester';
+      default: return num === 1 ? '1st Trimester' : num === 2 ? '2nd Trimester' : '3rd Trimester';
     }
   };
 
@@ -86,7 +89,8 @@ export const AiAssistantChatbot: React.FC = () => {
     return s;
   };
 
-  const getLocalizedMonth = (m: number, lang: string) => {
+  const getLocalizedMonth = (m: number | null, lang: string) => {
+    if (!m) return t('stage.notSet', 'Dates Needed');
     switch (lang) {
       case 'kn': return `${m}ನೇ ತಿಂಗಳು`;
       case 'hi': return `${m}वाँ महीना`;
@@ -97,9 +101,15 @@ export const AiAssistantChatbot: React.FC = () => {
     }
   };
 
-  const trimester = getLocalizedTrimester(weeks, currentLanguageCode);
+  const trimester = stage.isPregnancyEnded
+    ? (stage.pregnancyStatus === 'delivered'
+        ? t('stage.delivered_badge', 'Delivery Recorded')
+        : t('stage.ended_badge', 'Tracking Ended'))
+    : getLocalizedTrimester(stage.trimesterNumber, currentLanguageCode);
   const localizedState = getLocalizedState(state, currentLanguageCode);
-  const localizedMonth = getLocalizedMonth(month, currentLanguageCode);
+  const localizedMonth = stage.isPregnancyEnded
+    ? t('stage.remindersOff', 'Reminders off')
+    : getLocalizedMonth(month, currentLanguageCode);
 
   const chatStorageKey = currentUser?.id
     ? `pregnutri_ai_chat_history_${currentUser.id}`
@@ -107,10 +117,30 @@ export const AiAssistantChatbot: React.FC = () => {
 
   const effectiveName = userProfile?.name || currentUser?.name || '';
 
-  // Initial greeting tailored to language
+  // Initial greeting tailored to language & live stage
   const getInitialGreeting = (lang: string, name?: string) => {
     const rawName = name || effectiveName;
     const displayName = rawName ? ` ${rawName.split(' ')[0]}` : '';
+
+    if (stage.isPregnancyEnded) {
+      return `Hello${displayName}! Pregnancy tracking is currently marked as ${stage.pregnancyStatus === 'delivered' ? 'delivered' : 'ended'}. You can still ask me about regional Indian maternal nutrition and wholesome family recipes.`;
+    }
+
+    if (!stage.hasStageData || !weeks || !month) {
+      switch (lang) {
+        case 'hi':
+          return `नमस्ते${displayName || ' माँ'}! मैं आपकी प्रेगन्यूट्री एआई मातृत्व पोषण सहायक हूँ। सटीक सप्ताह और तिमाही लक्ष्यों के लिए कृपया प्रोफ़ाइल में अपनी एलएमपी (LMP) या प्रसव तिथि दर्ज करें।`;
+        case 'kn':
+          return `ನಮಸ್ಕಾರ${displayName || ' ಅಮ್ಮಾ'}! ನಾನು ನಿಮ್ಮ ಪ್ರೆಗ್ನ್ಯೂಟ್ರಿ ಎಐ ಪೌಷ್ಟಿಕಾಂಶ ಸಹಾಯಕ. ನಿಖರವಾದ ಗರ್ಭಾವಸ್ಥೆಯ ವಾರ ಮತ್ತು ಪೋಷಕಾಂಶ ಗುರಿಗಳಿಗಾಗಿ ದಯವಿಟ್ಟು ನಿಮ್ಮ LMP ಅಥವಾ ನಿರೀಕ್ಷಿತ ಪ್ರಸವ ದಿನಾಂಕವನ್ನು ನಮೂದಿಸಿ.`;
+        default:
+          return `Hello${displayName}! I am PregNutri AI. Please add your Last Menstrual Period (LMP) or expected due date in your profile so I can calculate your exact pregnancy week and nutrition targets.`;
+      }
+    }
+
+    const overdueNote = stage.isOverdue
+      ? ' Note: You are currently past 40 weeks — please contact your doctor promptly.'
+      : '';
+
     switch (lang) {
       case 'hi':
         return `नमस्ते${displayName || ' माँ'}! मैं आपकी प्रेगन्यूट्री एआई मातृत्व पोषण सहायक हूँ। आप वर्तमान में ${month}वें महीने (${weeks}वें सप्ताह, ${trimester}) में हैं। आप पोषण, सुरक्षित खाद्य पदार्थ, स्थानीय व्यंजनों या सरकारी योजनाओं के बारे में मुझसे कुछ भी पूछ सकती हैं।`;
@@ -123,9 +153,7 @@ export const AiAssistantChatbot: React.FC = () => {
       case 'ml':
         return `നമസ്കാരം${displayName || ' അമ്മേ'}! ഞാൻ നിങ്ങളുടെ പ്രെഗ്ന്യൂട്രി എഐ പോഷകാഹാര സഹായിയാണ്. നിങ്ങൾ ഇപ്പോൾ ${month}-ാം മാസം (${weeks}-ാം ആഴ്ച, ${trimester}) ഗർഭാവസ്ഥയിലാണ്. ഭക്ഷണത്തെക്കുറിച്ചും ആരോഗ്യത്തെക്കുറിച്ചും സംശയങ്ങൾ ചോദിക്കാം.`;
       default:
-        return displayName
-          ? `Hello${displayName}! I am PregNutri AI, your clinical maternal nutrition companion. You are currently in Month ${month} (Week ${weeks}, ${trimester}). How can I support your nutritional health and traditional meal choices today?`
-          : `Welcome! I am PregNutri AI, your clinical maternal nutrition companion. You are currently in Month ${month} (Week ${weeks}, ${trimester}). How can I support your nutritional health and traditional meal choices today?`;
+        return `${displayName ? `Hello${displayName}!` : 'Welcome!'} I am PregNutri AI, your clinical maternal nutrition companion. You are currently in Month ${month} (Week ${weeks}, ${trimester}).${overdueNote} How can I support your nutritional health and traditional meal choices today?`;
     }
   };
 
@@ -166,7 +194,7 @@ export const AiAssistantChatbot: React.FC = () => {
     ]);
   }, [currentUser?.id]);
 
-  // Update greeting when language changes if only 1 message exists
+  // Update greeting when language or calculated pregnancy stage changes if only welcome message exists
   useEffect(() => {
     if (messages.length <= 1) {
       setMessages([
@@ -178,7 +206,7 @@ export const AiAssistantChatbot: React.FC = () => {
         }
       ]);
     }
-  }, [currentLanguageCode, effectiveName]);
+  }, [currentLanguageCode, effectiveName, stage.week, stage.trimester, stage.needsDateInput, stage.isPregnancyEnded]);
 
   useEffect(() => {
     try {
@@ -200,45 +228,47 @@ export const AiAssistantChatbot: React.FC = () => {
 
   // Suggested quick queries based on language & trimester
   const getQuickPrompts = (lang: string) => {
+    const monthNum = month || 1;
+    const hasStage = Boolean(month && stage.hasStageData);
     switch (lang) {
       case 'hi':
         return [
-          `महीने ${month} में मुझे क्या खाना चाहिए?`,
+          hasStage ? `महीने ${monthNum} में मुझे क्या खाना चाहिए?` : `गर्भावस्था में संतुलित आहार क्या है?`,
           `${state} के आयरन युक्त पारंपरिक व्यंजन`,
           `क्या गर्भावस्था में पपीता खाना सुरक्षित है?`,
           `${state} में गर्भवती महिलाओं के लिए सरकारी योजनाएं`
         ];
       case 'kn':
         return [
-          `${month}ನೇ ತಿಂಗಳಲ್ಲಿ ಯಾವ ಆಹಾರ ಉತ್ತಮ?`,
+          hasStage ? `${monthNum}ನೇ ತಿಂಗಳಲ್ಲಿ ಯಾವ ಆಹಾರ ಉತ್ತಮ?` : `ಗರ್ಭಾವಸ್ಥೆಯಲ್ಲಿ ಯಾವ ಆಹಾರ ಉತ್ತಮ?`,
           `${state}ದ ರಾಗಿ ಮತ್ತು ಕಾಳುಗಳ ಪೌಷ್ಟಿಕಾಂಶ`,
           `ಗರ್ಭಾವಸ್ಥೆಯಲ್ಲಿ ಪಪ್ಪಾಯಿ ತಿನ್ನಬಹುದೇ?`,
           `${state}ದಲ್ಲಿ ತಾಯಂದಿರಿಗೆ ಸಿಗುವ ಸರ್ಕಾರಿ ಸೌಲಭ್ಯಗಳು`
         ];
       case 'ta':
         return [
-          `மாதம் ${month}-ல் என்ன சாப்பிட வேண்டும்?`,
+          hasStage ? `மாதம் ${monthNum}-ல் என்ன சாப்பிட வேண்டும்?` : `கர்ப்ப காலத்தில் என்ன சாப்பிட வேண்டும்?`,
           `${state} பாரம்பரிய இரும்புச்சத்து உணவுகள்`,
           `பப்பாளி கர்ப்ப காலத்தில் பாதுகாப்பானதா?`,
           `${state} அரசு நலத்திட்டங்கள்`
         ];
       case 'te':
         return [
-          `నెల ${month}లో ఎలాంటి ఆహారం తీసుకోవాలి?`,
+          hasStage ? `నెల ${monthNum}లో ఎలాంటి ఆహారం తీసుకోవాలి?` : `గర్భధారణలో ఎలాంటి ఆహారం తీసుకోవాలి?`,
           `${state} సంప్రదాయ పోషకాహారాలు`,
           `గర్భధారణలో బొప్పాయి తినవచ్చా?`,
           `${state} ప్రభుత్వ ప్రసూతి పథకాలు`
         ];
       case 'ml':
         return [
-          `${month}-ാം മാസത്തിൽ എന്ത് കഴിക്കണം?`,
+          hasStage ? `${monthNum}-ാം മാസത്തിൽ എന്ത് കഴിക്കണം?` : `ഗർഭകാലത്ത് എന്ത് കഴിക്കണം?`,
           `${state}-ലെ പരമ്പരാഗത പോഷകാഹാരങ്ങൾ`,
           `ഗർഭകാലത്ത് പപ്പായ കഴിക്കുന്നത് സുരക്ഷിതമാണോ?`,
           `${state} മാതൃ ക്ഷേമ പദ്ധതികൾ`
         ];
       default:
         return [
-          `What should I eat in Month ${month}?`,
+          hasStage ? `What should I eat in Week ${weeks}?` : `What foods are essential during pregnancy?`,
           `Iron & Calcium traditional foods in ${state}`,
           `Are papayas and pineapples safe in pregnancy?`,
           `Maternity welfare schemes available in ${state}`
@@ -270,8 +300,12 @@ export const AiAssistantChatbot: React.FC = () => {
           language: currentLanguageCode,
           profile: {
             ...userProfile,
-            weeksPregnant: weeks,
-            pregnancyMonth: month,
+            weeksPregnant: weeks ?? undefined,
+            pregnancyMonth: month ?? undefined,
+            lmpDate: userProfile?.lmpDate,
+            dueDate: userProfile?.dueDate,
+            revisedDueDate: userProfile?.revisedDueDate,
+            pregnancyStatus: userProfile?.pregnancyStatus,
             dietPreference: diet,
             heightCm: userProfile.heightCm || 162,
             currentWeightKg: userProfile.currentWeightKg || 60,
@@ -306,14 +340,17 @@ export const AiAssistantChatbot: React.FC = () => {
       }
     } catch (err) {
       console.warn('Chat API error, providing verified maternal nutrition response', err);
+      const waterL = ((trimesterRdaTargets?.waterMl || 2500) / 1000).toFixed(1);
       const fallbackMessage: ChatMessage = {
         id: `assistant-${Date.now()}`,
         sender: 'assistant',
-        text: currentLanguageCode === 'hi'
-          ? `आईसीएमआर-एनआईएन पोषण दिशानिर्देशों के अनुसार, ${trimester} के दौरान भरपूर आयरन (पालक, दाल), कैल्शियम (रागी, दूध, दही), और पर्याप्त पानी (2.5-3 लीटर) का सेवन करें। किसी भी असुविधा में डॉक्टर से संपर्क करें।`
-          : currentLanguageCode === 'kn'
-          ? `ಐಸಿಎಂಆರ್ ಮಾರ್ಗಸೂಚಿಗಳಂತೆ ${trimester} ಸಮಯದಲ್ಲಿ ಸಾಕಷ್ಟು ಕಬ್ಬಿಣಾಂಶ (ಪಾಲಕ್, ಬೇಳೆ), ಕ್ಯಾಲ್ಸಿಯಂ (ರಾಗಿ ಮುದ್ದೆ, ಹಾಲು) ಮತ್ತು ದಿನಕ್ಕೆ 2.5-3 ಲೀಟರ್ ನೀರು ಸೇವಿಸಿ.`
-          : `For ${trimester}, ensure daily intake of iron (greens, lentils, dates), calcium (ragi/dairy), protein, and 2.5–3L clean water. Always verify with your obstetrician.`,
+        text: stage.hasStageData && trimesterRdaTargets
+          ? (currentLanguageCode === 'hi'
+              ? `आईसीएमआर-एनआईएन 2020 दिशानिर्देशों के अनुसार, ${trimester} (सप्ताह ${weeks}) में दैनिक लक्ष्य ${trimesterRdaTargets.calories} कैलोरी, ${trimesterRdaTargets.protein}g प्रोटीन, ${trimesterRdaTargets.iron}mg आयरन, ${trimesterRdaTargets.calcium}mg कैल्शियम और ${waterL} लीटर पानी है।`
+              : currentLanguageCode === 'kn'
+              ? `ಐಸಿಎಂಆರ್-ಎನ್‌ಐಎನ್ 2020 ಮಾರ್ಗಸೂಚಿಗಳಂತೆ ${trimester} (ವಾರ ${weeks}) ನಲ್ಲಿ ದೈನಂದಿನ ಗುರಿ ${trimesterRdaTargets.calories} ಕ್ಯಾಲೋರಿ, ${trimesterRdaTargets.protein}g ಪ್ರೋಟೀನ್, ${trimesterRdaTargets.iron}mg ಕಬ್ಬಿಣಾಂಶ, ${trimesterRdaTargets.calcium}mg ಕ್ಯಾಲ್ಸಿಯಂ ಮತ್ತು ${waterL} ಲೀಟರ್ ನೀರು.`
+              : `For ${trimester} (Week ${weeks}), your ICMR-NIN 2020 daily targets are ${trimesterRdaTargets.calories} kcal, ${trimesterRdaTargets.protein}g protein, ${trimesterRdaTargets.iron}mg iron, ${trimesterRdaTargets.calcium}mg calcium, and ${waterL}L water.${stage.isOverdue ? ' Since you are past 40 weeks, please contact your doctor promptly.' : ''}`)
+          : `Always verify with your obstetrician. Please add your LMP or due date in your Profile so PregNutri AI can provide exact trimester nutrition targets.`,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
       setMessages((prev) => [...prev, fallbackMessage]);

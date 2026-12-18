@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { NavTabId } from './MainNavigation';
 import { DualFoodName, DualText, useLanguage } from '../services/language_service';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
 
 interface LocationMaternalNutritionSectionProps {
   profile?: UserProfile;
@@ -44,6 +45,8 @@ export const LocationMaternalNutritionSection: React.FC<LocationMaternalNutritio
   const profile = propProfile || ctxProfile;
   const globalLocation = propLocation || ctxLocation;
   const handleSelectTab = propSelectTab || setActiveTab;
+  const stage = usePregnancyStage(profile);
+  const { t } = useLanguage();
 
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
 
@@ -79,7 +82,13 @@ export const LocationMaternalNutritionSection: React.FC<LocationMaternalNutritio
               <span>{globalLocation.village || globalLocation.city}, {globalLocation.district || ''} ({globalLocation.state})</span>
             </span>
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-[#E8D9CD] text-[#223030]">
-              {selectedTrimester} • Week {profile.weeksPregnant}
+              {stage.isPregnancyEnded
+                ? stage.pregnancyStatus === 'delivered'
+                  ? t('stage.delivered_badge', 'Delivery Recorded')
+                  : t('stage.ended_badge', 'Tracking Ended')
+                : stage.needsDateInput
+                ? t('stage.missing_badge', 'Set LMP / Due Date')
+                : `${stage.trimester} • ${t('common.week', 'Week')} ${stage.week}${stage.isOverdue ? ` (${t('stage.overdueShort', 'Overdue')})` : ''}`}
             </span>
           </div>
           <h2 className="text-xl sm:text-2xl font-black text-[#223030] tracking-tight">

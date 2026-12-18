@@ -42,7 +42,13 @@ export interface UserProfile {
   weeksPregnant: number;
   pregnancyMonth?: number; // 1 to 9
   photoURL?: string;
-  dueDate: string;
+  lmpDate?: string; // ISO YYYY-MM-DD (Last Menstrual Period)
+  dueDate: string; // ISO YYYY-MM-DD
+  revisedDueDate?: string; // ISO YYYY-MM-DD (Doctor-revised EDD takes highest precedence)
+  pregnancyStatus?: 'active' | 'delivered' | 'ended';
+  deliveryDate?: string; // ISO YYYY-MM-DD
+  endedAt?: string; // ISO timestamp
+  lastAcknowledgedTrimester?: PregnancyTrimester;
   prePregnancyWeightKg: number; // in kg
   currentWeightKg: number; // in kg
   heightCm: number; // in cm

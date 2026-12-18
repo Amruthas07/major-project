@@ -51,6 +51,9 @@ import {
   WeeklyNutritionBarChart
 } from './charts';
 import { WeeklyNutritionDetailsView } from './Dashboard/WeeklyNutritionDetailsView';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { StageAlertBanner } from './StageAlertBanner';
+import { ICMR_NIN_2020_BASE_TARGETS } from '../config/icmr_nin_2020_targets';
 
 
 interface DashboardViewProps {
@@ -80,6 +83,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
   const handleNavigate = onNavigateTab || contextSetActiveTab;
   const handleEditProfile = onOpenProfile || (() => setIsProfileModalOpen(true));
   const { t, currentLanguageCode, isEnglish } = useLanguage();
+  const stage = usePregnancyStage();
+  const activeTrimester = stage.trimester || selectedTrimester;
+  const stageTargetSpec = ICMR_NIN_2020_BASE_TARGETS[activeTrimester];
 
   // Interactive Weekly Nutrition Details View state
   const [isWeeklyDetailsOpen, setIsWeeklyDetailsOpen] = useState<boolean>(false);
@@ -157,38 +163,65 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
   return (
     <div className="space-y-6 animate-in fade-in duration-300 max-w-7xl mx-auto">
       {/* ======================================================== */}
-      {/* 1. WELCOME HEADER (Natural Maternal Hero Scene)         */}
+      {/* 1. WELCOME HEADER (Full-Width Maternal Hero Scene)       */}
       {/* ======================================================== */}
-      <div className="bg-gradient-to-br from-[#F5F8F6] via-[#EEF5F2] to-[#E5ECE9] border border-[#959D90]/35 rounded-3xl p-5 sm:p-7 text-[#223030] shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative overflow-hidden">
-        <div className="space-y-3 max-w-xl relative z-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#2E4A43] text-[#F4F8F6] text-xs font-semibold shadow-xs">
-            <Sparkles className="w-3.5 h-3.5 text-[#A3C9BE]" />
-            <span>
-              {t('common.week', 'Week')} {userProfile.weeksPregnant} • {t(selectedTrimester === '1st Trimester' ? 'trimester.1st' : selectedTrimester === '2nd Trimester' ? 'trimester.2nd' : 'trimester.3rd', selectedTrimester)} • {formatLocalizedWeekday(selectedDay, currentLanguageCode, false)}
+      <div className="relative overflow-hidden rounded-[24px] bg-[#F2F0DF] border border-[#959D90]/35 shadow-sm flex flex-col md:flex-row md:items-center md:h-[352px] text-[#223030]">
+        {/* Mobile: Photo on top (~200px); Desktop: Right-aligned background cover keeping face & belly visible */}
+        <div className="relative w-full h-[200px] overflow-hidden shrink-0 md:absolute md:inset-y-0 md:right-0 md:w-[68%] lg:w-[65%] md:h-full">
+          <img
+            src="/assets/aistudio/_CCDCC782-6B9F-4E90-850A-61C08BC7F7B4__89bd6e92.png"
+            alt="PregNutri AI - Expectant Mother Maternal Nutrition Journey"
+            className="w-full h-full object-cover object-[right_center] scale-[1.03] md:scale-100"
+            loading="eager"
+          />
+        </div>
+
+        {/* Desktop: Soft cream gradient behind text (solid on left, transparent by middle) */}
+        <div
+          aria-hidden="true"
+          className="hidden md:block absolute inset-0 pointer-events-none z-[1] bg-[linear-gradient(to_right,#F2F0DF_0%,#F2F0DF_36%,rgba(242,240,223,0.88)_44%,rgba(242,240,223,0)_56%)]"
+        />
+
+        {/* Greeting, badge & description: below photo on mobile; vertically centered within left 45% on desktop */}
+        <div className="relative z-10 w-full p-5 sm:p-6 md:p-0 md:pl-8 md:pr-4 md:py-6 md:w-[45%] md:max-w-[45%] flex flex-col justify-center space-y-2.5 md:space-y-3 bg-[#F2F0DF] md:bg-transparent">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#2E4A43] text-[#F4F8F6] text-[11px] sm:text-xs font-semibold shadow-xs w-fit max-w-full">
+            <Sparkles className="w-3.5 h-3.5 text-[#A3C9BE] shrink-0" />
+            <span className="leading-snug break-words">
+              {stage.isPregnancyEnded ? (
+                <>
+                  {stage.pregnancyStatus === 'delivered'
+                    ? t('stage.delivered_badge', 'Delivery Recorded')
+                    : t('stage.ended_badge', 'Tracking Ended')}{' '}
+                  • {formatLocalizedWeekday(selectedDay, currentLanguageCode, false)}
+                </>
+              ) : !stage.hasStageData || !stage.week ? (
+                <>
+                  {t('stage.missing_badge', 'Set LMP / Due Date')} • {formatLocalizedWeekday(selectedDay, currentLanguageCode, false)}
+                </>
+              ) : stage.isOverdue ? (
+                <>
+                  {t('common.week', 'Week')} {stage.week} • {t('stage.overdue_badge', 'Overdue — Contact Doctor')} • {formatLocalizedWeekday(selectedDay, currentLanguageCode, false)}
+                </>
+              ) : (
+                <>
+                  {t('common.week', 'Week')} {stage.week} • {t(activeTrimester === '1st Trimester' ? 'trimester.1st' : activeTrimester === '2nd Trimester' ? 'trimester.2nd' : 'trimester.3rd', activeTrimester)} • {formatLocalizedWeekday(selectedDay, currentLanguageCode, false)}
+                </>
+              )}
             </span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1F2F2B]">
+          <h1 className="text-xl sm:text-2xl lg:text-[26px] xl:text-[28px] font-extrabold tracking-tight text-[#1F2F2B] leading-tight break-words">
             {greeting}, {userProfile.name ? userProfile.name.split(' ')[0] : 'Mother'} 🙏
           </h1>
 
-          <p className="text-xs sm:text-sm text-[#465A54] max-w-lg leading-relaxed">
+          <p className="text-xs sm:text-sm text-[#465A54] leading-relaxed break-words">
             {t('dashboard.welcomeSubtitle', 'Here is your nutrition summary for today. Track meals, stay hydrated, and reach your maternal wellness goals.')}
           </p>
         </div>
-
-        {/* PregNutri AI Main Hero Banner (Regional Nutrition, Maternal Health, Government Schemes) */}
-        <div className="w-full lg:w-[480px] xl:w-[520px] shrink-0 relative z-10">
-          <div className="relative rounded-2xl overflow-hidden border border-[#959D90]/30 shadow-md bg-white group">
-            <img
-              src="/assets/aistudio/image_d414d922.png"
-              alt="PregNutri AI - South Indian Regional Food Nutrition, Maternal Health, and Government Schemes"
-              className="w-full h-auto object-cover object-[center_49%] aspect-[2.7/1] max-h-[220px] sm:max-h-[250px] transition-transform duration-500 group-hover:scale-[1.01]"
-              loading="eager"
-            />
-          </div>
-        </div>
       </div>
+
+      {/* Stage Alerts: Missing Date Input, Overdue (>40w), Ended/Delivered, or Trimester Change Notice */}
+      <StageAlertBanner onOpenProfileModal={handleEditProfile} />
 
       {/* ======================================================== */}
       {/* 1.5 PREGNANCY & WELLNESS OVERVIEW (3D Cards & Progress)  */}
@@ -206,33 +239,65 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
           </div>
           <div>
             <span className="text-[10px] uppercase tracking-wider font-extrabold text-[#523D35] block">Maternal Journey</span>
-            <span className="text-lg font-black text-[#223030] block">Week {userProfile.weeksPregnant} <span className="text-xs font-normal text-[#959D90]">of 40</span></span>
-            <div className="w-28 sm:w-32 bg-[#E8D9CD] h-2 rounded-full overflow-hidden mt-1.5 border border-[#959D90]/30">
-              <div
-                className="bg-[#523D35] h-full rounded-full transition-all"
-                style={{ width: `${Math.min(100, Math.round((userProfile.weeksPregnant / 40) * 100))}%` }}
-              />
-            </div>
-            <span className="text-[10px] text-[#523D35] font-semibold mt-1 block">
-              {Math.max(0, 40 - userProfile.weeksPregnant)} weeks to delivery
-            </span>
+            {stage.isPregnancyEnded ? (
+              <>
+                <span className="text-base font-black text-[#223030] block">
+                  {stage.pregnancyStatus === 'delivered'
+                    ? t('stage.delivered_badge', 'Delivery Recorded')
+                    : t('stage.ended_badge', 'Tracking Ended')}
+                </span>
+                <span className="text-[11px] text-[#523D35] font-semibold mt-1 block">
+                  {stage.deliveryDate ? `${stage.deliveryDate}` : t('stage.stopped', 'Pregnancy reminders stopped')}
+                </span>
+              </>
+            ) : !stage.hasStageData || !stage.week ? (
+              <>
+                <span className="text-base font-black text-[#223030] block">{t('stage.notSet', 'Dates Needed')}</span>
+                <button
+                  type="button"
+                  onClick={handleEditProfile}
+                  className="mt-1.5 text-[11px] font-bold text-[#523D35] underline hover:text-[#223030] cursor-pointer"
+                >
+                  {t('stage.enter_dates_btn', 'Enter LMP / Due Date')}
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="text-lg font-black text-[#223030] block">
+                  {t('common.week', 'Week')} {stage.week} <span className="text-xs font-normal text-[#959D90]">of 40</span>
+                </span>
+                <div className="w-28 sm:w-32 bg-[#E8D9CD] h-2 rounded-full overflow-hidden mt-1.5 border border-[#959D90]/30">
+                  <div
+                    className={`h-full rounded-full transition-all ${stage.isOverdue ? 'bg-amber-600' : 'bg-[#523D35]'}`}
+                    style={{ width: `${Math.min(100, Math.round((stage.week / 40) * 100))}%` }}
+                  />
+                </div>
+                <span className={`text-[10px] font-semibold mt-1 block ${stage.isOverdue ? 'text-amber-800 font-bold' : 'text-[#523D35]'}`}>
+                  {stage.isOverdue
+                    ? `${stage.overdueDays}d past 40w — Overdue, contact doctor`
+                    : `${stage.weeksToDelivery ?? Math.max(0, 40 - stage.week)} weeks to delivery`}
+                </span>
+              </>
+            )}
           </div>
         </div>
 
         {/* Center: Trimester Clinical & Nutritional Highlights */}
         <div className="md:col-span-5 space-y-1.5 px-1 sm:px-2">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="px-2.5 py-0.5 rounded-full bg-[#523D35] text-[#EFEFE9] text-xs font-extrabold">
-              {selectedTrimester} Focus
+              {stage.hasStageData && !stage.isPregnancyEnded ? `${activeTrimester} Focus` : 'ICMR-NIN 2020 Reference'}
             </span>
             <span className="text-xs font-bold text-[#223030]">ICMR-NIN 2020 Protocol</span>
           </div>
           <p className="text-xs text-[#523D35] leading-relaxed">
-            {selectedTrimester === '1st Trimester'
-              ? 'Focus on Folate (570 µg), hydration, and iron absorption. Neural tube formation active.'
-              : selectedTrimester === '2nd Trimester'
-              ? 'Rapid skeletal & organ growth. Target Calcium (1,000 mg), Iron (27 mg), and +350 kcal energy.'
-              : 'Maximal fetal weight gain and brain development. Ensure rich protein (78 g), DHA, and fluids.'}
+            {stage.isPregnancyEnded
+              ? t('stage.reminders_stopped', 'All pregnancy-specific water, meal, and prenatal reminders are now stopped.')
+              : !stage.hasStageData
+              ? t('stage.missing_desc', 'Enter your LMP, original due date, or doctor-revised due date to calculate your trimester and daily nutrition targets.')
+              : stage.isOverdue
+              ? 'You are past 40 weeks. Please contact your doctor promptly. Maintain 2,550 kcal, 78g protein, 1,200 mg calcium, and 2.7 L hydration until review.'
+              : `${stageTargetSpec.clinicalFocus} Daily targets: ${targetCalories.toLocaleString()} kcal, ${targetProtein}g protein, ${targetCalcium.toLocaleString()} mg calcium, ${targetIron} mg iron, ${stageTargetSpec.folate} µg folate, ${(targetWaterMl / 1000).toFixed(1)} L fluids.`}
           </p>
         </div>
 
@@ -240,7 +305,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
         <div className="md:col-span-3 flex md:flex-col justify-between sm:justify-start gap-2.5">
           <div className="flex-1 bg-white/80 p-2.5 rounded-xl border border-[#959D90]/30 text-xs">
             <span className="text-[10px] font-bold text-[#959D90] uppercase block">Hydration</span>
-            <span className="text-sm font-black text-[#223030]">{(waterIntakeMl / 1000).toFixed(1)} / 3.0 L</span>
+            <span className="text-sm font-black text-[#223030]">{(waterIntakeMl / 1000).toFixed(1)} / {(targetWaterMl / 1000).toFixed(1)} L</span>
           </div>
           <div className="flex-1 bg-white/80 p-2.5 rounded-xl border border-[#959D90]/30 text-xs">
             <span className="text-[10px] font-bold text-[#959D90] uppercase block">Logged Meals</span>
@@ -256,8 +321,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
         {/* Top Charts Row: Pregnancy Donut & Daily Nutrition Donut */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <PregnancyDonutChart
-            currentWeek={userProfile.weeksPregnant || 24}
-            expectedDueDate={userProfile.dueDate}
+            currentWeek={stage.week}
+            expectedDueDate={stage.effectiveDueDate || userProfile.revisedDueDate || userProfile.dueDate}
+            isOverdue={stage.isOverdue}
+            isPregnancyEnded={stage.isPregnancyEnded}
+            pregnancyStatus={stage.pregnancyStatus}
           />
           <DailyNutritionDonutChart
             proteinGrams={dayNutrition.protein}
@@ -266,7 +334,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
             targetCalories={targetCalories}
             targetProteinGrams={targetProtein}
             targetCarbsGrams={targetCarbs}
-            targetFatGrams={50}
+            targetFatGrams={trimesterRdaTargets.fat || stageTargetSpec.fat}
           />
         </div>
 
@@ -312,7 +380,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
             targetCalories={targetCalories}
             targetProtein={targetProtein}
             targetCarbs={targetCarbs}
-            targetFat={50}
+            targetFat={trimesterRdaTargets.fat || stageTargetSpec.fat}
             targetFibre={targetFiber}
           />
         )}
@@ -533,7 +601,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
                 <h2 className="text-base font-bold text-[#223030]">{t('dashboard.recommendedForYou', 'Recommended For You')}</h2>
               </div>
               <p className="text-[11px] text-[#523D35] mt-0.5">
-                {t('dashboard.personalizedFoods', 'Personalized based on your profile:')} {userProfile.dietPreference} • {globalLocation.state || userProfile.state || 'Karnataka'} {t('dashboard.regionalFoods', 'regional foods')} • {selectedTrimester}
+                {t('dashboard.personalizedFoods', 'Personalized based on your profile:')} {userProfile.dietPreference} • {globalLocation.state || userProfile.state || 'Karnataka'} {t('dashboard.regionalFoods', 'regional foods')} • {stage.trimester || activeTrimester}
               </p>
             </div>
 

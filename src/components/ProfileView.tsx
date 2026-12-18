@@ -16,6 +16,7 @@ import {
   Droplets
 } from 'lucide-react';
 import { useLanguage, ALL_INDIAN_LANGUAGES } from '../services/language_service';
+import { getTrimesterFromWeek, getTrimesterNumber } from '../utils/pregnancy_stage';
 
 interface ProfileViewProps {
   userProfile: {
@@ -170,15 +171,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#523D35]">{t('profile.pregnancyWeek', 'Pregnancy Week (1–40)')}</label>
+              <label className="text-xs font-bold text-[#523D35]">{t('profile.pregnancyWeek', 'Pregnancy Week (1–40+)')}</label>
               <input
                 type="number"
                 min="1"
-                max="40"
-                value={profile.pregnancyWeek}
+                max="44"
+                value={profile.pregnancyWeek || ''}
                 onChange={(e) => {
                   const week = Number(e.target.value);
-                  const trim = week <= 12 ? 1 : week <= 27 ? 2 : 3;
+                  const trim = week > 0 ? getTrimesterNumber(getTrimesterFromWeek(week)) : 1;
                   setProfile({ ...profile, pregnancyWeek: week, trimester: trim });
                 }}
                 className="w-full px-4 py-2.5 rounded-xl border border-[#959D90] bg-[#EFEFE9] text-xs font-medium text-[#223030] focus:outline-none focus:ring-2 focus:ring-[#523D35]/20 focus:border-[#523D35] transition-colors"
@@ -193,8 +194,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
                 onChange={(e) => setProfile({ ...profile, trimester: Number(e.target.value) })}
                 className="w-full px-4 py-2.5 rounded-xl border border-[#959D90] bg-[#EFEFE9] text-xs font-medium text-[#223030] focus:outline-none focus:ring-2 focus:ring-[#523D35]/20 focus:border-[#523D35] transition-colors"
               >
-                <option value={1}>{t('profile.trimester1', 'Trimester 1 (Weeks 1–12)')}</option>
-                <option value={2}>{t('profile.trimester2', 'Trimester 2 (Weeks 13–27)')}</option>
+                <option value={1}>{t('profile.trimester1', 'Trimester 1 (Weeks 1–13)')}</option>
+                <option value={2}>{t('profile.trimester2', 'Trimester 2 (Weeks 14–27)')}</option>
                 <option value={3}>{t('profile.trimester3', 'Trimester 3 (Weeks 28–40)')}</option>
               </select>
             </div>
