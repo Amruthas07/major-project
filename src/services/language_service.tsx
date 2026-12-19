@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { getFoodLocalizedSubtitle, COMPREHENSIVE_FOOD_TRANSLATIONS } from './food_translations';
 import { translations as centralTranslations } from '../i18n/translations';
+import { lookupAll21Translation } from '../i18n/all_21_translations';
 
 export interface LanguageOption {
   code: string;
@@ -7736,8 +7737,18 @@ class LanguageServiceImpl {
   // Translation helper with strict fallback to English and regional script fallback
   public t(key: string, fallback: string = key): string {
     const langCode = this.currentLanguageCode || 'en';
+    const all21Match = lookupAll21Translation(langCode, key);
+    if (all21Match) {
+      return all21Match;
+    }
     if (centralTranslations?.[langCode]?.[key]) {
       return centralTranslations[langCode][key];
+    }
+    if (fallback) {
+      const all21FallbackMatch = lookupAll21Translation(langCode, fallback);
+      if (all21FallbackMatch) {
+        return all21FallbackMatch;
+      }
     }
     if (fallback && centralTranslations?.[langCode]?.[fallback]) {
       return centralTranslations[langCode][fallback];

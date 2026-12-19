@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { Calendar, CheckCircle2, Clock, Sparkles, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../../services/language_service';
+import { getIntlLocale } from '../../utils/date_utils';
 
 interface TrimesterTimelineChartProps {
   currentWeek?: number | null;
@@ -19,15 +20,16 @@ export const TrimesterTimelineChart: React.FC<TrimesterTimelineChartProps> = ({
 }) => {
   const { t, currentLanguageCode } = useLanguage();
 
-  const hasWeek = typeof currentWeek === 'number' && currentWeek > 0;
+  const hasWeek = typeof currentWeek === 'number' && currentWeek >= 0;
   const displayWeek = hasWeek ? currentWeek : 0;
-  const clampedWeek = hasWeek ? Math.max(1, Math.min(40, displayWeek)) : 0;
+  const clampedWeek = hasWeek ? Math.max(0, Math.min(40, displayWeek)) : 0;
   const remainingWeeks = hasWeek ? Math.max(0, 40 - displayWeek) : null;
-  const progressPct = hasWeek ? Math.min(100, Math.round((displayWeek / 40) * 100)) : 0;
+  const progressPct = hasWeek ? Math.min(100, Math.round((clampedWeek / 40) * 100)) : 0;
   const overdue = Boolean(isOverdue ?? (hasWeek && displayWeek > 40));
+  const isUrgent = hasWeek && displayWeek >= 41;
 
   // Canonical Trimester Cutoffs:
-  // 1st: 1–13, 2nd: 14–27, 3rd: 28–40+
+  // 1st: 0–13, 2nd: 14–27, 3rd: 28–40+
   const trimesters = useMemo(() => [
     {
       id: 'T1',
@@ -37,7 +39,7 @@ export const TrimesterTimelineChart: React.FC<TrimesterTimelineChartProps> = ({
       startWeek: 1,
       endWeek: 13,
       isCompleted: hasWeek && displayWeek > 13,
-      isCurrent: hasWeek && displayWeek >= 1 && displayWeek <= 13
+      isCurrent: hasWeek && displayWeek >= 0 && displayWeek <= 13
     },
     {
       id: 'T2',
@@ -56,10 +58,10 @@ export const TrimesterTimelineChart: React.FC<TrimesterTimelineChartProps> = ({
       weeks: '28–40',
       startWeek: 28,
       endWeek: 40,
-      isCompleted: hasWeek && displayWeek >= 40 && !overdue,
+      isCompleted: hasWeek && displayWeek >= 40 && !overdue && !isUrgent,
       isCurrent: hasWeek && displayWeek >= 28
     }
-  ], [hasWeek, displayWeek, overdue]);
+  ], [hasWeek, displayWeek, overdue, isUrgent]);
 
   const formattedDueDate = useMemo(() => {
     if (!expectedDueDate) {
@@ -71,7 +73,7 @@ export const TrimesterTimelineChart: React.FC<TrimesterTimelineChartProps> = ({
         : new Date(`${expectedDueDate}T00:00:00`);
       if (!isNaN(parsed.getTime())) {
         return parsed.toLocaleDateString(
-          currentLanguageCode === 'kn' ? 'kn-IN' : currentLanguageCode === 'hi' ? 'hi-IN' : 'en-IN',
+          getIntlLocale(currentLanguageCode),
           { day: 'numeric', month: 'short', year: 'numeric' }
         );
       }
@@ -88,15 +90,25 @@ export const TrimesterTimelineChart: React.FC<TrimesterTimelineChartProps> = ({
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <span className="text-sm font-black text-[#223030]">
-              {hasWeek ? `${t('common.week', 'Week')} ${displayWeek} of 40` : t('stage.missing_badge', 'Pregnancy Stage Not Set')}
+              {hasWeek ? `${t('common.week', 'Week')} ${displayWeek}` : t('stage.missing_badge', 'Pregnancy Stage Not Set')}
             </span>
             {hasWeek && (
               <span className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold border ${
-                overdue
-                  ? 'bg-amber-100 text-amber-900 border-amber-300'
+                isUrgent
+                  ? 'bg-rose-100 text-rose-900 border-rose-300'
+                  : overdue
+                  ? 'bg-[#FBF6EE] text-[#523D35] border-[#BBA58F]'
+                  : displayWeek >= 37
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                   : 'bg-teal-50 text-teal-800 border-teal-200'
               }`}>
-                {overdue ? t('stage.overdue_badge', 'Overdue — Contact Doctor') : `${progressPct}% ${t('common.completed', 'Completed')}`}
+                {isUrgent
+                  ? 'Please contact your doctor/hospital today'
+                  : overdue
+                  ? 'Past due date'
+                  : displayWeek >= 37
+                  ? 'Full term'
+                  : `${progressPct}% ${t('common.completed', 'Completed')}`}
               </span>
             )}
           </div>
@@ -105,15 +117,17 @@ export const TrimesterTimelineChart: React.FC<TrimesterTimelineChartProps> = ({
               ? t('stage.stopped', 'Pregnancy tracking ended')
               : !hasWeek
               ? t('stage.addDates', 'Enter your LMP or Due Date to track trimester progress')
+              : isUrgent
+              ? 'Please contact your doctor/hospital today for post-term monitoring.'
               : overdue
-              ? t('stage.overdue_title', 'You are past 40 weeks — please contact your doctor promptly.')
+              ? 'Stay in touch with your doctor regarding your due date.'
               : `${remainingWeeks} ${t('charts.remainingWeeks', 'weeks remaining')}`}
           </p>
         </div>
 
         <div className="flex items-center gap-2 text-xs font-bold text-[#223030] bg-[#FBF8F5] px-3 py-1.5 rounded-2xl border border-[#BBA58F]/25 self-start sm:self-auto">
-          {overdue ? (
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+          {isUrgent ? (
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
           ) : (
             <Calendar className="w-4 h-4 text-rose-500 shrink-0" />
           )}

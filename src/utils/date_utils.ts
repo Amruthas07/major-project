@@ -525,6 +525,34 @@ export function getDateForDayOfWeekInCurrentWeek(
 /**
  * Formats a date string or Date object in user's selected language using Asia/Kolkata locale rules.
  */
+export const INTL_LOCALE_MAP: Record<string, string> = {
+  en: 'en-IN',
+  hi: 'hi-IN',
+  kn: 'kn-IN',
+  ta: 'ta-IN',
+  te: 'te-IN',
+  ml: 'ml-IN',
+  mr: 'mr-IN',
+  gu: 'gu-IN',
+  bn: 'bn-IN',
+  pa: 'pa-IN',
+  ur: 'ur-IN',
+  or: 'or-IN',
+  as: 'as-IN',
+  bho: 'hi-IN',
+  kok: 'kok-IN',
+  mni: 'bn-IN',
+  ks: 'ur-IN',
+  ne: 'ne-NP',
+  sa: 'sa-IN',
+  mai: 'mai-IN',
+  sat: 'sat-IN'
+};
+
+export function getIntlLocale(langCode: string = 'en'): string {
+  return INTL_LOCALE_MAP[langCode] || 'en-IN';
+}
+
 export function formatLocalizedDate(
   dateInput: Date | string | number,
   langCode: string = 'en',
@@ -534,23 +562,7 @@ export function formatLocalizedDate(
     ? new Date(`${dateInput}T12:00:00+05:30`)
     : new Date(dateInput);
 
-  const localeMap: Record<string, string> = {
-    en: 'en-IN',
-    kn: 'kn-IN',
-    hi: 'hi-IN',
-    ta: 'ta-IN',
-    te: 'te-IN',
-    ml: 'ml-IN',
-    mr: 'mr-IN',
-    bn: 'bn-IN',
-    gu: 'gu-IN',
-    pa: 'pa-IN',
-    or: 'or-IN',
-    ur: 'ur-IN',
-    as: 'as-IN'
-  };
-
-  const locale = localeMap[langCode] || 'en-IN';
+  const locale = getIntlLocale(langCode);
   try {
     return new Intl.DateTimeFormat(locale, {
       timeZone: 'Asia/Kolkata',
@@ -565,7 +577,7 @@ export function formatLocalizedDate(
 }
 
 /**
- * Formats a DayOfWeek into the user's selected language.
+ * Formats a DayOfWeek into the user's selected language (all 21 languages).
  */
 export function formatLocalizedWeekday(
   day: DayOfWeek,
@@ -586,7 +598,15 @@ export function formatLocalizedWeekday(
       pa: { full: 'ਸੋਮਵਾਰ', short: 'ਸੋਮ' },
       or: { full: 'ସୋମବାର', short: 'ସୋମ' },
       ur: { full: 'پیر', short: 'پیر' },
-      as: { full: 'সোমবাৰ', short: 'সোম' }
+      as: { full: 'সোমবাৰ', short: 'সোম' },
+      bho: { full: 'सोमार', short: 'सोम' },
+      kok: { full: 'सोमार', short: 'सोम' },
+      mni: { full: 'নিংথৌকাবা', short: 'নিং' },
+      ks: { full: 'ژھٔندروار', short: 'ژھٔن' },
+      ne: { full: 'सोमबार', short: 'सोम' },
+      sa: { full: 'सोमवासरः', short: 'सोम' },
+      mai: { full: 'सोमदिन', short: 'सोम' },
+      sat: { full: 'ᱚᱛᱮ', short: 'ᱚᱛᱮ' }
     },
     Tuesday: {
       en: { full: 'Tuesday', short: 'Tue' },
@@ -601,7 +621,15 @@ export function formatLocalizedWeekday(
       pa: { full: 'ਮੰਗਲਵਾਰ', short: 'ਮੰਗਲ' },
       or: { full: 'ମଙ୍ଗଳବାର', short: 'ମଙ୍ଗଳ' },
       ur: { full: 'منگل', short: 'منگل' },
-      as: { full: 'মঙলবাৰ', short: 'মঙল' }
+      as: { full: 'মঙলবাৰ', short: 'মঙল' },
+      bho: { full: 'मंगर', short: 'मंगर' },
+      kok: { full: 'मंगळार', short: 'मंगळ' },
+      mni: { full: 'লৈবাকপোকপা', short: 'লৈবা' },
+      ks: { full: 'بوموار', short: 'بوم' },
+      ne: { full: 'मंगलबार', short: 'मंगल' },
+      sa: { full: 'मङ्गलवासरः', short: 'मङ्ग' },
+      mai: { full: 'मंगलदिन', short: 'मंगल' },
+      sat: { full: 'ᱵᱟᱞᱮ', short: 'ᱵᱟᱞ' }
     },
     Wednesday: {
       en: { full: 'Wednesday', short: 'Wed' },
@@ -616,7 +644,15 @@ export function formatLocalizedWeekday(
       pa: { full: 'ਬੁੱਧਵਾਰ', short: 'ਬੁੱਧ' },
       or: { full: 'ବୁଧବାର', short: 'ବୁଧ' },
       ur: { full: 'بدھ', short: 'بدھ' },
-      as: { full: 'বুধবাৰ', short: 'বুধ' }
+      as: { full: 'বুধবাৰ', short: 'বুধ' },
+      bho: { full: 'बुध', short: 'बुध' },
+      kok: { full: 'बुधवार', short: 'बुध' },
+      mni: { full: 'য়ুমশকৈশা', short: 'য়ুম' },
+      ks: { full: 'بودوار', short: 'بود' },
+      ne: { full: 'बुधबार', short: 'बुध' },
+      sa: { full: 'बुधवासरः', short: 'बुध' },
+      mai: { full: 'बुधदिन', short: 'बुध' },
+      sat: { full: 'ᱥᱟᱹᱜᱩᱱ', short: 'ᱥᱟᱹᱜ' }
     },
     Thursday: {
       en: { full: 'Thursday', short: 'Thu' },
@@ -631,7 +667,15 @@ export function formatLocalizedWeekday(
       pa: { full: 'ਵੀਰਵਾਰ', short: 'ਵੀਰ' },
       or: { full: 'ଗୁରୁବାର', short: 'ଗୁରୁ' },
       ur: { full: 'جمعرات', short: 'جمعرات' },
-      as: { full: 'বৃহস্পতিবাৰ', short: 'বৃহস্পতি' }
+      as: { full: 'বৃহস্পতিবাৰ', short: 'বৃহস্পতি' },
+      bho: { full: 'बियफे', short: 'बियफे' },
+      kok: { full: 'बिरेस्तार', short: 'बिरे' },
+      mni: { full: 'শগোলশেন', short: 'শগো' },
+      ks: { full: 'برؠسوار', short: 'برؠس' },
+      ne: { full: 'बिहीबार', short: 'बिही' },
+      sa: { full: 'गुरुवासरः', short: 'गुरु' },
+      mai: { full: 'बृहस्पतिदिन', short: 'बृह' },
+      sat: { full: 'ᱥᱟᱹᱨᱫᱤ', short: 'ᱥᱟᱹᱨ' }
     },
     Friday: {
       en: { full: 'Friday', short: 'Fri' },
@@ -644,9 +688,17 @@ export function formatLocalizedWeekday(
       bn: { full: 'শুক্রবার', short: 'শুক্র' },
       gu: { full: 'શુક્રવાર', short: 'શુક્ર' },
       pa: { full: 'ਸ਼ੁੱਕਰਵਾਰ', short: 'ਸ਼ੁੱਕਰ' },
-      or: { full: 'ଶୁକ୍ରବାର', short: 'ଶੁକ୍ର' },
+      or: { full: 'ଶୁକ୍ରବାର', short: 'ଶୁକ୍ର' },
       ur: { full: 'جمعہ', short: 'جمعہ' },
-      as: { full: 'শুক্ৰবাৰ', short: 'শুক্ৰ' }
+      as: { full: 'শুক্ৰবাৰ', short: 'শুক্ৰ' },
+      bho: { full: 'सुक', short: 'सुक' },
+      kok: { full: 'शुक्रार', short: 'शुक्र' },
+      mni: { full: 'ইরাই', short: 'ইরা' },
+      ks: { full: 'جمعہ', short: 'جمعہ' },
+      ne: { full: 'शुक्रबार', short: 'शुक्र' },
+      sa: { full: 'शुक्रवासरः', short: 'शुक्र' },
+      mai: { full: 'शुक्रदिन', short: 'शुक्र' },
+      sat: { full: 'ᱡᱟᱹᱨᱩᱢ', short: 'ᱡᱟᱹᱨ' }
     },
     Saturday: {
       en: { full: 'Saturday', short: 'Sat' },
@@ -661,7 +713,15 @@ export function formatLocalizedWeekday(
       pa: { full: 'ਸ਼ਨੀਵਾਰ', short: 'ਸ਼ਨੀ' },
       or: { full: 'ଶନିବାର', short: 'ଶନି' },
       ur: { full: 'ہفتہ', short: 'ہفتہ' },
-      as: { full: 'শনিবাৰ', short: 'শনি' }
+      as: { full: 'শনিবাৰ', short: 'শনি' },
+      bho: { full: 'सनीचर', short: 'सनी' },
+      kok: { full: 'शेनवार', short: 'शेन' },
+      mni: { full: 'থাংজা', short: 'থাং' },
+      ks: { full: 'بٹوار', short: 'بٹ' },
+      ne: { full: 'शनिबार', short: 'शनि' },
+      sa: { full: 'शनिवासरः', short: 'शनि' },
+      mai: { full: 'शनिदिन', short: 'शनि' },
+      sat: { full: 'ᱧᱩᱦᱩᱢ', short: 'ᱧᱩᱦ' }
     },
     Sunday: {
       en: { full: 'Sunday', short: 'Sun' },
@@ -676,7 +736,15 @@ export function formatLocalizedWeekday(
       pa: { full: 'ਐਤਵਾਰ', short: 'ਐਤ' },
       or: { full: 'ରବିବାର', short: 'ରବି' },
       ur: { full: 'اتوار', short: 'اتوار' },
-      as: { full: 'দেওবাৰ', short: 'দেও' }
+      as: { full: 'দেওবাৰ', short: 'দেও' },
+      bho: { full: 'एतवार', short: 'एत' },
+      kok: { full: 'आयतार', short: 'आय' },
+      mni: { full: 'নোংমাইজিং', short: 'নোং' },
+      ks: { full: 'آتھوار', short: 'آتھ' },
+      ne: { full: 'आइतबार', short: 'आइत' },
+      sa: { full: 'रविवासरः', short: 'रवि' },
+      mai: { full: 'रविदिन', short: 'रवि' },
+      sat: { full: 'ᱥᱤᱸᱜᱮ', short: 'ᱥᱤᱸ' }
     }
   };
 
@@ -690,14 +758,14 @@ export function formatLocalizedWeekday(
 export function getCurrentWeekBounds(
   refDate?: Date | string | number,
   weekOffset: number = 0,
-  timeZone?: string
+  timeZone?: string,
+  localeCode?: string
 ): { startDateStr: string; endDateStr: string; daysList: string[]; label: string } {
   const tz = timeZone || getUserTimeZone();
   const d = refDate ? (typeof refDate === 'string' || typeof refDate === 'number' ? new Date(refDate) : refDate) : new Date();
 
   const currentDay = d.getDay();
   const currentMondayOffset = (currentDay + 6) % 7;
-
   const monday = new Date(d);
   monday.setDate(d.getDate() - currentMondayOffset + (weekOffset * 7));
 
@@ -714,7 +782,8 @@ export function getCurrentWeekBounds(
     curr.setDate(curr.getDate() + 1);
   }
 
-  const label = `${monday.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })} – ${sunday.toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+  const locale = getIntlLocale(localeCode || 'en');
+  const label = `${monday.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })} – ${sunday.toLocaleDateString(locale, { month: 'short', day: 'numeric', year: 'numeric' })}`;
 
   return {
     startDateStr,
@@ -730,7 +799,8 @@ export function getCurrentWeekBounds(
 export function getCurrentMonthBounds(
   refDate?: Date | string | number,
   monthOffset: number = 0,
-  timeZone?: string
+  timeZone?: string,
+  localeCode?: string
 ): { startDateStr: string; endDateStr: string; daysList: string[]; label: string } {
   const tz = timeZone || getUserTimeZone();
   const d = refDate ? (typeof refDate === 'string' || typeof refDate === 'number' ? new Date(refDate) : refDate) : new Date();
@@ -752,7 +822,8 @@ export function getCurrentMonthBounds(
     curr.setDate(curr.getDate() + 1);
   }
 
-  const label = targetMonth.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+  const locale = getIntlLocale(localeCode || 'en');
+  const label = targetMonth.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
 
   return {
     startDateStr,

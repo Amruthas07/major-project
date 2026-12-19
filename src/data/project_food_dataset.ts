@@ -304,7 +304,7 @@ export const PROJECT_FOOD_DATASET: ProjectFoodDatasetItem[] = [
     tags: ['High Calcium', 'High Fiber', 'Gestational Diabetes Friendly'],
     maternalBenefits: 'Super-rich in calcium (344mg/serving) for fetal bone development; high soluble fiber prevents third-trimester constipation.',
     maternalTip: 'Always consume hot and fresh with steamed leafy greens (soppina saaru) or dal. Avoid swallowing unchewed chunks.',
-    dataSource: 'ICMR-NIN IFCT 2020 Standardized',
+    dataSource: 'Calculated from IFCT 2017 ingredients',
     aliases: ['ragi mudde', 'ragi kali', 'finger millet ball', 'ragimudde', 'ragi sangati', 'ragi balls'],
     recipe: {
       ingredients: [

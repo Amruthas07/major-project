@@ -32,6 +32,7 @@ import { normalizeDietPreference } from '../utils/diet_preference';
 import {
   calculatePregnancyStage,
   calculateDueDateFromLmp,
+  calculateLmpFromDueDate,
   estimateDatesFromWeek,
   getTodayLocalIsoDate
 } from '../utils/pregnancy_stage';
@@ -109,6 +110,7 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
   const [lmpDate, setLmpDate] = useState<string>(initialProfile?.lmpDate || '');
   const [dueDate, setDueDate] = useState<string>(initialProfile?.dueDate || '');
   const [revisedDueDate, setRevisedDueDate] = useState<string>(initialProfile?.revisedDueDate || '');
+  const [scanConfirmedDueDate, setScanConfirmedDueDate] = useState<string>(initialProfile?.scanConfirmedDueDate || '');
   const [useWeekEstimateHelper, setUseWeekEstimateHelper] = useState<boolean>(false);
   const [estimatedWeekInput, setEstimatedWeekInput] = useState<number>(
     initialProfile?.weeksPregnant && initialProfile.weeksPregnant > 0 ? initialProfile.weeksPregnant : 0
@@ -134,6 +136,10 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
   const [isFirstPregnancy, setIsFirstPregnancy] = useState<boolean>(
     initialProfile?.isFirstPregnancy ?? true
   );
+  const [gravida, setGravida] = useState<number>(initialProfile?.gravida || 1);
+  const [para, setPara] = useState<number>(initialProfile?.para || 0);
+  const [miscarriages, setMiscarriages] = useState<number>(initialProfile?.miscarriages || 0);
+  const [livingChildren, setLivingChildren] = useState<number>(initialProfile?.livingChildren || 0);
   const [previousPregnanciesCount, setPreviousPregnanciesCount] = useState<number>(
     initialProfile?.previousPregnanciesCount || 0
   );
@@ -144,13 +150,21 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     initialProfile?.isFirstBaby ?? true
   );
   const [previousDeliveryMethod, setPreviousDeliveryMethod] = useState<'Normal / Vaginal delivery' | 'Caesarean / C-section' | 'Assisted delivery' | 'None'>(
-    initialProfile?.previousDeliveryMethod || 'None'
+    (initialProfile?.previousDeliveryMethod === 'Normal / Vaginal delivery' ||
+    initialProfile?.previousDeliveryMethod === 'Caesarean / C-section' ||
+    initialProfile?.previousDeliveryMethod === 'Assisted delivery'
+      ? initialProfile.previousDeliveryMethod
+      : 'None')
   );
   const [previousComplications, setPreviousComplications] = useState<string[]>(
-    initialProfile?.previousComplications || []
+    Array.isArray(initialProfile?.previousComplications) ? initialProfile.previousComplications : []
   );
   const [pregnancyType, setPregnancyType] = useState<'Single pregnancy' | 'Twins' | 'Triplets or more'>(
-    initialProfile?.pregnancyType || 'Single pregnancy'
+    initialProfile?.pregnancyType === 'Twins' || initialProfile?.pregnancyType === 'twins'
+      ? 'Twins'
+      : initialProfile?.pregnancyType === 'Triplets or more' || initialProfile?.pregnancyType === 'multiple'
+      ? 'Triplets or more'
+      : 'Single pregnancy'
   );
 
   // STEP 3: Medical and Health Information
@@ -176,7 +190,8 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
   );
 
   // STEP 5: Dietary Preferences, Allergies & Privacy Consent
-  const [dietPreference, setDietPreference] = useState<'Vegetarian' | 'Non-Vegetarian'>(() => {
+  const [dietPreference, setDietPreference] = useState<'Vegetarian' | 'Eggetarian' | 'Non-Vegetarian'>(() => {
+    if (initialProfile?.dietPreference === 'Eggetarian') return 'Eggetarian';
     if (initialProfile?.dietPreference) {
       return normalizeDietPreference(initialProfile.dietPreference) === 'non-vegetarian' ? 'Non-Vegetarian' : 'Vegetarian';
     }
@@ -194,7 +209,7 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     initialProfile?.doctorAdvisedFoodsToAvoid || []
   );
   const [consentToHealthDataStorage, setConsentToHealthDataStorage] = useState<boolean>(
-    initialProfile?.consentToHealthDataStorage ?? true
+    initialProfile?.consentToHealthDataStorage ?? false
   );
 
   // Synchronize initial data
@@ -220,9 +235,23 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       if (initialProfile.previousPregnanciesCount) setPreviousPregnanciesCount(initialProfile.previousPregnanciesCount);
       if (initialProfile.previousDeliveriesCount) setPreviousDeliveriesCount(initialProfile.previousDeliveriesCount);
       if (initialProfile.isFirstBaby !== undefined) setIsFirstBaby(initialProfile.isFirstBaby);
-      if (initialProfile.previousDeliveryMethod) setPreviousDeliveryMethod(initialProfile.previousDeliveryMethod);
-      if (initialProfile.previousComplications) setPreviousComplications(initialProfile.previousComplications);
-      if (initialProfile.pregnancyType) setPregnancyType(initialProfile.pregnancyType);
+      if (initialProfile.previousDeliveryMethod &&
+        (initialProfile.previousDeliveryMethod === 'Normal / Vaginal delivery' ||
+          initialProfile.previousDeliveryMethod === 'Caesarean / C-section' ||
+          initialProfile.previousDeliveryMethod === 'Assisted delivery' ||
+          initialProfile.previousDeliveryMethod === 'None')) {
+        setPreviousDeliveryMethod(initialProfile.previousDeliveryMethod);
+      }
+      if (Array.isArray(initialProfile.previousComplications)) setPreviousComplications(initialProfile.previousComplications);
+      if (initialProfile.pregnancyType) {
+        setPregnancyType(
+          initialProfile.pregnancyType === 'Twins' || initialProfile.pregnancyType === 'twins'
+            ? 'Twins'
+            : initialProfile.pregnancyType === 'Triplets or more' || initialProfile.pregnancyType === 'multiple'
+            ? 'Triplets or more'
+            : 'Single pregnancy'
+        );
+      }
       if (initialProfile.medicalConditions) {
         setSelectedMedicalConditions(initialProfile.medicalConditions);
         setHasNoKnownConditions(initialProfile.medicalConditions.length === 0);
@@ -285,9 +314,24 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
   const handleLmpDateChange = (newLmp: string) => {
     setLmpDate(newLmp);
     setStagePromptNotice(null);
-    if (newLmp && !dueDate) {
+    setRevisedDueDate('');
+    if (newLmp) {
       const edd = calculateDueDateFromLmp(newLmp);
-      if (edd) setDueDate(edd);
+      setDueDate(edd || '');
+    } else {
+      setDueDate('');
+    }
+  };
+
+  const handleDueDateChange = (newDue: string) => {
+    setDueDate(newDue);
+    setStagePromptNotice(null);
+    setRevisedDueDate('');
+    if (newDue) {
+      const lmp = calculateLmpFromDueDate(newDue);
+      setLmpDate(lmp || '');
+    } else {
+      setLmpDate('');
     }
   };
 
@@ -297,6 +341,7 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     const est = estimateDatesFromWeek(safeW);
     setLmpDate(est.lmpDate);
     setDueDate(est.dueDate);
+    setRevisedDueDate('');
     setStagePromptNotice(null);
   };
 
@@ -449,12 +494,13 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       ...initialProfile,
       name: fullName.trim() || initialName || 'Mother',
       age: Number(age) || 26,
-      lmpDate: lmpDate || computed.effectiveLmpDate || '',
-      dueDate: dueDate || computed.effectiveDueDate || '',
+      lmpDate: computed.effectiveLmpDate || lmpDate || '',
+      dueDate: computed.effectiveDueDate || dueDate || '',
       revisedDueDate: revisedDueDate || '',
+      scanConfirmedDueDate: scanConfirmedDueDate || '',
       pregnancyStatus: initialProfile?.pregnancyStatus || 'active',
-      weeksPregnant: computed.week || 0,
-      pregnancyMonth: computed.pregnancyMonth,
+      weeksPregnant: computed.week ?? 0,
+      pregnancyMonth: computed.pregnancyMonth ?? undefined,
       heightCm: Number(heightCm) || 160,
       currentWeightKg: Number(currentWeightKg) || 58.0,
       prePregnancyWeightKg: Number(prePregnancyWeightKg) || 52.0,
@@ -472,6 +518,10 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       medicalConditions: hasNoKnownConditions ? [] : selectedMedicalConditions,
       otherMedicalConditionsDescription: hasNoKnownConditions ? '' : otherMedicalConditionsDescription.trim(),
       isFirstPregnancy,
+      gravida: isFirstPregnancy ? 1 : Math.max(1, Number(gravida) || 1),
+      para: isFirstPregnancy ? 0 : Math.max(0, Number(para) || 0),
+      miscarriages: isFirstPregnancy ? 0 : Math.max(0, Number(miscarriages) || 0),
+      livingChildren: isFirstPregnancy ? 0 : Math.max(0, Number(livingChildren) || 0),
       previousPregnanciesCount: isFirstPregnancy ? 0 : Number(previousPregnanciesCount) || 0,
       previousDeliveriesCount: isFirstPregnancy ? 0 : Number(previousDeliveriesCount) || 0,
       isFirstBaby,
@@ -484,6 +534,8 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       regionalCuisinePreference,
       doctorAdvisedFoodsToAvoid,
       consentToHealthDataStorage,
+      consentAcceptedAt: consentToHealthDataStorage ? new Date().toISOString() : undefined,
+      consentVersion: consentToHealthDataStorage ? '2026-12-v1' : undefined,
       waterIntakeGoalMl: initialProfile?.waterIntakeGoalMl || 2500,
       waterReminderSettings: initialProfile?.waterReminderSettings || {
         enabled: true,
@@ -652,6 +704,22 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                 </div>
               </div>
 
+              {/* Live Pre-Pregnancy BMI Preview */}
+              {(() => {
+                const hM = (Number(heightCm) || 0) / 100;
+                const bmiVal = hM > 0 && prePregnancyWeightKg > 0 ? Number((prePregnancyWeightKg / (hM * hM)).toFixed(1)) : null;
+                if (!bmiVal) return null;
+                const cat = bmiVal < 18.5 ? 'Underweight' : bmiVal < 25 ? 'Normal weight' : bmiVal < 30 ? 'Overweight' : 'Obese';
+                return (
+                  <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-white border border-[#959D90]/40 text-xs">
+                    <span className="font-semibold text-[#523D35]">Pre-pregnancy BMI</span>
+                    <span className="font-black text-[#223030]">
+                      {bmiVal} <span className="text-[#523D35] font-semibold">({cat})</span>
+                    </span>
+                  </div>
+                );
+              })()}
+
               {/* Pregnancy Dates: LMP, Expected Due Date & Revised EDD (No Default Assumed) */}
               <div className="bg-[#E8D9CD]/60 p-4 rounded-2xl border border-[#959D90]/50 space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
@@ -659,13 +727,13 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                     <Calendar className="w-3.5 h-3.5 text-[#523D35]" />
                     <span>Pregnancy Dates (Exact Stage Calculation)</span>
                   </span>
-                  {liveStage.hasStageData && liveStage.week ? (
+                  {liveStage.hasStageData && liveStage.week !== null ? (
                     <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black ${
                       liveStage.isOverdue
                         ? 'bg-amber-100 text-amber-900 border border-amber-300'
                         : 'bg-[#223030] text-[#EFEFE9]'
                     }`}>
-                      Week {liveStage.week} • {liveStage.trimester}
+                      {t('common.week', 'Week')} {liveStage.week} ({liveStage.gestationalAgeShort}) • {liveStage.trimester}
                       {liveStage.isOverdue ? ' (Overdue — Contact Doctor)' : ` (${liveStage.weeksToDelivery}w left)`}
                     </span>
                   ) : (
@@ -696,10 +764,7 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                     <input
                       type="date"
                       value={dueDate}
-                      onChange={(e) => {
-                        setDueDate(e.target.value);
-                        setStagePromptNotice(null);
-                      }}
+                      onChange={(e) => handleDueDateChange(e.target.value)}
                       className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none"
                     />
                   </div>
@@ -718,6 +783,19 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                       className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-[#523D35] block mb-1">
+                    Ultrasound / Scan Confirmation Date (Optional)
+                  </label>
+                  <input
+                    type="date"
+                    max={getTodayLocalIsoDate()}
+                    value={scanConfirmedDueDate}
+                    onChange={(e) => setScanConfirmedDueDate(e.target.value)}
+                    className="w-full sm:w-1/2 px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none"
+                  />
                 </div>
 
                 <div className="flex items-center justify-between flex-wrap gap-2">
@@ -887,36 +965,58 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
               {/* Previous History (if not first pregnancy) */}
               {!isFirstPregnancy && (
                 <div className="p-4 rounded-2xl bg-white border border-[#959D90]/40 space-y-4 animate-in fade-in">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div>
-                      <label className="text-xs font-bold text-[#523D35] block mb-1">
-                        Number of previous pregnancies
-                      </label>
+                      <label className="text-[11px] font-bold text-[#523D35] block mb-1">Gravida (total pregnancies)</label>
                       <input
                         type="number"
                         min="1"
-                        max="10"
-                        value={previousPregnanciesCount}
-                        onChange={(e) => setPreviousPregnanciesCount(Number(e.target.value))}
-                        className="w-full p-2.5 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
+                        max="15"
+                        value={gravida}
+                        onChange={(e) => {
+                          const g = Number(e.target.value);
+                          setGravida(g);
+                          setPreviousPregnanciesCount(Math.max(0, g - 1));
+                        }}
+                        className="w-full p-2 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
                       />
                     </div>
-
                     <div>
-                      <label className="text-xs font-bold text-[#523D35] block mb-1">
-                        Number of previous deliveries
-                      </label>
+                      <label className="text-[11px] font-bold text-[#523D35] block mb-1">Para (births)</label>
                       <input
                         type="number"
                         min="0"
-                        max="10"
-                        value={previousDeliveriesCount}
+                        max="15"
+                        value={para}
                         onChange={(e) => {
-                          const cnt = Number(e.target.value);
-                          setPreviousDeliveriesCount(cnt);
-                          setIsFirstBaby(cnt === 0);
+                          const p = Number(e.target.value);
+                          setPara(p);
+                          setPreviousDeliveriesCount(p);
+                          setIsFirstBaby(p === 0);
                         }}
-                        className="w-full p-2.5 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
+                        className="w-full p-2 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-[#523D35] block mb-1">Miscarriages</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="15"
+                        value={miscarriages}
+                        onChange={(e) => setMiscarriages(Number(e.target.value))}
+                        className="w-full p-2 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-bold text-[#523D35] block mb-1">Living children</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="15"
+                        value={livingChildren}
+                        onChange={(e) => setLivingChildren(Number(e.target.value))}
+                        className="w-full p-2 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
                       />
                     </div>
                   </div>
@@ -1150,31 +1250,44 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                 <label className="text-xs font-extrabold text-[#223030] uppercase tracking-wider block mb-2">
                   Dietary Preference
                 </label>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-3 gap-2.5">
                   <button
                     type="button"
                     onClick={() => setDietPreference('Vegetarian')}
-                    className={`p-3 rounded-xl text-xs font-black border transition flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`p-3 rounded-xl text-xs font-black border transition flex items-center justify-center gap-1.5 cursor-pointer ${
                       dietPreference === 'Vegetarian'
                         ? 'bg-[#0E5838] text-white border-[#0E5838] shadow-xs'
                         : 'bg-white text-[#523D35] border-[#959D90]/40'
                     }`}
                   >
-                    <Utensils className="w-4 h-4" />
-                    <span>Vegetarian (ಸ್ಯಕಾಹಾರಿ)</span>
+                    <Utensils className="w-3.5 h-3.5" />
+                    <span>Vegetarian</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setDietPreference('Eggetarian')}
+                    className={`p-3 rounded-xl text-xs font-black border transition flex items-center justify-center gap-1.5 cursor-pointer ${
+                      dietPreference === 'Eggetarian'
+                        ? 'bg-[#523D35] text-white border-[#523D35] shadow-xs'
+                        : 'bg-white text-[#523D35] border-[#959D90]/40'
+                    }`}
+                  >
+                    <Utensils className="w-3.5 h-3.5" />
+                    <span>Eggetarian</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => setDietPreference('Non-Vegetarian')}
-                    className={`p-3 rounded-xl text-xs font-black border transition flex items-center justify-center gap-2 cursor-pointer ${
+                    className={`p-3 rounded-xl text-xs font-black border transition flex items-center justify-center gap-1.5 cursor-pointer ${
                       dietPreference === 'Non-Vegetarian'
                         ? 'bg-[#8B1D1D] text-white border-[#8B1D1D] shadow-xs'
                         : 'bg-white text-[#523D35] border-[#959D90]/40'
                     }`}
                   >
-                    <Utensils className="w-4 h-4" />
-                    <span>Non-Vegetarian (ಮಾಂಸಾಹಾರಿ)</span>
+                    <Utensils className="w-3.5 h-3.5" />
+                    <span>Non-Veg</span>
                   </button>
                 </div>
               </div>

@@ -21,6 +21,7 @@ import { FoodItem } from '../data';
 import { UserProfile, PlannedMeal, GlobalLocationState } from '../types';
 import { auth, firestoreService } from '../firebase';
 import { useLanguage, DualFoodName, DualText, FoodSubtitle } from '../services/language_service';
+import { getIntlLocale } from '../utils/date_utils';
 import { useAppContext } from '../context/AppContext';
 import { getRecipeForFood } from '../services/recipe_service';
 import { RegionalRecipe } from '../types/recipe';
@@ -35,6 +36,15 @@ import {
 } from '../services/mealRoutingService';
 import { usePregnancyStage } from '../hooks/usePregnancyStage';
 import { StageAlertBanner } from './StageAlertBanner';
+import { FoodHistoryView } from './FoodHistoryView';
+import {
+  buildMealTimestampFields,
+  getLocalDateStr,
+  getYesterdayLocalDateStr,
+  addCalendarDays
+} from '../utils/timezone_date';
+import { compressMealPhotoToWebP } from '../utils/photo_compressor';
+import { isVisibleUserMealLog } from '../utils/food_log_migration';
 
 interface FoodScannerViewProps {
   profile: UserProfile;
@@ -290,21 +300,26 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
     }
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const result = event.target?.result as string;
-      if (result) {
-        compressImage(result, (compressed) => {
-          setSelectedImage(compressed);
-          stopCameraStream();
-        });
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const compressed = await compressMealPhotoToWebP(file);
+      setSelectedImage(compressed.dataUrl);
+      stopCameraStream();
+    } catch {
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        const result = event.target?.result as string;
+        if (result) {
+          compressImage(result, (c) => {
+            setSelectedImage(c);
+            stopCameraStream();
+          });
+        }
+      };
+      reader.readAsDataURL(file);
+    }
   };
 
   const compressImage = (base64Str: string, callback: (compressed: string) => void) => {
@@ -555,18 +570,23 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
     if (!calculatedNutrition) return;
 
     const now = new Date();
-    const dateStr = now.toISOString().split('T')[0];
-    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const ts = buildMealTimestampFields(now);
+    const dateStr = ts.local_date;
+    const timeStr = ts.time;
 
     const currentUser = auth.currentUser;
     const userId = currentUser?.uid || profile?.name?.replace(/\s+/g, '_') || 'maternal_user';
+    const targetSlot = loggedMealTypeToSlot(selectedMealType);
 
     const newRecord: LoggedMealRecord = {
       id: `meal_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
       userId: userId,
       date: dateStr,
+      local_date: dateStr,
+      timezone: ts.timezone,
       time: timeStr,
       mealType: selectedMealType,
+      mealSlot: targetSlot as any,
       foodImage: selectedImage || undefined,
       foodNames: confirmedItems.map(i => i.name),
       items: confirmedItems,
@@ -577,8 +597,8 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
         (calculatedNutrition.totals.calcium / 300) * 25 +
         (calculatedNutrition.totals.folate / 150) * 30
       ))),
-      source: 'ICMR-NIN Indian Food Composition Tables (IFCT 2017)',
-      timestamp: now.toISOString()
+      source: 'FoodScanner',
+      timestamp: ts.timestamp
     };
 
     // Save to Firestore if authenticated
@@ -666,7 +686,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
       // Reliable fallback with high-nutrition Indian grocery items
       setReceiptData({
         storeName: 'Local Grocery Mart / Supermarket',
-        receiptDate: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+        receiptDate: new Date().toLocaleDateString(getIntlLocale(currentLanguageCode), { day: 'numeric', month: 'short', year: 'numeric' }),
         totalItemsDetected: 5,
         extractedFoods: [
           {
@@ -800,24 +820,25 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
     setStep('portions');
   };
 
-  // Filter food history
-  const todayStr = new Date().toISOString().split('T')[0];
-  const yesterday = new Date(Date.now() - 86400000);
-  const yesterdayStr = yesterday.toISOString().split('T')[0];
-  const oneWeekAgoStr = new Date(Date.now() - 7 * 86400000).toISOString().split('T')[0];
-  const oneMonthAgoStr = new Date(Date.now() - 30 * 86400000).toISOString().split('T')[0];
+  // Filter food history using Asia/Kolkata local_date and excluding hidden system_generated rows
+  const todayStr = getLocalDateStr(new Date());
+  const yesterdayStr = getYesterdayLocalDateStr(new Date());
+  const oneWeekAgoStr = addCalendarDays(todayStr, -6);
+  const oneMonthAgoStr = addCalendarDays(todayStr, -29);
+  const visibleMeals = loggedMeals.filter(m => isVisibleUserMealLog(m as any));
 
-  const filteredHistory = loggedMeals.filter(meal => {
-    if (historyFilter === 'today') return meal.date === todayStr;
-    if (historyFilter === 'yesterday') return meal.date === yesterdayStr;
-    if (historyFilter === 'week') return meal.date >= oneWeekAgoStr;
-    if (historyFilter === 'month') return meal.date >= oneMonthAgoStr;
+  const filteredHistory = visibleMeals.filter(meal => {
+    const d = meal.local_date || meal.date || (meal.timestamp ? getLocalDateStr(meal.timestamp) : '');
+    if (historyFilter === 'today') return d === todayStr;
+    if (historyFilter === 'yesterday') return d === yesterdayStr;
+    if (historyFilter === 'week') return d >= oneWeekAgoStr;
+    if (historyFilter === 'month') return d >= oneMonthAgoStr;
     return true;
   }).sort((a, b) => new Date(b.timestamp || b.date).getTime() - new Date(a.timestamp || a.date).getTime());
 
-  // Calculate 7-day averages for analytics
-  const last7DaysMeals = loggedMeals.filter(m => m.date >= oneWeekAgoStr);
-  const distinctDays = Array.from(new Set(last7DaysMeals.map(m => m.date)));
+  // Calculate 7-day averages for analytics from real visible user logs only
+  const last7DaysMeals = visibleMeals.filter(m => (m.local_date || m.date) >= oneWeekAgoStr);
+  const distinctDays = Array.from(new Set(last7DaysMeals.map(m => m.local_date || m.date)));
   const daysCount = Math.max(1, distinctDays.length);
 
   const avgCalories = Math.round(last7DaysMeals.reduce((s, m) => s + (m.nutrients?.calories || 0), 0) / daysCount);
@@ -1429,6 +1450,12 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
           {/* ------------------------------------------------------------- */}
           {step === 'results' && calculatedNutrition && (
             <div className="space-y-6 max-w-4xl mx-auto">
+              {calculatedNutrition.hasMissingData && (
+                <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-2xl text-xs text-amber-900 flex items-start gap-2.5">
+                  <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <span>{t('data.missingDisclosure', 'Some nutrient values are not available in the source dataset and are omitted rather than estimated.')}</span>
+                </div>
+              )}
               <FoodAnalysis
                 calculatedNutrition={calculatedNutrition}
                 confirmedItems={confirmedItems}
@@ -1789,148 +1816,17 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
       )}
 
       {/* ========================================================================= */}
-      {/* 3. SUBTAB: MY FOOD HISTORY                                               */}
+      {/* 3. SUBTAB: MY FOOD LOG (Single unified FoodHistoryView)                  */}
       {/* ========================================================================= */}
       {activeSubTab === 'history' && (
-        <div className="space-y-6">
-          <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div>
-              <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
-                <span>🥗</span>
-                <span>My Food History</span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-1">Review all your logged meals, verified portions, and micro-nutrient profiles.</p>
-            </div>
-
-            <div className="flex gap-2">
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'today', label: 'Today' },
-                { id: 'yesterday', label: 'Yesterday' },
-                { id: 'week', label: 'This Week' },
-                { id: 'month', label: 'This Month' }
-              ].map(f => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setHistoryFilter(f.id as any)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition ${
-                    historyFilter === f.id
-                      ? 'bg-slate-900 text-white shadow-xs'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {filteredHistory.length === 0 ? (
-            <div className="bg-white border border-slate-200 rounded-3xl p-12 text-center space-y-4">
-              <div className="w-16 h-16 bg-emerald-50 text-emerald-600 rounded-3xl flex items-center justify-center mx-auto text-2xl">
-                🍲
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-800">No Logged Meals Found</h3>
-                <p className="text-xs text-slate-500 mt-1">Take a photo of your meal or search the database to log your pregnancy nutrition.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveSubTab('scanner');
-                  setStep('capture');
-                }}
-                className="py-3 px-6 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-2xl shadow-md inline-flex items-center gap-2 transition"
-              >
-                <Camera className="w-4 h-4" />
-                <span>Scan Food Now</span>
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {filteredHistory.map((meal) => (
-                <div 
-                  key={meal.id}
-                  className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs hover:shadow-md transition space-y-4"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      {meal.foodImage ? (
-                        <img 
-                          src={meal.foodImage} 
-                          alt={meal.mealType} 
-                          className="w-14 h-14 rounded-2xl object-cover border border-slate-100"
-                          referrerPolicy="no-referrer"
-                        />
-                      ) : (
-                        <div className="w-14 h-14 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-xl font-bold">
-                          🍲
-                        </div>
-                      )}
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                            {meal.mealType}
-                          </span>
-                          <span className="text-[11px] text-slate-400 font-medium flex items-center gap-1">
-                            <Clock className="w-3 h-3" /> {meal.time || '12:30 PM'}
-                          </span>
-                        </div>
-                        <h4 className="text-sm font-bold text-slate-800 mt-1">
-                          {meal.foodNames?.join(', ') || 'Traditional Meal'}
-                        </h4>
-                        <p className="text-[10px] text-slate-400 flex items-center gap-1 mt-0.5">
-                          <Calendar className="w-3 h-3" /> {meal.date}
-                        </p>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => onDeleteMeal(meal.id)}
-                      className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition"
-                      title="Delete log"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-
-                  {/* Macros Bar */}
-                  <div className="grid grid-cols-4 gap-2 pt-2 border-t border-slate-100 text-center">
-                    <div className="p-2 bg-slate-50 rounded-xl">
-                      <p className="text-[10px] text-slate-400 font-bold uppercase">Calories</p>
-                      <p className="text-xs font-black text-slate-800">{meal.nutrients?.calories || 0} kcal</p>
-                    </div>
-                    <div className="p-2 bg-indigo-50/60 rounded-xl">
-                      <p className="text-[10px] text-indigo-600 font-bold uppercase">Protein</p>
-                      <p className="text-xs font-black text-indigo-900">{meal.nutrients?.protein || 0}g</p>
-                    </div>
-                    <div className="p-2 bg-rose-50/60 rounded-xl">
-                      <p className="text-[10px] text-rose-600 font-bold uppercase">Iron</p>
-                      <p className="text-xs font-black text-rose-900">{meal.nutrients?.iron || 0}mg</p>
-                    </div>
-                    <div className="p-2 bg-cyan-50/60 rounded-xl">
-                      <p className="text-[10px] text-cyan-600 font-bold uppercase">Calcium</p>
-                      <p className="text-xs font-black text-cyan-900">{meal.nutrients?.calcium || 0}mg</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-[10px] text-slate-400">Source: ICMR-NIN IFCT 2017</span>
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMealForDetail(meal)}
-                      className="text-xs font-bold text-emerald-700 hover:text-emerald-800 flex items-center gap-1"
-                    >
-                      <Eye className="w-3.5 h-3.5" /> View Details
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <FoodHistoryView
+          loggedMeals={loggedMeals}
+          onDeleteMeal={onDeleteMeal}
+          onOpenScanner={() => {
+            setActiveSubTab('scanner');
+            setStep('capture');
+          }}
+        />
       )}
 
       {/* ========================================================================= */}

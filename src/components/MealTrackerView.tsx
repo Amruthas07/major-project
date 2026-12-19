@@ -19,6 +19,9 @@ import {
 } from 'lucide-react';
 import { LoggedMealRecord, ConfirmedMealItem } from '../nutrition_engine';
 import { FOOD_DATABASE_ITEMS } from '../foods_db';
+import { useLanguage } from '../services/language_service';
+import { getIntlLocale } from '../utils/date_utils';
+import { buildMealTimestampFields } from '../utils/timezone_date';
 
 interface MealTrackerViewProps {
   loggedMeals: LoggedMealRecord[];
@@ -51,10 +54,11 @@ export const MealTrackerView: React.FC<MealTrackerViewProps> = ({
   const [selectedFoodItem, setSelectedFoodItem] = useState<any | null>(null);
   const [portionGrams, setPortionGrams] = useState<number>(150);
 
+  const { currentLanguageCode } = useLanguage();
   // Date Label
   const displayDate = new Date();
   displayDate.setDate(displayDate.getDate() + dayOffset);
-  const dateFormatted = displayDate.toLocaleDateString('en-US', {
+  const dateFormatted = displayDate.toLocaleDateString(getIntlLocale(currentLanguageCode), {
     weekday: 'short',
     month: 'short',
     day: 'numeric'
@@ -107,12 +111,15 @@ export const MealTrackerView: React.FC<MealTrackerViewProps> = ({
       foodItem: selectedFoodItem
     };
 
+    const ts = buildMealTimestampFields(new Date());
     const newMeal: LoggedMealRecord = {
       id: `meal_${Date.now()}`,
       userId: 'user',
-      date: new Date().toISOString().split('T')[0],
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      timestamp: new Date().toISOString(),
+      date: ts.local_date,
+      local_date: ts.local_date,
+      timezone: ts.timezone,
+      time: ts.time,
+      timestamp: ts.timestamp,
       mealType: selectedSlotForAdd,
       foodNames: [confirmedItem.name],
       items: [confirmedItem],

@@ -12,6 +12,10 @@ import {
 } from 'lucide-react';
 import { VerifiedFoodImage } from './VerifiedFoodImage';
 import { FOOD_DATABASE_ITEMS } from '../foods_db';
+import { useLanguage } from '../services/language_service';
+import { useAppContext } from '../context/AppContext';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { evaluateFoodSafetyForProfile } from '../utils/food_safety_evaluator';
 
 interface SafetyCheckViewProps {
   onSelectFoodItem?: (item: any) => void;
@@ -20,20 +24,36 @@ interface SafetyCheckViewProps {
 type SafetyFilter = 'ALL' | 'Safe' | 'Safe in Moderation' | 'Avoid';
 
 export const SafetyCheckView: React.FC<SafetyCheckViewProps> = () => {
+  const { t } = useLanguage();
+  const { userProfile } = useAppContext();
+  const stage = usePregnancyStage();
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedFilter, setSelectedFilter] = useState<SafetyFilter>('ALL');
 
-  // Search and filter logic
+  // Search and dynamic profile-aware safety evaluation
   const filteredItems = useMemo(() => {
-    return FOOD_DATABASE_ITEMS.filter((item) => {
-      // Filter status
-      if (selectedFilter !== 'ALL') {
-        if (selectedFilter === 'Safe' && item.safetyLevel !== 'Safe') return false;
-        if (selectedFilter === 'Safe in Moderation' && item.safetyLevel !== 'Safe in Moderation' && item.safetyLevel !== 'Consult Doctor') return false;
-        if (selectedFilter === 'Avoid' && item.safetyLevel !== 'Avoid') return false;
-      }
+    return FOOD_DATABASE_ITEMS.map((item) => {
+      const safety = evaluateFoodSafetyForProfile(
+        {
+          id: item.id,
+          name: item.name?.en || Object.values(item.name || {})[0] || '',
+          category: item.category,
+          safetyLevel: item.safetyLevel === 'Consult Doctor' ? 'Safe in Moderation' : item.safetyLevel,
+          safetyExplanation: item.explanation?.en || item.risks?.en,
+          calories: item.calories,
+          carbohydrates: item.carbohydrates,
+          sugar: item.sugar,
+          sodium: item.sodium,
+          potassium: item.potassium,
+          fiber: item.fiber
+        },
+        stage,
+        userProfile
+      );
+      return { item, safety };
+    }).filter(({ item, safety }) => {
+      if (selectedFilter !== 'ALL' && safety.status !== selectedFilter) return false;
 
-      // Search query
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const enName = (item.name?.en || '').toLowerCase();
@@ -45,7 +65,7 @@ export const SafetyCheckView: React.FC<SafetyCheckViewProps> = () => {
 
       return true;
     });
-  }, [searchQuery, selectedFilter]);
+  }, [searchQuery, selectedFilter, stage, userProfile]);
 
   // Helper for safety status badges & borders
   const getSafetyConfig = (level: string) => {
@@ -162,9 +182,12 @@ export const SafetyCheckView: React.FC<SafetyCheckViewProps> = () => {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {filteredItems.map((item) => {
-            const config = getSafetyConfig(item.safetyLevel);
+          {filteredItems.map(({ item, safety }) => {
+            const config = getSafetyConfig(safety.status);
             const StatusIcon = config.icon;
+            const reasonText = safety.blockers.length > 0
+              ? t(safety.reasonKey, safety.defaultReason)
+              : (item.explanation?.en || item.risks?.en || t('safety.reason.safeForProfile', safety.defaultReason));
 
             return (
               <div
@@ -183,9 +206,9 @@ export const SafetyCheckView: React.FC<SafetyCheckViewProps> = () => {
                       </h3>
                     </div>
 
-                    <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider text-[#E8D9CD] bg-[#523D35] flex items-center gap-1 shadow-xs shrink-0 border border-[#BBA58F]/30`}>
-                      <StatusIcon className="w-3.5 h-3.5 text-[#BBA58F]" />
-                      <span>{config.label}</span>
+                    <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider flex items-center gap-1 shadow-xs shrink-0 border ${safety.badgeClass}`}>
+                      <StatusIcon className="w-3.5 h-3.5" />
+                      <span>{t(safety.translationKey, safety.status)}</span>
                     </span>
                   </div>
 
@@ -193,10 +216,10 @@ export const SafetyCheckView: React.FC<SafetyCheckViewProps> = () => {
                   <div className="p-3.5 rounded-2xl bg-[#EFEFE9] border border-[#959D90]/40 space-y-1.5">
                     <div className="text-xs font-bold text-[#523D35] flex items-center gap-1.5">
                       <Info className="w-3.5 h-3.5 shrink-0 text-[#523D35]" />
-                      <span>Medical Reason & Clinical Caution</span>
+                      <span>{t('badge.icmrGuidelines', 'ICMR-NIN Guidelines')}</span>
                     </div>
                     <p className="text-xs text-[#223030] leading-relaxed font-medium">
-                      {item.explanation?.en || item.risks?.en || 'Safe for maternal consumption in standard portions.'}
+                      {reasonText}
                     </p>
                   </div>
 

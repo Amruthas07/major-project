@@ -45,6 +45,7 @@ export interface UserProfile {
   lmpDate?: string; // ISO YYYY-MM-DD (Last Menstrual Period)
   dueDate: string; // ISO YYYY-MM-DD
   revisedDueDate?: string; // ISO YYYY-MM-DD (Doctor-revised EDD takes highest precedence)
+  scanConfirmedDueDate?: string; // ISO YYYY-MM-DD date when ultrasound confirmed EDD
   pregnancyStatus?: 'active' | 'delivered' | 'ended';
   deliveryDate?: string; // ISO YYYY-MM-DD
   endedAt?: string; // ISO timestamp
@@ -75,22 +76,29 @@ export interface UserProfile {
 
   // Pregnancy History
   isFirstPregnancy?: boolean;
+  gravida?: number;
+  para?: number;
+  miscarriages?: number;
+  livingChildren?: number;
   previousPregnanciesCount?: number;
   previousDeliveriesCount?: number;
   isFirstBaby?: boolean;
-  previousDeliveryMethod?: 'Normal / Vaginal delivery' | 'Cesarean / C-section' | 'Assisted delivery' | 'Other';
-  previousComplications?: string;
-  pregnancyType?: 'singleton' | 'twins' | 'multiple';
+  previousDeliveryMethod?: 'Normal / Vaginal delivery' | 'Cesarean / C-section' | 'Caesarean / C-section' | 'Assisted delivery' | 'Other' | 'None';
+  previousComplications?: string[];
+  previousDeliveryDetails?: string;
+  pregnancyType?: 'singleton' | 'twins' | 'multiple' | 'Single pregnancy' | 'Twins' | 'Triplets or more';
 
   // Fertility & Treatment (Optional & Sensitive)
-  ivfTreatmentStatus?: 'Yes' | 'No' | 'Prefer not to say';
+  ivfTreatmentStatus?: string;
   fertilityTreatmentDetails?: string;
-  prescribedSupplements?: string;
+  prescribedSupplements?: string[];
 
   // Additional Dietary Guidance
   regionalCuisinePreference?: string;
   doctorAdvisedFoodsToAvoid?: string[];
   consentToHealthDataStorage?: boolean;
+  consentAcceptedAt?: string;
+  consentVersion?: string;
 
   emergencyContact: string;
   emergencyContactName?: string;
@@ -138,6 +146,21 @@ export interface UserProfile {
   doctorReminderSettings?: {
     enabled: boolean;
     advanceNotice: '2hours' | '24hours' | '48hours' | '1week';
+  };
+  notificationPreferences?: {
+    weeklyWeighIn: boolean;
+    weeklyWeighInDay: number; // 0 = Sunday
+    weeklyWeighInTime: string; // e.g. '08:00'
+    monthlySummary: boolean;
+    mealReminders: boolean;
+    waterReminders: boolean;
+    ironFolicAcidReminder: boolean;
+    calciumReminder: boolean;
+    appointmentReminder: boolean;
+    dueDateCountdown: boolean;
+    quietHoursEnabled: boolean;
+    quietHoursStart: string; // '22:00'
+    quietHoursEnd: string;   // '06:00'
   };
   healthChecklist?: {
     id: string;
@@ -200,7 +223,9 @@ export interface KaggleFoodItem {
   tags: string[];
   maternalBenefits: string;
   maternalTip: string;
-  dataSource: string; // 'Kaggle Indian Food & Nutrition Dataset (ICMR-IFCT Standardized)'
+  dataSource: string; // 'ICMR-NIN 2020 / IFCT 2017 / INDB / Open Food Facts'
+  datasetLicense?: string;
+  missingNutrientFields?: string[];
   image?: string;
   imageUrl?: string;
   imageSource?: 'Project Food Dataset' | 'PregNutri AI Food Dataset' | 'User Uploaded Food Photo' | 'Verified Food Photography' | 'AI Generated Food Image' | string;
@@ -405,6 +430,8 @@ export interface WeightRecord {
   date: string;
   bmi: number;
   notes?: string;
+  createdAt?: string;
+  editedAt?: string;
 }
 
 export type WeightLogEntry = WeightRecord;

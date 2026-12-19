@@ -1,3 +1,5 @@
+import { lookupAll21Translation } from './all_21_translations';
+
 export interface TranslationsDict {
   [key: string]: string;
 }
@@ -654,11 +656,14 @@ export const translations: Record<string, TranslationsDict> = {
 };
 
 export function useTranslation(lang: string = 'en') {
-  const normalizedLang = (lang && translations[lang]) ? lang : 'en';
+  const normalizedLang = lang || 'en';
   return {
     t: (key: string, fallback?: string): string => {
+      const all21 = lookupAll21Translation(normalizedLang, key);
+      if (all21) return all21;
+      const dictLang = translations[normalizedLang] ? normalizedLang : 'en';
       return (
-        translations[normalizedLang]?.[key] ||
+        translations[dictLang]?.[key] ||
         translations['en']?.[key] ||
         fallback ||
         key

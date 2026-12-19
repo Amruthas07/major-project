@@ -7,6 +7,7 @@ import {
 } from '../types';
 import { useLanguage } from '../services/language_service';
 import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { getLocalDateStr } from '../utils/timezone_date';
 import {
   FileBarChart2,
   TrendingUp,
@@ -73,25 +74,26 @@ export const ClinicalReportView: React.FC<ClinicalReportViewProps> = ({
   // New report modal state
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportTitle, setReportTitle] = useState('');
-  const [reportDate, setReportDate] = useState(new Date().toISOString().split('T')[0]);
+  const [reportDate, setReportDate] = useState(getLocalDateStr(new Date()));
   const [reportDoctorRemarks, setReportDoctorRemarks] = useState('');
 
-  // Prepare chart data combining IOM recommended bounds and user's actual weight
-  const chartData = [
-    { week: 'W0', targetMin: 54.0, targetMax: 54.0, actual: 54.0 },
-    { week: 'W4', targetMin: 54.2, targetMax: 54.8, actual: 54.1 },
-    { week: 'W8', targetMin: 54.5, targetMax: 55.5, actual: 54.6 },
-    { week: 'W12', targetMin: 55.0, targetMax: 56.5, actual: 55.2 },
-    { week: 'W16', targetMin: 56.2, targetMax: 58.2, actual: 56.8 },
-    { week: 'W20', targetMin: 57.8, targetMax: 60.5, actual: 58.5 },
-    { week: 'W24', targetMin: 59.5, targetMax: 62.8, actual: 60.2 },
-    { week: 'W28', targetMin: 61.2, targetMax: 65.0, actual: null },
-    { week: 'W32', targetMin: 63.0, targetMax: 67.2, actual: null },
-    { week: 'W36', targetMin: 64.5, targetMax: 69.0, actual: null },
-    { week: 'W40', targetMin: 65.5, targetMax: 70.0, actual: null }
+  // Recommended curve baseline uses user's pre-pregnancy weight only; actual points come ONLY from real weightRecords
+  const baseWeight = Number(profile.prePregnancyWeightKg) || 0;
+  const chartData: { week: string; targetMin: number | null; targetMax: number | null; actual: number | null }[] = [
+    { week: 'W0', targetMin: baseWeight || null, targetMax: baseWeight || null, actual: null },
+    { week: 'W4', targetMin: baseWeight ? Number((baseWeight + 0.2).toFixed(1)) : null, targetMax: baseWeight ? Number((baseWeight + 0.8).toFixed(1)) : null, actual: null },
+    { week: 'W8', targetMin: baseWeight ? Number((baseWeight + 0.5).toFixed(1)) : null, targetMax: baseWeight ? Number((baseWeight + 1.5).toFixed(1)) : null, actual: null },
+    { week: 'W12', targetMin: baseWeight ? Number((baseWeight + 1.0).toFixed(1)) : null, targetMax: baseWeight ? Number((baseWeight + 2.5).toFixed(1)) : null, actual: null },
+    { week: 'W16', targetMin: baseWeight ? Number((baseWeight + 2.2).toFixed(1)) : null, targetMax: baseWeight ? Number((baseWeight + 4.2).toFixed(1)) : null, actual: null },
+    { week: 'W20', targetMin: baseWeight ? Number((baseWeight + 3.8).toFixed(1)) : null, targetMax: baseWeight ? Number((baseWeight + 6.5).toFixed(1)) : null, actual: null },
+    { week: 'W24', targetMin: baseWeight ? Number((baseWeight + 5.5).toFixed(1)) : null, targetMax: baseWeight ? Number((baseWeight + 8.8).toFixed(1)) : null, actual: null },
+    { week: 'W28', targetMin: baseWeight ? Number((baseWeight + 7.2).toFixed(1)) : null, targetMax: baseWeight ? Number((baseWeight + 11.0).toFixed(1)) : null, actual: null },
+    { week: 'W32', targetMin: baseWeight ? Number((baseWeight + 9.0).toFixed(1)) : null, targetMax: baseWeight ? Number((baseWeight + 13.2).toFixed(1)) : null, actual: null },
+    { week: 'W36', targetMin: baseWeight ? Number((baseWeight + 10.5).toFixed(1)) : null, targetMax: baseWeight ? Number((baseWeight + 15.0).toFixed(1)) : null, actual: null },
+    { week: 'W40', targetMin: baseWeight ? Number((baseWeight + 11.5).toFixed(1)) : null, targetMax: baseWeight ? Number((baseWeight + 16.0).toFixed(1)) : null, actual: null }
   ];
 
-  // Sync any dynamic weight logs into chart data
+  // Sync ONLY real user weight logs into chart data
   weightRecords.forEach((rec) => {
     const key = `W${rec.week}`;
     const found = chartData.find((d) => d.week === key);
@@ -102,12 +104,15 @@ export const ClinicalReportView: React.FC<ClinicalReportViewProps> = ({
 
   const handleSaveWeight = (e: React.FormEvent) => {
     e.preventDefault();
+    const w = Number(newWeight);
+    if (!Number.isFinite(w) || w < 30 || w > 200) return;
     onAddWeightRecord({
       week: Number(newWeek),
-      weightKg: Number(newWeight),
-      date: new Date().toISOString().split('T')[0],
-      bmi: Number((newWeight / ((profile.heightCm / 100) * (profile.heightCm / 100))).toFixed(1)),
-      notes: 'Routine clinic measurement'
+      weightKg: w,
+      date: getLocalDateStr(new Date()),
+      bmi: Number((w / ((profile.heightCm / 100) * (profile.heightCm / 100))).toFixed(1)),
+      notes: 'Routine clinic measurement',
+      createdAt: new Date().toISOString()
     });
     setShowWeightModal(false);
   };

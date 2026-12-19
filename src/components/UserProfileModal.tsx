@@ -7,6 +7,7 @@ import { AdministrativeLocationService, AdminLocationEntry } from '../services/a
 import {
   calculatePregnancyStage,
   calculateDueDateFromLmp,
+  calculateLmpFromDueDate,
   getTodayLocalIsoDate
 } from '../utils/pregnancy_stage';
 
@@ -86,6 +87,8 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const [newAvoidFood, setNewAvoidFood] = useState('');
   const [locationSearchQuery, setLocationSearchQuery] = useState('');
   const [showManualLocation, setShowManualLocation] = useState(false);
+  const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
+  const [dataActionNotice, setDataActionNotice] = useState<string | null>(null);
 
   const toggleMedicalCondition = (cond: string) => {
     const list = formData.medicalConditions || [];
@@ -165,11 +168,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   if (!isOpen) return null;
 
   const handleLmpChange = (newLmp: string) => {
-    const calculatedEdd = newLmp ? calculateDueDateFromLmp(newLmp) : null;
+    const calculatedEdd = newLmp ? calculateDueDateFromLmp(newLmp) : '';
     setFormData((prev) => ({
       ...prev,
       lmpDate: newLmp,
-      dueDate: prev.dueDate || calculatedEdd || ''
+      dueDate: calculatedEdd,
+      revisedDueDate: ''
+    }));
+  };
+
+  const handleDueDateChange = (newDue: string) => {
+    const calculatedLmp = newDue ? calculateLmpFromDueDate(newDue) : '';
+    setFormData((prev) => ({
+      ...prev,
+      dueDate: newDue,
+      lmpDate: calculatedLmp,
+      revisedDueDate: ''
     }));
   };
 
@@ -219,14 +233,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     const finalStatus = formData.pregnancyStatus || 'active';
     onSave({
       ...formData,
-      lmpDate: formData.lmpDate || computed.effectiveLmpDate || '',
-      dueDate: formData.dueDate || computed.effectiveDueDate || '',
+      lmpDate: computed.effectiveLmpDate || formData.lmpDate || '',
+      dueDate: computed.effectiveDueDate || formData.dueDate || '',
       revisedDueDate: formData.revisedDueDate || '',
       pregnancyStatus: finalStatus,
       deliveryDate: finalStatus === 'delivered' ? (formData.deliveryDate || getTodayLocalIsoDate()) : undefined,
       endedAt: finalStatus !== 'active' ? (formData.endedAt || getTodayLocalIsoDate()) : undefined,
-      weeksPregnant: computed.week || 0,
-      pregnancyMonth: computed.pregnancyMonth
+      weeksPregnant: computed.week ?? 0,
+      pregnancyMonth: computed.pregnancyMonth ?? undefined
     });
     onClose();
   };
@@ -303,15 +317,17 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                   ? 'bg-[#E8D9CD] text-[#223030]'
                   : 'bg-amber-50 text-amber-900 border border-amber-200'
               }`}>
-                {previewStage.isPregnancyEnded
-                  ? previewStage.pregnancyStatus === 'delivered'
+                {previewStage.isPregnancyEnded ? (
+                  previewStage.pregnancyStatus === 'delivered'
                     ? t('stage.delivered_badge', 'Delivery Recorded')
                     : t('stage.ended_badge', 'Tracking Ended')
-                  : !previewStage.hasStageData || !previewStage.week
-                  ? t('stage.missing_badge', 'Enter LMP or Due Date')
-                  : previewStage.isOverdue
-                  ? `Week ${previewStage.week} • Overdue`
-                  : `Week ${previewStage.week} • ${previewStage.trimester}`}
+                ) : !previewStage.hasStageData || previewStage.week === null ? (
+                  t('stage.missing_badge', 'Enter LMP or Due Date')
+                ) : previewStage.isOverdue ? (
+                  `${t('common.week', 'Week')} ${previewStage.week} (${previewStage.gestationalAgeShort}) • ${t('stage.overdue', 'Overdue')}`
+                ) : (
+                  `${t('common.week', 'Week')} ${previewStage.week} (${previewStage.gestationalAgeShort}) • ${t(previewStage.trimester === '1st Trimester' ? 'trimester.1st' : previewStage.trimester === '2nd Trimester' ? 'trimester.2nd' : 'trimester.3rd', previewStage.trimester || '')}`
+                )}
               </span>
             </div>
 
@@ -337,7 +353,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <input
                   type="date"
                   value={formData.dueDate || ''}
-                  onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                  onChange={(e) => handleDueDateChange(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl bg-white border border-[#959D90]/50 text-[#223030] font-semibold outline-none focus:border-[#523D35]"
                 />
               </div>
@@ -369,29 +385,34 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <Baby className="w-4 h-4 text-[#523D35]" />
                     <span className="font-bold">
                       {previewStage.pregnancyStatus === 'delivered'
-                        ? `Delivery recorded${formData.deliveryDate ? ` on ${formData.deliveryDate}` : ''}. Reminders stopped.`
-                        : 'Pregnancy tracking ended. Reminders stopped.'}
+                        ? `${t('stage.delivered_badge', 'Delivery Recorded')}${formData.deliveryDate ? ` (${formData.deliveryDate})` : ''}. ${t('stage.stopped', 'Pregnancy reminders stopped')}.`
+                        : t('stage.reminders_stopped', 'Pregnancy tracking ended. Reminders stopped.')}
                     </span>
                   </div>
                 </div>
               ) : previewStage.needsDateInput ? (
                 <p className="text-[11px] font-semibold">
-                  Enter your <strong>LMP Date</strong> or <strong>Expected Due Date</strong> above. If your doctor gave a revised due date, enter it to override LMP/EDD. PregNutri AI never guesses a default week.
+                  {t('stage.missing_desc', 'Enter your LMP Date or Expected Due Date above. If your doctor gave a revised due date, enter it to override LMP/EDD. PregNutri AI never guesses a default week.')}
                 </p>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <Sparkles className="w-4 h-4 text-[#523D35]" />
                     <span className="font-bold">
-                      Week {previewStage.week} • {previewStage.trimester}
+                      {t('common.week', 'Week')} {previewStage.week} ({previewStage.gestationalAgeShort}) • {t(previewStage.trimester === '1st Trimester' ? 'trimester.1st' : previewStage.trimester === '2nd Trimester' ? 'trimester.2nd' : 'trimester.3rd', previewStage.trimester || '')}
                       {previewStage.isOverdue
-                        ? ` • Overdue (+${previewStage.overdueDays}d past 40w — contact your doctor)`
-                        : ` • ${previewStage.weeksToDelivery} weeks to delivery`}
+                        ? ` • ${t('stage.overdue', 'Overdue')} (+${previewStage.overdueDays}d)`
+                        : ` • ${previewStage.weeksToDelivery} ${t('charts.remainingWeeks', 'weeks to delivery')}`}
                     </span>
                   </div>
                   <span className="text-[10px] font-semibold text-[#523D35]">
-                    Source: {previewStage.source === 'revised_due_date' ? "Doctor's Revised EDD" : previewStage.source === 'lmp' ? 'LMP Date' : 'Expected Due Date'}
-                    {previewStage.effectiveDueDate ? ` (EDD ${previewStage.effectiveDueDate})` : ''}
+                    {t('stage.sourceLabel', 'Source')}:{' '}
+                    {previewStage.dueDateSource === 'revised_due_date'
+                      ? t('profile.revisedDueDate', "Doctor's Revised EDD")
+                      : previewStage.dueDateSource === 'lmp'
+                      ? t('profile.lmpDate', 'LMP Date')
+                      : t('profile.dueDate', 'Expected Due Date')}
+                    {previewStage.effectiveDueDate ? ` (${previewStage.effectiveDueDate})` : ''}
                   </span>
                 </div>
               )}
@@ -697,18 +718,18 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
             <p className="text-[11px] text-[#523D35] mb-2 font-medium">
               {t('diet.choosePreference') || 'Choose your food preference'}
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, dietPreference: 'Vegetarian', isVegetarian: true })}
                 className={`p-3 rounded-2xl border-2 text-left transition flex items-center gap-3 cursor-pointer ${
-                  normalizeDietPreference(formData.dietPreference) === 'vegetarian'
+                  normalizeDietPreference(formData.dietPreference) === 'vegetarian' && formData.dietPreference !== 'Eggetarian'
                     ? 'bg-[#E8D9CD] border-[#223030] shadow-xs'
                     : 'bg-white border-[#959D90]/40 hover:bg-[#EFEFE9]'
                 }`}
               >
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${
-                  normalizeDietPreference(formData.dietPreference) === 'vegetarian' ? 'bg-[#223030] text-white' : 'bg-[#EFEFE9]'
+                  normalizeDietPreference(formData.dietPreference) === 'vegetarian' && formData.dietPreference !== 'Eggetarian' ? 'bg-[#223030] text-white' : 'bg-[#EFEFE9]'
                 }`}>
                   🥬
                 </div>
@@ -717,7 +738,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <span className="font-black text-xs text-[#223030]">
                       {t('diet.vegetarian') || 'Vegetarian'}
                     </span>
-                    {normalizeDietPreference(formData.dietPreference) === 'vegetarian' && (
+                    {normalizeDietPreference(formData.dietPreference) === 'vegetarian' && formData.dietPreference !== 'Eggetarian' && (
                       <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-emerald-600 text-white text-[10px]">
                         ✓
                       </span>
@@ -731,15 +752,46 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
               <button
                 type="button"
-                onClick={() => setFormData({ ...formData, dietPreference: 'Non-Vegetarian', isVegetarian: false })}
+                onClick={() => setFormData({ ...formData, dietPreference: 'Eggetarian', isVegetarian: false })}
                 className={`p-3 rounded-2xl border-2 text-left transition flex items-center gap-3 cursor-pointer ${
-                  normalizeDietPreference(formData.dietPreference) === 'non-vegetarian'
+                  formData.dietPreference === 'Eggetarian'
                     ? 'bg-[#E8D9CD] border-[#223030] shadow-xs'
                     : 'bg-white border-[#959D90]/40 hover:bg-[#EFEFE9]'
                 }`}
               >
                 <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${
-                  normalizeDietPreference(formData.dietPreference) === 'non-vegetarian' ? 'bg-[#223030] text-white' : 'bg-[#EFEFE9]'
+                  formData.dietPreference === 'Eggetarian' ? 'bg-[#223030] text-white' : 'bg-[#EFEFE9]'
+                }`}>
+                  🥚
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between">
+                    <span className="font-black text-xs text-[#223030]">
+                      {t('diet.eggetarian') || 'Eggetarian'}
+                    </span>
+                    {formData.dietPreference === 'Eggetarian' && (
+                      <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-teal-600 text-white text-[10px]">
+                        ✓
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[10px] text-[#523D35] font-semibold mt-0.5 leading-tight">
+                    {t('diet.eggetarianDesc') || 'Vegetarian + well-cooked eggs'}
+                  </p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setFormData({ ...formData, dietPreference: 'Non-Vegetarian', isVegetarian: false })}
+                className={`p-3 rounded-2xl border-2 text-left transition flex items-center gap-3 cursor-pointer ${
+                  normalizeDietPreference(formData.dietPreference) === 'non-vegetarian' && formData.dietPreference !== 'Eggetarian'
+                    ? 'bg-[#E8D9CD] border-[#223030] shadow-xs'
+                    : 'bg-white border-[#959D90]/40 hover:bg-[#EFEFE9]'
+                }`}
+              >
+                <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 ${
+                  normalizeDietPreference(formData.dietPreference) === 'non-vegetarian' && formData.dietPreference !== 'Eggetarian' ? 'bg-[#223030] text-white' : 'bg-[#EFEFE9]'
                 }`}>
                   🍗
                 </div>
@@ -748,7 +800,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                     <span className="font-black text-xs text-[#223030]">
                       {t('diet.nonVegetarian') || 'Non-Vegetarian'}
                     </span>
-                    {normalizeDietPreference(formData.dietPreference) === 'non-vegetarian' && (
+                    {normalizeDietPreference(formData.dietPreference) === 'non-vegetarian' && formData.dietPreference !== 'Eggetarian' && (
                       <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-amber-600 text-white text-[10px]">
                         ✓
                       </span>
@@ -939,6 +991,101 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 />
               </div>
             </div>
+          </div>
+
+          {/* Section 7: Data Privacy, Export & Delete */}
+          <div className="p-4 rounded-2xl bg-[#E8D9CD]/60 border border-[#959D90]/40 space-y-3">
+            <div className="flex items-start justify-between gap-3 flex-wrap">
+              <div>
+                <h4 className="font-extrabold text-[#223030] text-xs uppercase tracking-wider flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 text-[#523D35]" />
+                  <span>{t('profile.privacyTitle', 'Your Health Data & Privacy')}</span>
+                </h4>
+                <p className="text-[11px] text-[#523D35] mt-0.5 leading-relaxed">
+                  Download a copy of your profile and logs as JSON, or permanently clear all saved local data from this device. This app gives general guidance and does not replace your doctor.
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    const snapshot: Record<string, unknown> = {
+                      exportedAt: new Date().toISOString(),
+                      profile: formData
+                    };
+                    for (let i = 0; i < window.localStorage.length; i++) {
+                      const k = window.localStorage.key(i);
+                      if (k && k.startsWith('pregnutri_')) {
+                        const rawVal = window.localStorage.getItem(k);
+                        try {
+                          snapshot[k] = rawVal ? JSON.parse(rawVal) : null;
+                        } catch {
+                          snapshot[k] = rawVal;
+                        }
+                      }
+                    }
+                    const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `pregnutri-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(url);
+                    setDataActionNotice('Your data export (JSON) has been downloaded.');
+                  } catch {
+                    setDataActionNotice('Unable to export data right now. Please try again.');
+                  }
+                }}
+                className="px-3.5 py-2 rounded-xl bg-white hover:bg-[#EFEFE9] text-[#223030] border border-[#959D90]/50 text-xs font-bold cursor-pointer transition"
+              >
+                Export My Data (JSON)
+              </button>
+
+              {!confirmDeleteAll ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteAll(true)}
+                  className="px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 text-xs font-bold cursor-pointer transition"
+                >
+                  Delete All My Data
+                </button>
+              ) : (
+                <div className="flex items-center gap-2 flex-wrap bg-rose-50 px-3 py-1.5 rounded-xl border border-rose-300">
+                  <span className="text-[11px] font-bold text-rose-900">Confirm permanent delete?</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const keysToDelete: string[] = [];
+                      for (let i = 0; i < window.localStorage.length; i++) {
+                        const k = window.localStorage.key(i);
+                        if (k && k.startsWith('pregnutri_')) keysToDelete.push(k);
+                      }
+                      keysToDelete.forEach((k) => window.localStorage.removeItem(k));
+                      setConfirmDeleteAll(false);
+                      setDataActionNotice('All local PregNutri data has been cleared. Reloading...');
+                      setTimeout(() => window.location.reload(), 600);
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-bold cursor-pointer"
+                  >
+                    Yes, Delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteAll(false)}
+                    className="px-2.5 py-1 rounded-lg bg-white text-[#523D35] border border-[#959D90]/40 text-[11px] font-bold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
+            </div>
+            {dataActionNotice && (
+              <p className="text-[11px] font-bold text-[#223030]">{dataActionNotice}</p>
+            )}
           </div>
 
           {/* Action Buttons */}

@@ -68,12 +68,16 @@ export interface ConfirmedMealItem {
 
 export interface CalculatedMealNutrition {
   totals: DetailedNutrients;
+  missingNutrientFields: string[];
+  hasMissingData: boolean;
   itemBreakdowns: Array<{
     foodId: string;
     name: string;
     quantityGrams: number;
     nutrients: DetailedNutrients;
-    source: 'ICMR-NIN IFCT 2017' | 'USDA Supplementary' | 'Standard Culinary Data';
+    rawNutrients: Record<keyof DetailedNutrients, number | null>;
+    missingNutrientFields: string[];
+    source: 'ICMR-NIN IFCT 2017' | 'USDA Supplementary' | 'INDB / Regional Dataset' | 'Unverified Item (Missing Data)';
   }>;
   safetyAlerts: string[];
   allergyAlerts: string[];
@@ -99,17 +103,24 @@ export interface NutritionTargetSet {
 export interface LoggedMealRecord {
   id: string;
   userId: string;
-  date: string; // YYYY-MM-DD
-  time: string; // HH:MM
-  mealType: 'Breakfast' | 'Morning Snack' | 'Lunch' | 'Evening Snack' | 'Dinner' | 'Late Snack';
+  date: string; // YYYY-MM-DD (local_date in user's timezone)
+  local_date?: string; // Canonical YYYY-MM-DD in Asia/Kolkata (or user's timezone)
+  timezone?: string; // e.g. 'Asia/Kolkata'
+  time: string; // Formatted local time (e.g. '12:40 AM')
+  mealType: 'Breakfast' | 'Mid-Morning Snack' | 'Morning Snack' | 'Lunch' | 'Evening Snack' | 'Dinner' | 'Late Snack' | 'Snack';
+  mealSlot?: 'Breakfast' | 'Mid-Morning Snack' | 'Lunch' | 'Evening Snack' | 'Dinner';
   foodImage?: string;
   foodNames: string[];
   items: ConfirmedMealItem[];
   nutrients: DetailedNutrients;
   nutritionScore: number; // 0 - 100
   source: string;
+  hiddenFromHistory?: boolean;
+  migratedAt?: string;
+  createdAt?: string;
+  editedAt?: string;
   notes?: string;
-  timestamp: string; // ISO string
+  timestamp: string; // UTC ISO string
 }
 
 export interface NutritionInsight {
@@ -441,6 +452,7 @@ export function calculateMealNutrition(items: ConfirmedMealItem[], profile?: any
   const itemBreakdowns: CalculatedMealNutrition['itemBreakdowns'] = [];
   const safetyAlerts: string[] = [];
   const allergyAlerts: string[] = [];
+  const mealMissingFields = new Set<string>();
 
   const userAllergies = (profile?.allergies || []).map((a: string) => a.toLowerCase().trim());
   const userCustomAllergies = (profile?.customAllergies || []).map((a: string) => a.toLowerCase().trim());
@@ -450,56 +462,73 @@ export function calculateMealNutrition(items: ConfirmedMealItem[], profile?: any
     const foodId = item.foodId;
     const foodDbItem = FOOD_DATABASE_ITEMS.find(f => f.id === foodId);
     const compData = ICMR_FOOD_COMPOSITION_DATA[foodId] || {};
+    const hasVerifiedComp = Boolean(ICMR_FOOD_COMPOSITION_DATA[foodId]);
+    const hasDbItem = Boolean(foodDbItem);
 
-    // Determine weight in grams:
-    // If unit is 'ml', 1 ml ~ 1.02 g for standard gravies/beverages
+    // Determine weight factor (per 100g/ml basis)
     const factor = (item.quantity || 100) / 100;
 
-    const itemNutrients: DetailedNutrients = {
-      calories: Math.round(((compData.calories ?? foodDbItem?.calories ?? 150) * factor) * 10) / 10,
-      protein: Math.round(((compData.protein ?? foodDbItem?.protein ?? 4) * factor) * 10) / 10,
-      carbohydrates: Math.round(((compData.carbohydrates ?? foodDbItem?.carbohydrates ?? 20) * factor) * 10) / 10,
-      fat: Math.round(((compData.fat ?? foodDbItem?.fat ?? 3) * factor) * 10) / 10,
-      saturatedFat: Math.round(((compData.saturatedFat ?? 0.8) * factor) * 10) / 10,
-      fiber: Math.round(((compData.fiber ?? foodDbItem?.fiber ?? 2.5) * factor) * 10) / 10,
-      sugar: Math.round(((compData.sugar ?? foodDbItem?.sugar ?? 1.0) * factor) * 10) / 10,
-
-      // Vitamins
-      vitaminA: Math.round(((compData.vitaminA ?? foodDbItem?.vitaminA ?? 20) * factor) * 10) / 10,
-      vitaminB1: Math.round(((compData.vitaminB1 ?? 0.15) * factor) * 100) / 100,
-      vitaminB2: Math.round(((compData.vitaminB2 ?? 0.10) * factor) * 100) / 100,
-      vitaminB3: Math.round(((compData.vitaminB3 ?? 1.5) * factor) * 100) / 100,
-      vitaminB5: Math.round(((compData.vitaminB5 ?? 0.6) * factor) * 100) / 100,
-      vitaminB6: Math.round(((compData.vitaminB6 ?? foodDbItem?.vitaminB6 ?? 0.15) * factor) * 100) / 100,
-      vitaminB7: Math.round(((compData.vitaminB7 ?? 2.5) * factor) * 10) / 10,
-      vitaminB9: Math.round(((compData.vitaminB9 ?? foodDbItem?.folate ?? 25) * factor) * 10) / 10,
-      vitaminB12: Math.round(((compData.vitaminB12 ?? foodDbItem?.vitaminB12 ?? 0) * factor) * 100) / 100,
-      vitaminC: Math.round(((compData.vitaminC ?? foodDbItem?.vitaminC ?? 5) * factor) * 10) / 10,
-      vitaminD: Math.round(((compData.vitaminD ?? foodDbItem?.vitaminD ?? 0) * factor) * 100) / 100,
-      vitaminE: Math.round(((compData.vitaminE ?? foodDbItem?.vitaminE ?? 0.8) * factor) * 10) / 10,
-      vitaminK: Math.round(((compData.vitaminK ?? foodDbItem?.vitaminK ?? 2.0) * factor) * 10) / 10,
-
-      // Minerals
-      calcium: Math.round(((compData.calcium ?? foodDbItem?.calcium ?? 40) * factor) * 10) / 10,
-      iron: Math.round(((compData.iron ?? foodDbItem?.iron ?? 2.0) * factor) * 10) / 10,
-      magnesium: Math.round(((compData.magnesium ?? foodDbItem?.magnesium ?? 45) * factor) * 10) / 10,
-      phosphorus: Math.round(((compData.phosphorus ?? 120) * factor) * 10) / 10,
-      potassium: Math.round(((compData.potassium ?? foodDbItem?.potassium ?? 250) * factor) * 10) / 10,
-      sodium: Math.round(((compData.sodium ?? foodDbItem?.sodium ?? 150) * factor) * 10) / 10,
-      zinc: Math.round(((compData.zinc ?? foodDbItem?.zinc ?? 1.2) * factor) * 10) / 10,
-      copper: Math.round(((compData.copper ?? 0.2) * factor) * 100) / 100,
-      manganese: Math.round(((compData.manganese ?? 0.6) * factor) * 100) / 100,
-      selenium: Math.round(((compData.selenium ?? 7.5) * factor) * 10) / 10,
-      iodine: Math.round(((compData.iodine ?? 5.0) * factor) * 10) / 10,
-
-      // Other
-      choline: Math.round(((compData.choline ?? 25) * factor) * 10) / 10,
-      omega3: Math.round(((compData.omega3 ?? 0.05) * factor) * 100) / 100
+    const scaleOrNull = (val: unknown, decimals: number = 1): number | null => {
+      if (typeof val !== 'number' || !Number.isFinite(val)) return null;
+      const mul = Math.pow(10, decimals);
+      return Math.round(val * factor * mul) / mul;
     };
 
-    // Accumulate into totals
+    const rawNutrients: Record<keyof DetailedNutrients, number | null> = {
+      calories: scaleOrNull(compData.calories ?? foodDbItem?.calories, 1),
+      protein: scaleOrNull(compData.protein ?? foodDbItem?.protein, 1),
+      carbohydrates: scaleOrNull(compData.carbohydrates ?? foodDbItem?.carbohydrates, 1),
+      fat: scaleOrNull(compData.fat ?? foodDbItem?.fat, 1),
+      saturatedFat: scaleOrNull(compData.saturatedFat, 1),
+      fiber: scaleOrNull(compData.fiber ?? foodDbItem?.fiber, 1),
+      sugar: scaleOrNull(compData.sugar ?? foodDbItem?.sugar, 1),
+
+      // Vitamins (no fabricated fallbacks — null when absent)
+      vitaminA: scaleOrNull(compData.vitaminA ?? foodDbItem?.vitaminA, 1),
+      vitaminB1: scaleOrNull(compData.vitaminB1, 2),
+      vitaminB2: scaleOrNull(compData.vitaminB2, 2),
+      vitaminB3: scaleOrNull(compData.vitaminB3, 2),
+      vitaminB5: scaleOrNull(compData.vitaminB5, 2),
+      vitaminB6: scaleOrNull(compData.vitaminB6 ?? foodDbItem?.vitaminB6, 2),
+      vitaminB7: scaleOrNull(compData.vitaminB7, 1),
+      vitaminB9: scaleOrNull(compData.vitaminB9 ?? foodDbItem?.folate, 1),
+      vitaminB12: scaleOrNull(compData.vitaminB12 ?? foodDbItem?.vitaminB12, 2),
+      vitaminC: scaleOrNull(compData.vitaminC ?? foodDbItem?.vitaminC, 1),
+      vitaminD: scaleOrNull(compData.vitaminD ?? foodDbItem?.vitaminD, 2),
+      vitaminE: scaleOrNull(compData.vitaminE ?? foodDbItem?.vitaminE, 1),
+      vitaminK: scaleOrNull(compData.vitaminK ?? foodDbItem?.vitaminK, 1),
+
+      // Minerals (no fabricated fallbacks — null when absent)
+      calcium: scaleOrNull(compData.calcium ?? foodDbItem?.calcium, 1),
+      iron: scaleOrNull(compData.iron ?? foodDbItem?.iron, 1),
+      magnesium: scaleOrNull(compData.magnesium ?? foodDbItem?.magnesium, 1),
+      phosphorus: scaleOrNull(compData.phosphorus, 1),
+      potassium: scaleOrNull(compData.potassium ?? foodDbItem?.potassium, 1),
+      sodium: scaleOrNull(compData.sodium ?? foodDbItem?.sodium, 1),
+      zinc: scaleOrNull(compData.zinc ?? foodDbItem?.zinc, 1),
+      copper: scaleOrNull(compData.copper, 2),
+      manganese: scaleOrNull(compData.manganese, 2),
+      selenium: scaleOrNull(compData.selenium, 1),
+      iodine: scaleOrNull(compData.iodine, 1),
+
+      // Other
+      choline: scaleOrNull(compData.choline, 1),
+      omega3: scaleOrNull(compData.omega3, 2)
+    };
+
+    const itemMissingFields: string[] = [];
+    const itemNutrients = {} as DetailedNutrients;
+
     (Object.keys(totals) as Array<keyof DetailedNutrients>).forEach(k => {
-      totals[k] = Math.round((totals[k] + itemNutrients[k]) * 100) / 100;
+      const measured = rawNutrients[k];
+      if (measured === null) {
+        itemMissingFields.push(k);
+        mealMissingFields.add(k);
+        itemNutrients[k] = 0;
+      } else {
+        itemNutrients[k] = measured;
+        totals[k] = Math.round((totals[k] + measured) * 100) / 100;
+      }
     });
 
     itemBreakdowns.push({
@@ -507,7 +536,13 @@ export function calculateMealNutrition(items: ConfirmedMealItem[], profile?: any
       name: item.name,
       quantityGrams: item.quantity,
       nutrients: itemNutrients,
-      source: ICMR_FOOD_COMPOSITION_DATA[foodId] ? 'ICMR-NIN IFCT 2017' : 'Standard Culinary Data'
+      rawNutrients,
+      missingNutrientFields: itemMissingFields,
+      source: hasVerifiedComp
+        ? 'ICMR-NIN IFCT 2017'
+        : hasDbItem
+        ? 'INDB / Regional Dataset'
+        : 'Unverified Item (Missing Data)'
     });
 
     // Check pregnancy safety
@@ -528,8 +563,11 @@ export function calculateMealNutrition(items: ConfirmedMealItem[], profile?: any
     });
   });
 
+  const missingNutrientFields = Array.from(mealMissingFields);
   return {
     totals,
+    missingNutrientFields,
+    hasMissingData: missingNutrientFields.length > 0,
     itemBreakdowns,
     safetyAlerts,
     allergyAlerts

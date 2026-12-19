@@ -70,6 +70,7 @@ export default function App() {
 
   const { t } = useLanguage();
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [showSourcesModal, setShowSourcesModal] = useState(false);
 
   // Ensure speech synthesis voices are loaded asynchronously when the app initializes (browser quirk)
   useEffect(() => {
@@ -99,7 +100,7 @@ export default function App() {
         </h2>
         <p className="text-xs text-[#E8D9CD] mt-2 flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-          <span>Verifying secure maternal session...</span>
+          <span>{t('app.verifyingSession', 'Verifying secure maternal session...')}</span>
         </p>
       </div>
     );
@@ -146,7 +147,7 @@ export default function App() {
               </button>
               <div className="flex items-center gap-2">
                 <span className="text-[11px] font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-1 rounded-full uppercase tracking-wider hidden sm:inline">
-                  PregNutri AI Maternal Services
+                  {t('app.maternalServices', 'PregNutri AI Maternal Services')}
                 </span>
               </div>
             </div>
@@ -157,14 +158,11 @@ export default function App() {
                 <ExpectantMotherArt className="w-full h-full object-contain filter drop-shadow-xl" />
               </div>
               <span className="px-3.5 py-1 rounded-full text-[10px] font-black bg-[#E8D9CD] text-[#523D35] border border-[#BBA58F]/40 uppercase tracking-wider mb-2">
-                Maternal Healthcare Portal
+                {t('app.portalBadge', 'Maternal Healthcare Portal')}
               </span>
-              <h2 className="text-2xl font-black text-[#223030] tracking-tight">Welcome to PregNutri AI</h2>
-              <p className="text-xs text-[#523D35] font-semibold mt-1">
-                ಕ್ಲಾಸಿಕ್ ತಾಯಿಯ ಪೋಷಕಾಂಶ ಮತ್ತು ಸ್ಮಾರ್ಟ್ ದಿನಚರಿ ಒಡನಾಡಿ
-              </p>
+              <h2 className="text-2xl font-black text-[#223030] tracking-tight">{t('app.welcomeTitle', 'Welcome to PregNutri AI')}</h2>
               <p className="text-xs text-[#523D35] mt-2.5 leading-relaxed max-w-md">
-                Sign in or create your maternal account to access personalized ICMR-NIN nutrition recommendations, regional meal plans, pregnancy tracking, and clinical reports.
+                {t('app.welcomeDesc', 'Sign in or create your maternal account to access personalized ICMR-NIN nutrition recommendations, regional meal plans, pregnancy tracking, and clinical reports.')}
               </p>
               <button
                 type="button"
@@ -172,7 +170,7 @@ export default function App() {
                 className="mt-6 px-7 py-3.5 rounded-2xl bg-[#223030] hover:bg-[#523D35] text-[#EFEFE9] text-xs font-bold transition shadow-lg hover:shadow-xl cursor-pointer flex items-center gap-2 transform hover:-translate-y-0.5 active:translate-y-0"
               >
                 <Sparkles className="w-4 h-4 text-[#BBA58F]" />
-                <span>Sign In or Create Account</span>
+                <span>{t('app.signInOrCreate', 'Sign In or Create Account')}</span>
               </button>
             </div>
           ) : (
@@ -196,7 +194,7 @@ export default function App() {
             )}
 
             {(activeTab === 'food-database' || activeTab === 'recipes') && (
-              <FoodDatabaseView />
+              <FoodDatabaseView onOpenProfile={() => setIsProfileModalOpen(true)} />
             )}
 
             {activeTab === 'meal-planner' && (
@@ -259,20 +257,62 @@ export default function App() {
       </main>
 
       {/* 4. Professional Clinical Footer in Deep Charcoal Green */}
-      <footer className="border-t border-[#523D35]/30 bg-[#223030] py-8 text-center text-xs text-[#E8D9CD]">
-        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="border-t border-[#523D35]/30 bg-[#223030] py-7 text-center text-xs text-[#E8D9CD]">
+        <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
             <span className="font-extrabold text-[#EFEFE9] tracking-tight text-sm">PregNutri AI</span>
             <span className="text-[#BBA58F]">•</span>
-            <span className="text-[#BBA58F] font-semibold">
-              Clinical Maternal Nutrition &amp; Smart Logs Companion
-            </span>
+            <button
+              type="button"
+              onClick={() => setShowSourcesModal(true)}
+              className="text-[#BBA58F] hover:text-[#EFEFE9] underline font-semibold cursor-pointer"
+            >
+              {t('footer.sources', 'Sources')}
+            </button>
           </div>
-          <p className="text-[11px] text-[#E8D9CD]/80 max-w-xl text-center sm:text-right leading-relaxed">
-            Medical nutrition standards aligned with ICMR-NIN 2020 Maternal Guidelines &amp; NHM Digital Health Stack. Always consult your attending obstetrician for personalized clinical care.
+          <p className="text-[11px] text-[#E8D9CD]/90 max-w-xl text-center sm:text-right leading-relaxed">
+            {t('footer.disclaimer', 'This app gives general guidance and does not replace your doctor.')}
           </p>
         </div>
       </footer>
+
+      {showSourcesModal && (
+        <div className="fixed inset-0 z-50 bg-[#223030]/75 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-[#EFEFE9] text-[#223030] rounded-3xl max-w-lg w-full p-6 border border-[#959D90]/40 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black">{t('footer.sourcesTitle', 'Reference Sources')}</h3>
+              <button
+                type="button"
+                onClick={() => setShowSourcesModal(false)}
+                className="px-2.5 py-1 rounded-lg bg-[#E8D9CD] text-[#223030] text-xs font-bold cursor-pointer"
+              >
+                {t('action.close', 'Close')}
+              </button>
+            </div>
+            <ul className="space-y-2.5 text-xs text-[#523D35] leading-relaxed">
+              <li>
+                <strong className="text-[#223030]">IFCT 2017</strong> — Indian Food Composition Tables, National Institute of Nutrition (ICMR-NIN), Hyderabad.{' '}
+                <a href="https://www.nin.res.in/ebooks/IFCT2017.pdf" target="_blank" rel="noreferrer noopener" className="underline font-semibold">nin.res.in</a>
+              </li>
+              <li>
+                <strong className="text-[#223030]">ICMR-NIN RDA (2020/2024)</strong> — Nutrient Requirements &amp; Dietary Guidelines for Indians (Pregnancy &amp; Lactation).{' '}
+                <a href="https://www.nin.res.in/dietaryguidelines/pdfjs/locale/DGI07052024P.pdf" target="_blank" rel="noreferrer noopener" className="underline font-semibold">nin.res.in</a>
+              </li>
+              <li>
+                <strong className="text-[#223030]">IOM / NAM (2009)</strong> — Weight Gain During Pregnancy: Reexamining the Guidelines.{' '}
+                <a href="https://www.ncbi.nlm.nih.gov/books/NBK32813/" target="_blank" rel="noreferrer noopener" className="underline font-semibold">ncbi.nlm.nih.gov</a>
+              </li>
+              <li>
+                <strong className="text-[#223030]">WHO Maternal Care</strong> — Recommendations on Antenatal Care for a Positive Pregnancy Experience.{' '}
+                <a href="https://www.who.int/publications/i/item/9789241549912" target="_blank" rel="noreferrer noopener" className="underline font-semibold">who.int</a>
+              </li>
+            </ul>
+            <p className="text-[11px] text-[#523D35] pt-2 border-t border-[#959D90]/30">
+              {t('footer.disclaimer', 'This app gives general guidance and does not replace your doctor.')}
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* 5. User Profile Editing Modal */}
       <UserProfileModal

@@ -9,6 +9,10 @@ import {
 } from 'lucide-react';
 import { LoggedMealRecord, DetailedNutrients, getMaternalNutritionTargets } from '../nutrition_engine';
 import { calculatePregnancyStage } from '../utils/pregnancy_stage';
+import { getAuthoritativeRdaTargets } from '../config/icmr_nin_2020_targets';
+import { useLanguage } from '../services/language_service';
+import { getIntlLocale } from '../utils/date_utils';
+import { getLocalDateStr } from '../utils/timezone_date';
 
 interface NutritionAnalyticsViewProps {
   loggedMeals: LoggedMealRecord[];
@@ -25,17 +29,23 @@ export const NutritionAnalyticsView: React.FC<NutritionAnalyticsViewProps> = ({
   onOpenScanner = () => {},
   language = 'en'
 }) => {
+  const { currentLanguageCode } = useLanguage();
+  const activeLocale = getIntlLocale(language || currentLanguageCode);
   const activeProfile = profile || userProfile || {};
+  const stage = useMemo(() => calculatePregnancyStage(activeProfile), [activeProfile]);
   const targetSet = useMemo(() => getMaternalNutritionTargets(activeProfile), [activeProfile]);
   const targets = targetSet?.targets || ({} as any);
+  const authFallback = useMemo(
+    () => getAuthoritativeRdaTargets(stage.trimester || '1st Trimester', activeProfile),
+    [stage.trimester, activeProfile]
+  );
 
-  const calTarget = targets.calories?.target ?? 2350;
-  const protTarget = targets.protein?.target ?? 68;
-  const ironTarget = targets.iron?.target ?? 27;
-  const calcTarget = targets.calcium?.target ?? 1000;
-  const fiberTarget = targets.fiber?.target ?? 35;
+  const calTarget = targets.calories?.target ?? authFallback.calories;
+  const protTarget = targets.protein?.target ?? authFallback.protein;
+  const ironTarget = targets.iron?.target ?? authFallback.iron;
+  const calcTarget = targets.calcium?.target ?? authFallback.calcium;
+  const fiberTarget = targets.fiber?.target ?? authFallback.fiber;
 
-  const stage = useMemo(() => calculatePregnancyStage(activeProfile), [activeProfile]);
   const currentWeek = stage.week;
   const prePregnancyWeight = activeProfile?.weightKg || activeProfile?.prePregnancyWeightKg || 58;
   const userHeightCm = activeProfile?.heightCm || 162;
@@ -116,10 +126,14 @@ export const NutritionAnalyticsView: React.FC<NutritionAnalyticsViewProps> = ({
     const now = new Date();
     for (let i = 6; i >= 0; i--) {
       const d = new Date(now.getTime() - i * 86400000);
-      const dateStr = d.toISOString().split('T')[0];
-      const dayName = d.toLocaleDateString('en-US', { weekday: 'short' });
+      const dateStr = getLocalDateStr(d);
+      const dayName = d.toLocaleDateString(activeLocale, { weekday: 'short', timeZone: 'Asia/Kolkata' });
 
-      const dayMeals = loggedMeals.filter(m => m.date === dateStr);
+      const dayMeals = loggedMeals.filter(m => {
+        if (m.hiddenFromHistory || String(m.source || '').toLowerCase() === 'system_generated') return false;
+        const mDate = m.local_date || m.date || (m.timestamp ? getLocalDateStr(m.timestamp) : '');
+        return mDate === dateStr;
+      });
       let calories = 0;
       let protein = 0;
       let iron = 0;

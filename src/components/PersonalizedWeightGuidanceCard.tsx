@@ -19,6 +19,7 @@ import {
 } from '../utils/maternal_weight_guidance';
 import { useLanguage } from '../services/language_service';
 import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { getLocalDateStr } from '../utils/timezone_date';
 
 interface PersonalizedWeightGuidanceCardProps {
   userProfile: Partial<UserProfile>;
@@ -107,7 +108,7 @@ export const PersonalizedWeightGuidanceCard: React.FC<PersonalizedWeightGuidance
     e.preventDefault();
     const w = parseFloat(logWeightInput);
     if (!isNaN(w) && w > 30 && w < 200 && onAddWeightRecord) {
-      const todayStr = new Date().toISOString().split('T')[0];
+      const todayStr = getLocalDateStr(new Date());
       const heightM = (userProfile.heightCm || 162) / 100;
       const bmi = Number((w / (heightM * heightM)).toFixed(1));
       onAddWeightRecord({

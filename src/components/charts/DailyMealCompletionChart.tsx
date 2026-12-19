@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Utensils, CheckCircle2, Clock, CircleDot } from 'lucide-react';
 import { useLanguage } from '../../services/language_service';
 import { LoggedMealRecord } from '../../types';
+import { getLocalDateStr } from '../../utils/timezone_date';
 
 interface DailyMealCompletionChartProps {
   loggedMeals: LoggedMealRecord[];
@@ -25,14 +26,16 @@ export const DailyMealCompletionChart: React.FC<DailyMealCompletionChartProps> =
 }) => {
   const { t, tCategory } = useLanguage();
 
-  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const todayStr = useMemo(() => getLocalDateStr(new Date()), []);
 
-  // Filter today's logged meals
+  // Filter today's visible logged meals using local_date
   const todaysMeals = useMemo(() => {
-    return loggedMeals.filter((m) => {
-      if (m.date) return m.date === todayStr;
-      if ((m as any).loggedAt) return (m as any).loggedAt.startsWith(todayStr);
-      return true;
+    return loggedMeals.filter((m: any) => {
+      if (m?.hiddenFromHistory || String(m?.source || '').toLowerCase() === 'system_generated') return false;
+      const d = m.local_date || m.date || (m.timestamp ? getLocalDateStr(m.timestamp) : '');
+      if (d) return d === todayStr;
+      if (m.loggedAt) return getLocalDateStr(m.loggedAt) === todayStr;
+      return false;
     });
   }, [loggedMeals, todayStr]);
 

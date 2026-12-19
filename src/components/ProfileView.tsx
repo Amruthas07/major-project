@@ -16,14 +16,25 @@ import {
   Droplets
 } from 'lucide-react';
 import { useLanguage, ALL_INDIAN_LANGUAGES } from '../services/language_service';
-import { getTrimesterFromWeek, getTrimesterNumber } from '../utils/pregnancy_stage';
+import {
+  calculatePregnancyStage,
+  calculateDueDateFromLmp,
+  calculateLmpFromDueDate,
+  getTodayLocalIsoDate
+} from '../utils/pregnancy_stage';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
 
 interface ProfileViewProps {
   userProfile: {
     name: string;
     age: number;
-    pregnancyWeek: number;
-    trimester: number;
+    pregnancyWeek?: number;
+    trimester?: number;
+    lmpDate?: string;
+    dueDate?: string;
+    revisedDueDate?: string;
+    pregnancyStatus?: 'active' | 'delivered' | 'ended';
+    deliveryDate?: string;
     weightKg?: number;
     heightCm?: number;
     state?: string;
@@ -50,6 +61,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   const { selectedLanguage, setLanguage, t } = useLanguage();
   const [profile, setProfile] = useState({
     ...userProfile,
+    lmpDate: userProfile.lmpDate || '',
+    dueDate: userProfile.dueDate || '',
+    revisedDueDate: userProfile.revisedDueDate || '',
+    pregnancyStatus: userProfile.pregnancyStatus || 'active',
+    deliveryDate: userProfile.deliveryDate || '',
     weightKg: userProfile.weightKg || 58,
     heightCm: userProfile.heightCm || 162,
     state: userProfile.state || 'Karnataka',
@@ -57,9 +73,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
   });
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
 
+  const stage = usePregnancyStage(profile);
+
   useEffect(() => {
     setProfile({
       ...userProfile,
+      lmpDate: userProfile.lmpDate || '',
+      dueDate: userProfile.dueDate || '',
+      revisedDueDate: userProfile.revisedDueDate || '',
+      pregnancyStatus: userProfile.pregnancyStatus || 'active',
+      deliveryDate: userProfile.deliveryDate || '',
       weightKg: userProfile.weightKg || 58,
       heightCm: userProfile.heightCm || 162,
       state: userProfile.state || 'Karnataka',
@@ -69,7 +92,15 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    onUpdateProfile(profile);
+    const computed = calculatePregnancyStage(profile);
+    onUpdateProfile({
+      ...profile,
+      lmpDate: computed.effectiveLmpDate || profile.lmpDate || '',
+      dueDate: computed.effectiveDueDate || profile.dueDate || '',
+      pregnancyWeek: computed.week ?? 0,
+      weeksPregnant: computed.week ?? 0,
+      trimester: computed.trimesterNumber ?? 1
+    });
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 3000);
   };
@@ -90,10 +121,16 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#523D35] text-[#E8D9CD] text-[11px] font-black uppercase tracking-wider border border-[#BBA58F]/30">
             <Sparkles className="w-3 h-3 text-[#BBA58F]" />
-            <span>Trimester {profile.trimester} • Week {profile.pregnancyWeek}</span>
+            <span>
+              {stage.isPregnancyEnded
+                ? t('stage.ended_badge', 'Tracking Ended')
+                : stage.hasStageData && stage.week !== null
+                ? `${stage.trimester} • ${t('common.week', 'Week')} ${stage.week} (${stage.gestationalAgeShort})`
+                : t('stage.missing_badge', 'Enter LMP or Due Date')}
+            </span>
           </div>
-          <h1 className="text-2xl font-black text-[#223030] mt-1">{profile.name || 'Maternal Profile'}</h1>
-          <p className="text-xs text-[#523D35] font-medium">Personalized clinical nutrition targets, region & pregnancy settings</p>
+          <h1 className="text-2xl font-black text-[#223030] mt-1">{profile.name || t('profile.title', 'Maternal Profile')}</h1>
+          <p className="text-xs text-[#523D35] font-medium">{t('profile.modalSubtitle', 'Personalized clinical nutrition targets, region & pregnancy settings')}</p>
         </div>
       </section>
 
@@ -162,42 +199,59 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
           </div>
         </div>
 
-        {/* Section: Pregnancy Stage & Biometrics */}
+        {/* Section: Pregnancy Dates & Biometrics */}
         <div className="bg-[#E8D9CD] rounded-3xl p-6 sm:p-7 border border-[#959D90] shadow-xs space-y-4">
           <div className="flex items-center gap-2 pb-3 border-b border-[#959D90]/30">
             <Calendar className="w-4 h-4 text-[#523D35]" />
-            <h2 className="text-base font-bold text-[#223030]">{t('profile.pregnancyStage', 'Pregnancy Stage & Biometrics')}</h2>
+            <h2 className="text-base font-bold text-[#223030]">{t('profile.gestation', 'Pregnancy Dates & Stage Tracking')}</h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#523D35]">{t('profile.pregnancyWeek', 'Pregnancy Week (1–40+)')}</label>
+              <label className="text-xs font-bold text-[#523D35]">{t('profile.lmpDate', 'Last Menstrual Period (LMP)')}</label>
               <input
-                type="number"
-                min="1"
-                max="44"
-                value={profile.pregnancyWeek || ''}
+                type="date"
+                max={getTodayLocalIsoDate()}
+                value={profile.lmpDate || ''}
                 onChange={(e) => {
-                  const week = Number(e.target.value);
-                  const trim = week > 0 ? getTrimesterNumber(getTrimesterFromWeek(week)) : 1;
-                  setProfile({ ...profile, pregnancyWeek: week, trimester: trim });
+                  const lmp = e.target.value;
+                  setProfile({
+                    ...profile,
+                    lmpDate: lmp,
+                    dueDate: lmp ? calculateDueDateFromLmp(lmp) : '',
+                    revisedDueDate: ''
+                  });
                 }}
-                className="w-full px-4 py-2.5 rounded-xl border border-[#959D90] bg-[#EFEFE9] text-xs font-medium text-[#223030] focus:outline-none focus:ring-2 focus:ring-[#523D35]/20 focus:border-[#523D35] transition-colors"
-                required
+                className="w-full px-4 py-2.5 rounded-xl border border-[#959D90] bg-[#EFEFE9] text-xs font-medium text-[#223030]"
               />
             </div>
 
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[#523D35]">{t('profile.currentTrimester', 'Current Trimester')}</label>
-              <select
-                value={profile.trimester}
-                onChange={(e) => setProfile({ ...profile, trimester: Number(e.target.value) })}
-                className="w-full px-4 py-2.5 rounded-xl border border-[#959D90] bg-[#EFEFE9] text-xs font-medium text-[#223030] focus:outline-none focus:ring-2 focus:ring-[#523D35]/20 focus:border-[#523D35] transition-colors"
-              >
-                <option value={1}>{t('profile.trimester1', 'Trimester 1 (Weeks 1–13)')}</option>
-                <option value={2}>{t('profile.trimester2', 'Trimester 2 (Weeks 14–27)')}</option>
-                <option value={3}>{t('profile.trimester3', 'Trimester 3 (Weeks 28–40)')}</option>
-              </select>
+              <label className="text-xs font-bold text-[#523D35]">{t('profile.dueDate', 'Expected Due Date (EDD)')}</label>
+              <input
+                type="date"
+                value={profile.dueDate || ''}
+                onChange={(e) => {
+                  const due = e.target.value;
+                  setProfile({
+                    ...profile,
+                    dueDate: due,
+                    lmpDate: due ? calculateLmpFromDueDate(due) : '',
+                    revisedDueDate: ''
+                  });
+                }}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#959D90] bg-[#EFEFE9] text-xs font-medium text-[#223030]"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[#523D35]">{t('profile.revisedDueDate', "Doctor's Revised EDD")}</label>
+              <input
+                type="date"
+                value={profile.revisedDueDate || ''}
+                onChange={(e) => setProfile({ ...profile, revisedDueDate: e.target.value })}
+                className="w-full px-4 py-2.5 rounded-xl border border-[#959D90] bg-[#EFEFE9] text-xs font-medium text-[#223030]"
+              />
             </div>
 
             <div className="space-y-1.5">

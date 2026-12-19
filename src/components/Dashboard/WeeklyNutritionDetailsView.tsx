@@ -21,7 +21,7 @@ import {
 import { useAppContext } from '../../context/AppContext';
 import { useLanguage } from '../../services/language_service';
 import { firestoreService, hasRealFirebase } from '../../firebase';
-import { getLocalDateString, getLocalTodayDateString } from '../../utils/date_utils';
+import { getLocalDateString, getLocalTodayDateString, getIntlLocale } from '../../utils/date_utils';
 import { calculatePregnancyWeekForDate, getTrimesterFromWeek } from '../../utils/pregnancy_stage';
 import { usePregnancyStage } from '../../hooks/usePregnancyStage';
 import { DailyCalendarRecord, DayMealItem, LoggedMealRecord } from '../../types';
@@ -253,7 +253,7 @@ export const WeeklyNutritionDetailsView: React.FC<WeeklyNutritionDetailsViewProp
         'day.friday',
         'day.saturday'
       ];
-      const dayName = t(weekdayKeys[idx], dateObj.toLocaleDateString('en-US', { weekday: 'short' }));
+      const dayName = t(weekdayKeys[idx], dateObj.toLocaleDateString(getIntlLocale(currentLanguageCode), { weekday: 'short' }));
 
       const calRecord = calendarRecords[dateStr] || {};
       const dailyMealEntries = dailyMealLogsMap[dateStr] || [];

@@ -190,8 +190,6 @@ class NotificationService {
         if (this.swRegistration && 'showNotification' in this.swRegistration) {
           this.swRegistration.showNotification(event.title, {
             body: event.message,
-            icon: '/assets/aistudio/image_d414d922.png',
-            badge: '/assets/aistudio/image_d414d922.png',
             tag: `meal-${event.mealType}-${event.date}`,
             data: {
               url: '/',
@@ -202,8 +200,7 @@ class NotificationService {
           });
         } else if ('Notification' in window) {
           new Notification(event.title, {
-            body: event.message,
-            icon: '/assets/aistudio/image_d414d922.png'
+            body: event.message
           });
         }
       } catch (e) {

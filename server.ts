@@ -2,7 +2,7 @@ import express from 'express';
 import path from 'path';
 import fs from 'fs';
 import dotenv from 'dotenv';
-import { GoogleGenAI, Type } from '@google/genai';
+import { GoogleGenAI } from '@google/genai';
 import { KAGGLE_PROCESSED_FOOD_DATABASE } from './src/services/kaggle_food_pipeline.ts';
 import { isMatchingState, normalizeStateName, toStructuredRecommendation } from './src/utils/state_food_filter.ts';
 import type { StructuredFoodRecommendation } from './src/utils/state_food_filter.ts';
@@ -15,6 +15,7 @@ import {
   formatIcmrTargetsForPrompt,
   ICMR_NIN_2020_BASE_TARGETS
 } from './src/config/icmr_nin_2020_targets.ts';
+import { LANGUAGE_PROMPT_NAMES } from './src/i18n/all_21_translations.ts';
 
 function resolveServerPregnancyContext(profile: any, explicitWeeks?: number) {
   const stage = calculatePregnancyStage(profile);
@@ -87,7 +88,7 @@ function getAI(): GoogleGenAI {
 // -------------------------------------------------------------
 // RESILIENT GEMINI EXECUTION WITH RETRY & FALLBACK MODELS
 // -------------------------------------------------------------
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.7-flash', 'gemini-3.1-flash-lite'];
+const GEMINI_MODELS = ['gemini-4-hydrogen', 'gemini-helium', 'gemini-3.5-flash-lite'];
 
 async function executeGeminiWithRetry<T>(
   action: (modelName: string) => Promise<T>,
@@ -168,23 +169,7 @@ app.post('/api/chat', async (req, res) => {
     const taluk = profile?.taluk || '';
     const village = profile?.village || '';
 
-    const langNameMap: Record<string, string> = {
-      hi: 'Hindi (हिंदी)',
-      kn: 'Kannada (ಕನ್ನಡ)',
-      ta: 'Tamil (தமிழ்)',
-      te: 'Telugu (తెలుగు)',
-      ml: 'Malayalam (മലയാളം)',
-      mr: 'Marathi (मराठी)',
-      bn: 'Bengali (বাংলা)',
-      gu: 'Gujarati (ગુજરાતી)',
-      pa: 'Punjabi (ਪੰਜਾਬੀ)',
-      or: 'Odia (ଓଡ଼ିଆ)',
-      ur: 'Urdu (اردو)',
-      as: 'Assamese (অসমীয়া)',
-      en: 'English'
-    };
-
-    const targetLanguageName = langNameMap[currentLang] || 'English';
+    const targetLanguageName = LANGUAGE_PROMPT_NAMES[currentLang] || 'English';
 
     const systemInstruction = `
 You are PregNutri AI, a certified Clinical Maternal Nutritionist and Obstetric Health Companion specialized in Indian maternal health and nutrition.
@@ -240,24 +225,27 @@ CLINICAL & NUTRITIONAL GUIDELINES & CORE MANDATORY FILTERING RULES:
 6. Medical Safety Disclaimer: Remind the mother gently that this is nutritional guidance, not an emergency medical diagnosis. For severe symptoms (vaginal bleeding, severe abdominal cramps, blurred vision, sudden swelling, or reduced fetal movement), advise immediate hospital care or using the app's Emergency SOS.
 `;
 
-    // Convert chat history format if provided
-    const chatHistory = history ? history.map((msg: any) => ({
-      role: msg.sender === 'user' ? 'user' : 'model',
-      parts: [{ text: msg.text }]
-    })) : [];
+    // Build stateless turn input with history replay for Interactions API
+    const historyTranscript = Array.isArray(history) && history.length > 0
+      ? history
+          .slice(-10)
+          .map((msg: any) => `${msg.sender === 'user' ? 'User' : 'Assistant'}: ${msg.text}`)
+          .join('\n')
+      : '';
+    const turnInput = historyTranscript
+      ? `Previous conversation:\n${historyTranscript}\n\nUser: ${message}`
+      : message;
 
     const response = await executeGeminiWithRetry(async (modelName) => {
-      const chat = getAI().chats.create({
+      return await getAI().interactions.create({
         model: modelName,
-        config: {
-          systemInstruction
-        },
-        history: chatHistory
+        input: turnInput,
+        system_instruction: systemInstruction,
+        store: false
       });
-      return await chat.sendMessage({ message });
     });
 
-    res.json({ text: response.text });
+    res.json({ text: response.output_text || '' });
 
   } catch (error: any) {
     console.error('Gemini Chat API Error:', error);
@@ -596,15 +584,7 @@ app.post('/api/analyze-recipe', async (req, res) => {
     }
 
     const currentLang = language || 'en';
-    const langNameMap: Record<string, string> = {
-      hi: 'Hindi (हिंदी)',
-      kn: 'Kannada (ಕನ್ನಡ)',
-      ta: 'Tamil (தமிழ்)',
-      te: 'Telugu (తెలుగు)',
-      ml: 'Malayalam (മലയാളം)',
-      en: 'English'
-    };
-    const targetLanguageName = langNameMap[currentLang] || 'English';
+    const targetLanguageName = LANGUAGE_PROMPT_NAMES[currentLang] || 'English';
 
     const stageCtx = resolveServerPregnancyContext(profile);
     const diet = profile?.diet || profile?.dietPreference || 'Vegetarian';
@@ -660,72 +640,73 @@ Return a JSON object conforming strictly to this schema:
 }
 `;
 
-    const contents: any[] = [];
+    const inputBlocks: any[] = [];
     if (image && typeof image === 'string' && image.startsWith('data:image/')) {
-      const base64Data = image.replace(/^data:image\/\w+;base64,/, '');
-      const mimeType = image.match(/^data:(image\/\w+);base64,/)?.[1] || 'image/jpeg';
-      contents.push({
-        inlineData: {
-          mimeType,
-          data: base64Data
-        }
+      const base64Data = image.replace(/^data:image\/[^;]+;base64,/, '');
+      const mimeType = image.match(/^data:(image\/[^;]+);base64,/)?.[1] || 'image/jpeg';
+      inputBlocks.push({
+        type: 'image',
+        mime_type: mimeType,
+        data: base64Data
       });
     }
-    contents.push({ text: prompt });
+    inputBlocks.push({ type: 'text', text: prompt });
 
     const response = await executeGeminiWithRetry(async (modelName) => {
-      return await getAI().models.generateContent({
+      return await getAI().interactions.create({
         model: modelName,
-        contents,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
+        input: inputBlocks,
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
             properties: {
-              traditionalName: { type: Type.STRING },
-              description: { type: Type.STRING },
-              category: { type: Type.STRING },
-              isVegetarian: { type: Type.BOOLEAN },
-              preparationTimeMinutes: { type: Type.NUMBER },
-              cookingMethod: { type: Type.STRING },
+              traditionalName: { type: 'string' },
+              description: { type: 'string' },
+              category: { type: 'string' },
+              isVegetarian: { type: 'boolean' },
+              preparationTimeMinutes: { type: 'number' },
+              cookingMethod: { type: 'string' },
               suggestedIngredients: {
-                type: Type.ARRAY,
+                type: 'array',
                 items: {
-                  type: Type.OBJECT,
+                  type: 'object',
                   properties: {
-                    name: { type: Type.STRING },
-                    quantity: { type: Type.NUMBER },
-                    unit: { type: Type.STRING },
-                    notes: { type: Type.STRING }
+                    name: { type: 'string' },
+                    quantity: { type: 'number' },
+                    unit: { type: 'string' },
+                    notes: { type: 'string' }
                   },
                   required: ['name', 'quantity', 'unit']
                 }
               },
               servingSize: {
-                type: Type.OBJECT,
+                type: 'object',
                 properties: {
-                  totalGrams: { type: Type.NUMBER },
-                  servings: { type: Type.NUMBER },
-                  servingGrams: { type: Type.NUMBER },
-                  servingUnit: { type: Type.STRING }
+                  totalGrams: { type: 'number' },
+                  servings: { type: 'number' },
+                  servingGrams: { type: 'number' },
+                  servingUnit: { type: 'string' }
                 },
                 required: ['totalGrams', 'servings', 'servingGrams']
               },
               foodSafety: {
-                type: Type.OBJECT,
+                type: 'object',
                 properties: {
-                  level: { type: Type.STRING },
-                  explanation: { type: Type.STRING }
+                  level: { type: 'string' },
+                  explanation: { type: 'string' }
                 },
                 required: ['level', 'explanation']
               },
               allergens: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
+                type: 'array',
+                items: { type: 'string' }
               },
               pregnancyNutritionNotes: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
+                type: 'array',
+                items: { type: 'string' }
               }
             },
             required: ['traditionalName', 'description', 'suggestedIngredients', 'servingSize', 'foodSafety', 'allergens', 'pregnancyNutritionNotes']
@@ -734,7 +715,7 @@ Return a JSON object conforming strictly to this schema:
       });
     });
 
-    const resultText = response.text;
+    const resultText = response.output_text;
     const parsed = JSON.parse(resultText || '{}');
     parsed.traditionalName = traditionalName;
     res.json(parsed);
@@ -781,15 +762,7 @@ app.post('/api/scan-food-photo', async (req, res) => {
     }
 
     const currentLang = language || 'en';
-    const langNameMap: Record<string, string> = {
-      hi: 'Hindi (हिंदी)',
-      kn: 'Kannada (ಕನ್ನಡ)',
-      ta: 'Tamil (தமிழ்)',
-      te: 'Telugu (తెలుగు)',
-      ml: 'Malayalam (മലയാളം)',
-      en: 'English'
-    };
-    const targetLanguageName = langNameMap[currentLang] || 'English';
+    const targetLanguageName = LANGUAGE_PROMPT_NAMES[currentLang] || 'English';
 
     // Clean base64 image data
     const base64Data = image.replace(/^data:image\/\w+;base64,/, "");
@@ -908,57 +881,55 @@ Return a structured JSON object strictly conforming to the following schema:
 }
 `;
 
-    const imagePart = {
-      inlineData: {
-        mimeType,
-        data: base64Data,
-      },
-    };
-
     const response = await executeGeminiWithRetry(async (modelName) => {
-      return await getAI().models.generateContent({
+      return await getAI().interactions.create({
         model: modelName,
-        contents: [imagePart, { text: prompt }],
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
+        input: [
+          { type: 'image', mime_type: mimeType, data: base64Data },
+          { type: 'text', text: prompt }
+        ],
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
             properties: {
-              isRealFoodPhoto: { type: Type.BOOLEAN },
-              rejectionReason: { type: Type.STRING },
-              detectionConfidence: { type: Type.INTEGER },
-              dishOverview: { type: Type.STRING },
+              isRealFoodPhoto: { type: 'boolean' },
+              rejectionReason: { type: 'string' },
+              detectionConfidence: { type: 'integer' },
+              dishOverview: { type: 'string' },
               detectedFoods: {
-                type: Type.ARRAY,
+                type: 'array',
                 items: {
-                  type: Type.OBJECT,
+                  type: 'object',
                   properties: {
-                    id: { type: Type.STRING },
-                    name: { type: Type.STRING },
-                    regionalName: { type: Type.STRING },
-                    confidence: { type: Type.INTEGER },
-                    matchedDbId: { type: Type.STRING },
-                    defaultGrams: { type: Type.NUMBER },
-                    isLiquid: { type: Type.BOOLEAN },
-                    portionDescription: { type: Type.STRING },
+                    id: { type: 'string' },
+                    name: { type: 'string' },
+                    regionalName: { type: 'string' },
+                    confidence: { type: 'integer' },
+                    matchedDbId: { type: 'string' },
+                    defaultGrams: { type: 'number' },
+                    isLiquid: { type: 'boolean' },
+                    portionDescription: { type: 'string' },
                     visibleIngredients: {
-                      type: Type.ARRAY,
-                      items: { type: Type.STRING }
+                      type: 'array',
+                      items: { type: 'string' }
                     },
-                    pregnancySuitability: { type: Type.STRING },
-                    pregnancySafetyNotes: { type: Type.STRING },
-                    portionConsiderations: { type: Type.STRING },
+                    pregnancySuitability: { type: 'string' },
+                    pregnancySafetyNotes: { type: 'string' },
+                    portionConsiderations: { type: 'string' },
                     estimatedNutrients: {
-                      type: Type.OBJECT,
+                      type: 'object',
                       properties: {
-                        calories: { type: Type.NUMBER },
-                        protein: { type: Type.NUMBER },
-                        carbohydrates: { type: Type.NUMBER },
-                        fat: { type: Type.NUMBER },
-                        fiber: { type: Type.NUMBER },
-                        iron: { type: Type.NUMBER },
-                        calcium: { type: Type.NUMBER },
-                        folate: { type: Type.NUMBER }
+                        calories: { type: 'number' },
+                        protein: { type: 'number' },
+                        carbohydrates: { type: 'number' },
+                        fat: { type: 'number' },
+                        fiber: { type: 'number' },
+                        iron: { type: 'number' },
+                        calcium: { type: 'number' },
+                        folate: { type: 'number' }
                       },
                       required: ['calories', 'protein', 'carbohydrates', 'fat', 'fiber', 'iron', 'calcium', 'folate']
                     }
@@ -967,33 +938,33 @@ Return a structured JSON object strictly conforming to the following schema:
                 }
               },
               totalEstimatedNutrition: {
-                type: Type.OBJECT,
+                type: 'object',
                 properties: {
-                  calories: { type: Type.NUMBER },
-                  protein: { type: Type.NUMBER },
-                  carbohydrates: { type: Type.NUMBER },
-                  fat: { type: Type.NUMBER },
-                  fiber: { type: Type.NUMBER },
-                  iron: { type: Type.NUMBER },
-                  calcium: { type: Type.NUMBER },
-                  folate: { type: Type.NUMBER }
+                  calories: { type: 'number' },
+                  protein: { type: 'number' },
+                  carbohydrates: { type: 'number' },
+                  fat: { type: 'number' },
+                  fiber: { type: 'number' },
+                  iron: { type: 'number' },
+                  calcium: { type: 'number' },
+                  folate: { type: 'number' }
                 }
               },
-              pregnancySuitability: { type: Type.STRING },
-              pregnancySuitabilityCategory: { type: Type.STRING },
+              pregnancySuitability: { type: 'string' },
+              pregnancySuitabilityCategory: { type: 'string' },
               safetyConcerns: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
+                type: 'array',
+                items: { type: 'string' }
               },
-              portionAdvice: { type: Type.STRING },
-              educationalDisclaimer: { type: Type.STRING },
+              portionAdvice: { type: 'string' },
+              educationalDisclaimer: { type: 'string' },
               allergenWarnings: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
+                type: 'array',
+                items: { type: 'string' }
               },
               nutritionalHighlights: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING }
+                type: 'array',
+                items: { type: 'string' }
               }
             },
             required: ['isRealFoodPhoto', 'rejectionReason', 'detectedFoods', 'dishOverview', 'pregnancySuitability', 'allergenWarnings', 'nutritionalHighlights']
@@ -1002,7 +973,7 @@ Return a structured JSON object strictly conforming to the following schema:
       });
     });
 
-    const resultText = response.text;
+    const resultText = response.output_text;
     res.json(JSON.parse(resultText || '{}'));
   } catch (error: any) {
     console.error('Gemini Photo Scanner API Error:', error);
@@ -1160,21 +1131,13 @@ app.post('/api/analyze-plate', async (req, res) => {
     const { dishes = [], language = 'en', weeksPregnant, profile } = req.body;
     const stageCtx = resolveServerPregnancyContext(profile, weeksPregnant);
     const currentLang = language || 'en';
-    const langNameMap: Record<string, string> = {
-      hi: 'Hindi (हिंदी)',
-      kn: 'Kannada (ಕನ್ನಡ)',
-      ta: 'Tamil (தமிழ்)',
-      te: 'Telugu (తెలుగు)',
-      ml: 'Malayalam (മലയാളം)',
-      en: 'English'
-    };
-    const targetLanguageName = langNameMap[currentLang] || 'English';
+    const targetLanguageName = LANGUAGE_PROMPT_NAMES[currentLang] || 'English';
     const dishListStr = Array.isArray(dishes) ? dishes.join(', ') : String(dishes);
 
     const prompt = `Analyze the plate containing: ${dishListStr}. 
 Provide the Plate Overview & Maternal Assessment and Safety & Nutrition details for a pregnant mother (${stageCtx.gestationLabel}).
 ${stageCtx.targetSummary}
-CRITICAL: You MUST write the entire response in the target language corresponding to code: "${currentLang}" (e.g., if lang is 'kn', write entirely in Kannada script).
+CRITICAL: You MUST write the entire response strictly in ${targetLanguageName} (code: "${currentLang}"). Do not mix unrequested languages.
 
 Return a JSON object:
 {
@@ -1184,17 +1147,19 @@ Return a JSON object:
 }`;
 
     const response = await executeGeminiWithRetry(async (modelName) => {
-      return await getAI().models.generateContent({
+      return await getAI().interactions.create({
         model: modelName,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
+        input: prompt,
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
             properties: {
-              dishOverview: { type: Type.STRING },
-              pregnancySuitability: { type: Type.STRING },
-              pregnancySuitabilityCategory: { type: Type.STRING }
+              dishOverview: { type: 'string' },
+              pregnancySuitability: { type: 'string' },
+              pregnancySuitabilityCategory: { type: 'string' }
             },
             required: ['dishOverview', 'pregnancySuitability']
           }
@@ -1202,7 +1167,7 @@ Return a JSON object:
       });
     });
 
-    const parsed = JSON.parse(response.text || '{}');
+    const parsed = JSON.parse(response.output_text || '{}');
     res.json(parsed);
   } catch (error) {
     console.error('Analyze Plate API Error:', error);
@@ -1275,70 +1240,68 @@ Return a structured JSON object strictly conforming to the following fields:
 }
     `;
 
-    const imagePart = {
-      inlineData: {
-        mimeType,
-        data: base64Data,
-      },
-    };
-
     const response = await executeGeminiWithRetry(async (modelName) => {
-      return await getAI().models.generateContent({
+      return await getAI().interactions.create({
         model: modelName,
-        contents: [imagePart, { text: prompt }],
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
+        input: [
+          { type: 'image', mime_type: mimeType, data: base64Data },
+          { type: 'text', text: prompt }
+        ],
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: {
+            type: 'object',
             properties: {
               detectedFoods: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+                type: 'array',
+                items: { type: 'string' },
                 description: 'Array of recognized traditional Indian foods'
               },
               estimatedQuantity: {
-                type: Type.STRING,
+                type: 'string',
                 description: 'Text description of estimated portion sizes'
               },
               nutrition: {
-                type: Type.OBJECT,
+                type: 'object',
                 properties: {
-                  calories: { type: Type.NUMBER, description: 'Calories in kcal' },
-                  protein: { type: Type.NUMBER, description: 'Protein in grams' },
-                  iron: { type: Type.NUMBER, description: 'Iron in mg' },
-                  calcium: { type: Type.NUMBER, description: 'Calcium in mg' },
-                  fiber: { type: Type.NUMBER, description: 'Fiber in grams' },
-                  water: { type: Type.NUMBER, description: 'Water in ml' }
+                  calories: { type: 'number', description: 'Calories in kcal' },
+                  protein: { type: 'number', description: 'Protein in grams' },
+                  iron: { type: 'number', description: 'Iron in mg' },
+                  calcium: { type: 'number', description: 'Calcium in mg' },
+                  fiber: { type: 'number', description: 'Fiber in grams' },
+                  water: { type: 'number', description: 'Water in ml' }
                 },
                 required: ['calories', 'protein', 'iron', 'calcium', 'fiber', 'water']
               },
               nutritionScore: {
-                type: Type.INTEGER,
+                type: 'integer',
                 description: 'Pregnancy clinical rating between 0 and 100'
               },
               missingNutrients: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+                type: 'array',
+                items: { type: 'string' },
                 description: 'Nutrients this meal lacks'
               },
               excessNutrients: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+                type: 'array',
+                items: { type: 'string' },
                 description: 'Nutrients that are too high'
               },
               suggestions: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+                type: 'array',
+                items: { type: 'string' },
                 description: 'Pregnancy-focused nutritional suggestions'
               },
               warnings: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+                type: 'array',
+                items: { type: 'string' },
                 description: 'Clinical safety warnings'
               },
               replacementFoods: {
-                type: Type.ARRAY,
-                items: { type: Type.STRING },
+                type: 'array',
+                items: { type: 'string' },
                 description: 'Safer or higher-nutrient traditional alternatives'
               }
             },
@@ -1358,7 +1321,7 @@ Return a structured JSON object strictly conforming to the following fields:
       });
     });
 
-    const resultText = response.text;
+    const resultText = response.output_text;
     res.json(JSON.parse(resultText || '{}'));
 
   } catch (error: any) {
@@ -1450,24 +1413,23 @@ Return a structured JSON strictly conforming to this schema:
 }
     `;
 
-    const imagePart = {
-      inlineData: {
-        mimeType,
-        data: base64Data,
-      },
-    };
-
+    const receiptLangName = LANGUAGE_PROMPT_NAMES[req.body?.language || 'en'] || 'English';
     const response = await executeGeminiWithRetry(async (modelName) => {
-      return await getAI().models.generateContent({
+      return await getAI().interactions.create({
         model: modelName,
-        contents: [imagePart, { text: prompt }],
-        config: {
-          responseMimeType: 'application/json'
+        input: [
+          { type: 'image', mime_type: mimeType, data: base64Data },
+          { type: 'text', text: `${prompt}\nMANDATORY LANGUAGE: Write maternalBenefit, trimesterSuitability, preparationSummary, primaryNutrientBoost, overallNutritionSummary, and missingNutritionTip strictly in ${receiptLangName}.` }
+        ],
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json'
         }
       });
     });
 
-    const resultText = response.text;
+    const resultText = response.output_text;
     res.json(JSON.parse(resultText || '{}'));
   } catch (error: any) {
     console.error('Gemini Receipt Analysis Error, applying smart fallback:', error);
@@ -1625,100 +1587,64 @@ Return a structured JSON object strictly conforming to the following fields:
 Ensure the analysis is highly customized for her specific week of pregnancy, diet, deficiencies, and allergies. Avoid dangerous foods. Include the required disclaimer.
     `;
 
-    let response;
-    if (image) {
-      const base64Data = image.replace(/^data:image\/\w+;base64,/, "");
-      const mimeType = image.match(/^data:(image\/\w+);base64,/)?.[1] || "image/jpeg";
-      
-      const imagePart = {
-        inlineData: {
-          mimeType,
-          data: base64Data,
+    const reportLangName = LANGUAGE_PROMPT_NAMES[req.body?.language || 'en'] || 'English';
+    const reportSchema = {
+      type: 'object',
+      properties: {
+        summary: { type: 'string' },
+        status: { type: 'string' },
+        parameters: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              value: { type: 'string' },
+              status: { type: 'string' },
+              recommendation: { type: 'string' }
+            },
+            required: ['name', 'value', 'status', 'recommendation']
+          }
         },
-      };
-      
-      response = await executeGeminiWithRetry(async (modelName) => {
-        return await getAI().models.generateContent({
-          model: modelName,
-          contents: [imagePart, { text: prompt }],
-          config: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                summary: { type: Type.STRING },
-                status: { type: Type.STRING },
-                parameters: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      name: { type: Type.STRING },
-                      value: { type: Type.STRING },
-                      status: { type: Type.STRING },
-                      recommendation: { type: Type.STRING }
-                    },
-                    required: ['name', 'value', 'status', 'recommendation']
-                  }
-                },
-                dietRecommendations: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING }
-                },
-                lifestyleAdvice: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING }
-                },
-                disclaimer: { type: Type.STRING }
-              },
-              required: ['summary', 'status', 'parameters', 'dietRecommendations', 'lifestyleAdvice', 'disclaimer']
-            }
-          }
-        });
-      });
-    } else {
-      response = await executeGeminiWithRetry(async (modelName) => {
-        return await getAI().models.generateContent({
-          model: modelName,
-          contents: prompt,
-          config: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-              type: Type.OBJECT,
-              properties: {
-                summary: { type: Type.STRING },
-                status: { type: Type.STRING },
-                parameters: {
-                  type: Type.ARRAY,
-                  items: {
-                    type: Type.OBJECT,
-                    properties: {
-                      name: { type: Type.STRING },
-                      value: { type: Type.STRING },
-                      status: { type: Type.STRING },
-                      recommendation: { type: Type.STRING }
-                    },
-                    required: ['name', 'value', 'status', 'recommendation']
-                  }
-                },
-                dietRecommendations: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING }
-                },
-                lifestyleAdvice: {
-                  type: Type.ARRAY,
-                  items: { type: Type.STRING }
-                },
-                disclaimer: { type: Type.STRING }
-              },
-              required: ['summary', 'status', 'parameters', 'dietRecommendations', 'lifestyleAdvice', 'disclaimer']
-            }
-          }
-        });
-      });
-    }
+        dietRecommendations: {
+          type: 'array',
+          items: { type: 'string' }
+        },
+        lifestyleAdvice: {
+          type: 'array',
+          items: { type: 'string' }
+        },
+        disclaimer: { type: 'string' }
+      },
+      required: ['summary', 'status', 'parameters', 'dietRecommendations', 'lifestyleAdvice', 'disclaimer']
+    };
 
-    const resultText = response.text;
+    const reportPromptWithLang = `${prompt}\nMANDATORY LANGUAGE: Write summary, recommendation, dietRecommendations, lifestyleAdvice, and disclaimer strictly in ${reportLangName}.`;
+    const reportInput: any = image
+      ? [
+          {
+            type: 'image',
+            mime_type: image.match(/^data:(image\/[^;]+);base64,/)?.[1] || 'image/jpeg',
+            data: image.replace(/^data:image\/[^;]+;base64,/, '')
+          },
+          { type: 'text', text: reportPromptWithLang }
+        ]
+      : reportPromptWithLang;
+
+    const response = await executeGeminiWithRetry(async (modelName) => {
+      return await getAI().interactions.create({
+        model: modelName,
+        input: reportInput,
+        store: false,
+        response_format: {
+          type: 'text',
+          mime_type: 'application/json',
+          schema: reportSchema
+        }
+      });
+    });
+
+    const resultText = response.output_text;
     res.json(JSON.parse(resultText || '{}'));
   } catch (error: any) {
     console.error('Gemini Report Analysis API Error:', error);
@@ -1788,45 +1714,94 @@ app.get('/api/food-image', async (req, res) => {
       return res.end(imgBuffer);
     }
 
-    // 3. High-quality South Indian curated URLs mapping
-    const fallbackUrls: Record<string, string> = {
-      ragi_mudde: 'https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=500&q=80',
-      akki_roti: 'https://images.unsplash.com/photo-1590301157890-4810ed352733?w=500&q=80',
-      bisi_bele_bath: 'https://images.unsplash.com/photo-1601050690597-df056fb4ce78?w=500&q=80',
-      mysore_pak: 'https://images.unsplash.com/photo-1541832676-9b763b0239ab?w=500&q=80',
-      ven_pongal: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500&q=80',
-      kootu: 'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=500&q=80',
-      appam: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500&q=80',
-      puttu: 'https://images.unsplash.com/photo-1626132647523-66f5bf380027?w=500&q=80',
-      avial: 'https://images.unsplash.com/photo-1540189549336-e6e99c3679fe?w=500&q=80',
-      pesarattu: 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=500&q=80',
-      gongura_pappu: 'https://images.unsplash.com/photo-1547592180-85f173990554?w=500&q=80',
-      pulihora: 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?w=500&q=80',
-      sarva_pindi: 'https://images.unsplash.com/photo-1556017487-52cd68a29dee?w=500&q=80',
-      jonna_roti: 'https://images.unsplash.com/photo-1610192244261-3f33de3f55e4?w=500&q=80',
-      idli_sambar: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=500&q=80',
-      dosa: 'https://images.unsplash.com/photo-1668236543090-82eba5ee5976?w=500&q=80',
-      morungai_keerai_soup: 'https://images.unsplash.com/photo-1547592165-e1d17eff60ab?w=500&q=80',
-      curd_yogurt: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?w=500&q=80',
-      sesame_chikki: 'https://images.unsplash.com/photo-1590080875515-8a3a8dc5735e?w=500&q=80',
-      boiled_egg: 'https://images.unsplash.com/photo-1525351484163-7529414344d8?w=500&q=80',
-      unripe_papaya: 'https://images.unsplash.com/photo-1526318896980-cf78c088247c?w=500&q=80',
-      pineapple_fresh: 'https://images.unsplash.com/photo-1550258987-190a2d41a8ba?w=500&q=80',
-      tender_coconut_water: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?w=500&q=80',
-      nongu_palm_fruit: 'https://images.unsplash.com/photo-1528825871115-3581a5387919?w=500&q=80',
-      nendran_banana: 'https://images.unsplash.com/photo-1566393028639-d108a42c46a7?w=500&q=80',
-      soaked_almonds: 'https://images.unsplash.com/photo-1508888633167-93721309bcb0?w=500&q=80',
-      dates_khajur: 'https://images.unsplash.com/photo-1505576399279-565b52d4ac71?w=500&q=80',
-      cooked_spinach_palak: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=500&q=80'
-    };
-
-    // Fast resolution from curated URLs
-    const fallbackUrl = fallbackUrls[foodId] || `https://images.unsplash.com/photo-1615485290382-441e4d049cb5?w=500&q=80`;
-    return res.redirect(fallbackUrl);
+    // 3. Never redirect unknown dishes to unrelated Unsplash photos — return 404 honestly
+    return res.status(404).json({
+      available: false,
+      foodId,
+      dishName: foodName || foodId,
+      reason: 'No verified dish image available'
+    });
 
   } catch (error: any) {
     console.error('Food Image Endpoint Error:', error);
     res.status(500).json({ error: 'Failed to process food image' });
+  }
+});
+
+// 4b. Open Food Facts Live Barcode Proxy (ODbL 1.0, missing values preserved as null)
+app.get('/api/open-food-facts/:barcode', async (req, res) => {
+  try {
+    const barcode = String(req.params.barcode || '').trim();
+    if (!/^\d{8,14}$/.test(barcode)) {
+      return res.status(400).json({ error: 'Invalid barcode format. Expected 8-14 digits.' });
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 8000);
+    const upstream = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json`, {
+      signal: controller.signal,
+      headers: { 'User-Agent': 'PregNutriAI/1.0 (nutrition-reference)' }
+    });
+    clearTimeout(timeoutId);
+
+    if (!upstream.ok) {
+      return res.status(upstream.status).json({ error: 'Open Food Facts lookup failed' });
+    }
+
+    const payload: any = await upstream.json();
+    if (payload.status !== 1 || !payload.product) {
+      return res.status(404).json({ found: false, barcode, message: 'Product not found in Open Food Facts' });
+    }
+
+    const p = payload.product;
+    const n = p.nutriments || {};
+    const numOrNull = (val: unknown): number | null => {
+      return typeof val === 'number' && Number.isFinite(val) ? Math.round(val * 100) / 100 : null;
+    };
+
+    const nutrients = {
+      calories: numOrNull(n['energy-kcal_100g']),
+      protein: numOrNull(n['proteins_100g']),
+      carbohydrates: numOrNull(n['carbohydrates_100g']),
+      sugar: numOrNull(n['sugars_100g']),
+      fat: numOrNull(n['fat_100g']),
+      saturatedFat: numOrNull(n['saturated-fat_100g']),
+      fiber: numOrNull(n['fiber_100g']),
+      sodiumMg: typeof n['sodium_100g'] === 'number' && Number.isFinite(n['sodium_100g'])
+        ? Math.round(n['sodium_100g'] * 1000 * 10) / 10
+        : null,
+      calciumMg: typeof n['calcium_100g'] === 'number' && Number.isFinite(n['calcium_100g'])
+        ? Math.round(n['calcium_100g'] * 1000 * 10) / 10
+        : null,
+      ironMg: typeof n['iron_100g'] === 'number' && Number.isFinite(n['iron_100g'])
+        ? Math.round(n['iron_100g'] * 1000 * 10) / 10
+        : null
+    };
+
+    const missingNutrientFields = Object.entries(nutrients)
+      .filter(([, value]) => value === null)
+      .map(([key]) => key);
+
+    return res.json({
+      found: true,
+      barcode,
+      productName: p.product_name || null,
+      brands: p.brands || null,
+      ingredientsText: p.ingredients_text || null,
+      allergensTags: Array.isArray(p.allergens_tags) ? p.allergens_tags : [],
+      nutriScoreGrade: p.nutriscore_grade || null,
+      servingSize: p.serving_size || null,
+      nutrients,
+      missingNutrientFields,
+      provenance: {
+        source: 'Open Food Facts',
+        license: 'ODbL 1.0',
+        url: `https://world.openfoodfacts.org/product/${barcode}`
+      }
+    });
+  } catch (error: any) {
+    console.error('Open Food Facts Proxy Error:', error);
+    return res.status(502).json({ error: 'Unable to fetch Open Food Facts data right now' });
   }
 });
 

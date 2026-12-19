@@ -24,11 +24,13 @@ import {
   getAllCentralizedRecipes,
   getRecipesByLocation
 } from '../services/recipe_service';
-import { DualFoodName, DualText } from '../services/language_service';
+import { DualFoodName, DualText, useLanguage } from '../services/language_service';
 import { RegionalRecipeDetailModal } from './RegionalRecipeDetailModal';
 import { VerifiedFoodImage } from './VerifiedFoodImage';
 import { normalizeDietPreference, isRecipeEligibleForDiet } from '../utils/diet_preference';
 import { VoiceSearchButton } from './VoiceButton';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { evaluateFoodSafetyForProfile } from '../utils/food_safety_evaluator';
 
 export const RecipesView: React.FC = () => {
   const {
@@ -39,6 +41,8 @@ export const RecipesView: React.FC = () => {
     selectedDay,
     setSelectedDay
   } = useAppContext();
+  const { t } = useLanguage();
+  const stage = usePregnancyStage(userProfile);
 
   // Search & Filter States
   const [searchQuery, setSearchQuery] = useState('');
@@ -122,12 +126,28 @@ export const RecipesView: React.FC = () => {
         }
       }
 
-      // 6. Safety Filter
+      // 6. Safety Filter (dynamic personalized evaluation)
       if (selectedSafety !== 'all') {
         const s = selectedSafety.toLowerCase();
-        const recSafe = (recipe.pregnancySafety || recipe.foodSafety?.level || '').toLowerCase();
-        if (s === 'safe' && !recSafe.includes('safe')) return false;
-        if (s === 'moderate' && !recSafe.includes('moderate') && !recSafe.includes('caution')) return false;
+        const evalStatus = evaluateFoodSafetyForProfile(
+          {
+            id: recipe.recipeId,
+            name: recipe.traditionalName,
+            regionalName: recipe.nameLocal || recipe.nameEnglish,
+            ingredients: (recipe.ingredients || []).map((ing: any) => ing?.name || String(ing)),
+            safetyLevel:
+              (recipe.pregnancySafety || recipe.foodSafety?.level || '').toLowerCase().includes('avoid')
+                ? 'Avoid'
+                : (recipe.pregnancySafety || recipe.foodSafety?.level || '').toLowerCase().includes('moderate') ||
+                  (recipe.pregnancySafety || recipe.foodSafety?.level || '').toLowerCase().includes('caution')
+                ? 'Safe in Moderation'
+                : 'Safe'
+          },
+          stage,
+          userProfile
+        ).status;
+        if (s === 'safe' && evalStatus !== 'Safe') return false;
+        if (s === 'moderate' && evalStatus !== 'Safe in Moderation') return false;
       }
 
       // 7. Nutritional Focus Filter
@@ -171,6 +191,9 @@ export const RecipesView: React.FC = () => {
     allergySafeOnly,
     userAllergies,
     userProfile?.state,
+    userProfile?.medicalConditions,
+    userProfile?.doctorAdvisedFoodsToAvoid,
+    stage.trimester,
     globalLocation
   ]);
 
@@ -471,7 +494,23 @@ export const RecipesView: React.FC = () => {
           {filteredRecipes.map((recipe) => {
             const isAdded = isRecipeInMealPlan(recipe);
             const allergenCheck = checkRecipeAllergens(recipe);
-            const isSafe = (recipe.pregnancySafety || recipe.foodSafety?.level || '') === 'Safe';
+            const recipeSafety = evaluateFoodSafetyForProfile(
+              {
+                id: recipe.recipeId,
+                name: recipe.traditionalName,
+                regionalName: recipe.nameLocal || recipe.nameEnglish,
+                ingredients: (recipe.ingredients || []).map((ing: any) => ing?.name || String(ing)),
+                safetyLevel:
+                  (recipe.pregnancySafety || recipe.foodSafety?.level || '').toLowerCase().includes('avoid')
+                    ? 'Avoid'
+                    : (recipe.pregnancySafety || recipe.foodSafety?.level || '').toLowerCase().includes('moderate') ||
+                      (recipe.pregnancySafety || recipe.foodSafety?.level || '').toLowerCase().includes('caution')
+                    ? 'Safe in Moderation'
+                    : 'Safe'
+              },
+              stage,
+              userProfile
+            );
 
             return (
               <div
@@ -491,16 +530,13 @@ export const RecipesView: React.FC = () => {
                       className="w-full h-full object-cover group-hover:scale-102 transition duration-300"
                     />
 
-                    {/* Safety Badge */}
+                    {/* Dynamic Personalized Safety Badge */}
                     <div className="absolute top-3 left-3 z-10">
                       <span
-                        className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide uppercase shadow-xs ${
-                          isSafe
-                            ? 'bg-[#223030] text-[#EFEFE9]'
-                            : 'bg-[#523D35] text-[#E8D9CD]'
-                        }`}
+                        className={`px-2.5 py-1 rounded-full text-[10px] font-extrabold tracking-wide uppercase shadow-xs border ${recipeSafety.badgeClass}`}
+                        title={t(recipeSafety.reasonKey, recipeSafety.defaultReason)}
                       >
-                        ✓ {recipe.pregnancySafety || 'Safe in Pregnancy'}
+                        {t(recipeSafety.translationKey, recipeSafety.status)}
                       </span>
                     </div>
 

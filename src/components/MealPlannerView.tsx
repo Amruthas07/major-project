@@ -41,7 +41,12 @@ import {
   AlertTriangle,
   ChefHat,
   BarChart3,
-  ArrowLeft
+  ArrowLeft,
+  Sunrise,
+  Apple,
+  Utensils,
+  Coffee,
+  Moon
 } from 'lucide-react';
 import { getRecipeForFood } from '../services/recipe_service';
 import { RegionalRecipe } from '../types/recipe';
@@ -49,12 +54,11 @@ import { RegionalRecipeDetailModal } from './RegionalRecipeDetailModal';
 import { WeeklyNutritionSummaryView } from './WeeklyNutritionSummaryView';
 import { checkFoodAllergies } from '../utils/allergy_checker';
 import { normalizeDietPreference, isFoodEligibleForDiet, validateFoodAdditionForDiet } from '../utils/diet_preference';
-import { Maternal3DArt } from './Maternal3DArt';
-import { MaternalFood3DVisual } from './MaternalFood3DVisual';
-import { resolveMealVisual, getCategoryArtType } from '../utils/meal_image_resolver';
 import { MealPlannerNutritionCharts } from './charts';
 import { usePregnancyStage } from '../hooks/usePregnancyStage';
 import { StageAlertBanner } from './StageAlertBanner';
+import { compressMealPhotoToWebP } from '../utils/photo_compressor';
+import { buildMealTimestampFields, getLocalDateStr, formatTimeInTimeZone } from '../utils/timezone_date';
 
 
 export const MealPlannerView: React.FC = () => {
@@ -70,12 +74,117 @@ export const MealPlannerView: React.FC = () => {
     removeMeal,
     updateMealServings,
     toggleMealCompleted,
+    getMealCheckInForDate,
     clearDayMeals,
     regenerateLocationMealPlan,
     getSelectedDayNutrition,
     trimesterRdaTargets,
-    openAddToPlanModal
+    openAddToPlanModal,
+    addLoggedMeal,
+    currentUser,
+    userTimeZone
   } = useAppContext();
+
+  // "I ate this" explicit Food Log confirmation state (Plan != Food Log)
+  const [confirmMealTarget, setConfirmMealTarget] = useState<{ meal: PlannedMeal; dateStr: string; isLate: boolean } | null>(null);
+  const [confirmTime, setConfirmTime] = useState<string>('12:30');
+  const [confirmPortionScale, setConfirmPortionScale] = useState<number>(1);
+  const [confirmPhoto, setConfirmPhoto] = useState<string | undefined>(undefined);
+  const [confirmPhotoProgress, setConfirmPhotoProgress] = useState<number | null>(null);
+  const [confirmPhotoError, setConfirmPhotoError] = useState<string | null>(null);
+
+  const openIAteThisModal = (meal: PlannedMeal, dateStr: string, isLate: boolean) => {
+    const now = new Date();
+    let hhmm = '12:00';
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: userTimeZone || 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      }).formatToParts(now);
+      const h = parts.find((p) => p.type === 'hour')?.value || '12';
+      const m = parts.find((p) => p.type === 'minute')?.value || '00';
+      hhmm = `${h === '24' ? '00' : h}:${m}`;
+    } catch {}
+    setConfirmMealTarget({ meal, dateStr, isLate });
+    setConfirmTime(hhmm);
+    setConfirmPortionScale(1);
+    setConfirmPhoto(undefined);
+    setConfirmPhotoProgress(null);
+    setConfirmPhotoError(null);
+  };
+
+  const handleConfirmPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setConfirmPhotoError(null);
+    setConfirmPhotoProgress(10);
+    try {
+      const res = await compressMealPhotoToWebP(file, (p) => setConfirmPhotoProgress(p));
+      setConfirmPhoto(res.dataUrl);
+      setConfirmPhotoProgress(null);
+    } catch (err: any) {
+      setConfirmPhotoError(err?.message || 'Could not process photo.');
+      setConfirmPhotoProgress(null);
+    }
+  };
+
+  const handleSubmitIAteThis = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!confirmMealTarget) return;
+    const { meal, dateStr, isLate } = confirmMealTarget;
+    const localDate = dateStr || getLocalDateStr(new Date());
+    const isoCandidate = new Date(`${localDate}T${confirmTime}:00+05:30`);
+    const eatenAt = Number.isNaN(isoCandidate.getTime()) ? new Date() : isoCandidate;
+    const ts = buildMealTimestampFields(eatenAt, userTimeZone || 'Asia/Kolkata', currentLanguageCode);
+    const scale = confirmPortionScale > 0 ? confirmPortionScale : 1;
+
+    addLoggedMeal({
+      id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      userId: currentUser?.id || 'guest',
+      date: ts.local_date,
+      local_date: ts.local_date,
+      timezone: ts.timezone,
+      time: formatTimeInTimeZone(eatenAt, userTimeZone || 'Asia/Kolkata', currentLanguageCode),
+      mealType:
+        meal.category === 'Mid-Morning Snack'
+          ? 'Mid-Morning Snack'
+          : meal.category === 'Evening Snack'
+          ? 'Evening Snack'
+          : (meal.category as any),
+      mealSlot: meal.category as any,
+      foodImage: confirmPhoto,
+      foodNames: [meal.name],
+      items: [
+        {
+          foodId: meal.foodId || meal.id,
+          name: meal.name,
+          quantity: Math.round(100 * (meal.servings || 1) * scale),
+          unit: 'g',
+          portionSize: scale <= 0.6 ? 'small' : scale >= 1.4 ? 'large' : 'medium',
+          defaultServingGrams: 100
+        }
+      ],
+      nutrients: {
+        calories: Math.round((Number(meal.calories) || 0) * scale),
+        protein: Number(((Number(meal.protein) || 0) * scale).toFixed(1)),
+        carbohydrates: Number(((Number((meal as any).carbohydrates) || 0) * scale).toFixed(1)),
+        fat: Number(((Number((meal as any).fat) || 0) * scale).toFixed(1)),
+        fiber: Number(((Number((meal as any).fiber) || 0) * scale).toFixed(1)),
+        iron: Number(((Number(meal.iron) || 0) * scale).toFixed(1)),
+        calcium: Math.round((Number(meal.calcium) || 0) * scale),
+        vitaminB9: Math.round((Number(meal.folate) || 0) * scale)
+      } as any,
+      nutritionScore: 85,
+      source: 'user_confirmed_plan',
+      timestamp: ts.timestamp
+    });
+
+    toggleMealCompleted(meal.id, { dateStr: localDate, loggedLate: isLate });
+    setConfirmMealTarget(null);
+  };
 
   const stage = usePregnancyStage();
   const { t, currentLanguageCode } = useLanguage();
@@ -116,12 +225,30 @@ export const MealPlannerView: React.FC = () => {
     );
   }, [userDietPref, userProfile?.state, globalLocation?.state]);
 
-  // Percentage calculations against RDA
-  const calPercent = Math.min(100, Math.round((dayNutrition.calories / trimesterRdaTargets.calories) * 100));
-  const protPercent = Math.min(100, Math.round((dayNutrition.protein / trimesterRdaTargets.protein) * 100));
-  const ironPercent = Math.min(100, Math.round((dayNutrition.iron / trimesterRdaTargets.iron) * 100));
-  const calcPercent = Math.min(100, Math.round((dayNutrition.calcium / trimesterRdaTargets.calcium) * 100));
-  const folPercent = Math.min(100, Math.round((dayNutrition.folate / trimesterRdaTargets.folate) * 100));
+  // Percentage calculations against daily targets (strictly consumed totals)
+  const calPercent = Math.min(100, Math.round(((dayNutrition.consumedCalories || 0) / trimesterRdaTargets.calories) * 100));
+  const protPercent = Math.min(100, Math.round(((dayNutrition.protein || 0) / trimesterRdaTargets.protein) * 100));
+  const ironPercent = Math.min(100, Math.round(((dayNutrition.iron || 0) / trimesterRdaTargets.iron) * 100));
+  const calcPercent = Math.min(100, Math.round(((dayNutrition.calcium || 0) / trimesterRdaTargets.calcium) * 100));
+  const folPercent = Math.min(100, Math.round(((dayNutrition.folate || 0) / trimesterRdaTargets.folate) * 100));
+
+  const renderSlotIcon = (cat: MealCategory | string, cls = 'w-5 h-5 text-[#523D35]') => {
+    switch (cat) {
+      case 'Breakfast':
+        return <Sunrise className={cls} />;
+      case 'Mid-Morning Snack':
+      case 'Mid-Morning':
+        return <Apple className={cls} />;
+      case 'Lunch':
+        return <Utensils className={cls} />;
+      case 'Evening Snack':
+        return <Coffee className={cls} />;
+      case 'Dinner':
+        return <Moon className={cls} />;
+      default:
+        return <Utensils className={cls} />;
+    }
+  };
 
   // Category title translation helper
   const getCategoryTitle = (cat: MealCategory | string) => {
@@ -426,9 +553,9 @@ export const MealPlannerView: React.FC = () => {
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           {/* Energy */}
           <div className="bg-[#223030]/90 rounded-2xl p-4 border border-[#959D90]/40 space-y-1.5">
-            <span className="text-[10px] text-amber-100 font-bold uppercase tracking-wider block">{t('nutrient.calories', 'Calories')}</span>
+            <span className="text-[10px] text-amber-100 font-bold uppercase tracking-wider block">{t('nutrient.calories', 'Calories')} ({t('planner.consumedShort', 'Eaten')})</span>
             <div className="flex items-baseline space-x-1">
-              <span className="text-2xl font-black text-[#E8D9CD]">{dayNutrition.calories}</span>
+              <span className="text-2xl font-black text-[#E8D9CD]">{dayNutrition.consumedCalories}</span>
               <span className="text-xs text-[#BBA58F] font-semibold">/ {trimesterRdaTargets.calories} kcal</span>
             </div>
             <div className="w-full bg-[#959D90]/30 rounded-full h-1.5 overflow-hidden">
@@ -437,12 +564,14 @@ export const MealPlannerView: React.FC = () => {
                 style={{ width: `${calPercent}%` }}
               />
             </div>
-            <span className="text-[10px] font-semibold text-[#BBA58F] block">{calPercent}% {t('planner.rdaPercent', 'of RDA')}</span>
+            <span className="text-[10px] font-semibold text-[#BBA58F] block">
+              {calPercent}% eaten • {dayNutrition.plannedCalories} kcal planned
+            </span>
           </div>
 
           {/* Protein */}
           <div className="bg-[#223030]/90 rounded-2xl p-4 border border-[#959D90]/40 space-y-1.5">
-            <span className="text-[10px] text-amber-100 font-bold uppercase tracking-wider block">{t('nutrient.protein', 'Protein')}</span>
+            <span className="text-[10px] text-amber-100 font-bold uppercase tracking-wider block">{t('nutrient.protein', 'Protein')} ({t('planner.consumedShort', 'Eaten')})</span>
             <div className="flex items-baseline space-x-1">
               <span className="text-2xl font-black text-[#E8D9CD]">{dayNutrition.protein}</span>
               <span className="text-xs text-[#BBA58F] font-semibold">/ {trimesterRdaTargets.protein}g</span>
@@ -453,12 +582,14 @@ export const MealPlannerView: React.FC = () => {
                 style={{ width: `${protPercent}%` }}
               />
             </div>
-            <span className="text-[10px] font-semibold text-[#BBA58F] block">{protPercent}% {t('planner.rdaPercent', 'of RDA')}</span>
+            <span className="text-[10px] font-semibold text-[#BBA58F] block">
+              {protPercent}% eaten • {dayNutrition.plannedProtein ?? 0}g planned
+            </span>
           </div>
 
           {/* Iron */}
           <div className="bg-[#223030]/90 rounded-2xl p-4 border border-[#959D90]/40 space-y-1.5">
-            <span className="text-[10px] text-amber-100 font-bold uppercase tracking-wider block">{t('nutrient.iron', 'Iron')}</span>
+            <span className="text-[10px] text-amber-100 font-bold uppercase tracking-wider block">{t('nutrient.iron', 'Iron')} ({t('planner.consumedShort', 'Eaten')})</span>
             <div className="flex items-baseline space-x-1">
               <span className="text-2xl font-black text-[#E8D9CD]">{dayNutrition.iron}</span>
               <span className="text-xs text-[#BBA58F] font-semibold">/ {trimesterRdaTargets.iron}mg</span>
@@ -469,12 +600,14 @@ export const MealPlannerView: React.FC = () => {
                 style={{ width: `${ironPercent}%` }}
               />
             </div>
-            <span className="text-[10px] font-semibold text-[#BBA58F] block">{ironPercent}% {t('planner.rdaPercent', 'of RDA')}</span>
+            <span className="text-[10px] font-semibold text-[#BBA58F] block">
+              {ironPercent}% eaten • {dayNutrition.plannedIron ?? 0}mg planned
+            </span>
           </div>
 
           {/* Calcium */}
           <div className="bg-[#223030]/90 rounded-2xl p-4 border border-[#959D90]/40 space-y-1.5">
-            <span className="text-[10px] text-amber-100 font-bold uppercase tracking-wider block">{t('nutrient.calcium', 'Calcium')}</span>
+            <span className="text-[10px] text-amber-100 font-bold uppercase tracking-wider block">{t('nutrient.calcium', 'Calcium')} ({t('planner.consumedShort', 'Eaten')})</span>
             <div className="flex items-baseline space-x-1">
               <span className="text-2xl font-black text-[#E8D9CD]">{dayNutrition.calcium}</span>
               <span className="text-xs text-[#BBA58F] font-semibold">/ {trimesterRdaTargets.calcium}mg</span>
@@ -485,12 +618,14 @@ export const MealPlannerView: React.FC = () => {
                 style={{ width: `${calcPercent}%` }}
               />
             </div>
-            <span className="text-[10px] font-semibold text-[#BBA58F] block">{calcPercent}% {t('planner.rdaPercent', 'of RDA')}</span>
+            <span className="text-[10px] font-semibold text-[#BBA58F] block">
+              {calcPercent}% eaten • {dayNutrition.plannedCalcium ?? 0}mg planned
+            </span>
           </div>
 
           {/* Folate */}
           <div className="bg-[#223030]/90 rounded-2xl p-4 border border-[#959D90]/40 space-y-1.5 col-span-2 sm:col-span-1">
-            <span className="text-[10px] text-amber-100 font-bold uppercase tracking-wider block">{t('nutrient.folate', 'Folate (B9)')}</span>
+            <span className="text-[10px] text-amber-100 font-bold uppercase tracking-wider block">{t('nutrient.folate', 'Folate (B9)')} ({t('planner.consumedShort', 'Eaten')})</span>
             <div className="flex items-baseline space-x-1">
               <span className="text-2xl font-black text-[#E8D9CD]">{dayNutrition.folate}</span>
               <span className="text-xs text-[#BBA58F] font-semibold">/ {trimesterRdaTargets.folate}µg</span>
@@ -501,7 +636,9 @@ export const MealPlannerView: React.FC = () => {
                 style={{ width: `${folPercent}%` }}
               />
             </div>
-            <span className="text-[10px] font-semibold text-[#BBA58F] block">{folPercent}% {t('planner.rdaPercent', 'of RDA')}</span>
+            <span className="text-[10px] font-semibold text-[#BBA58F] block">
+              {folPercent}% eaten • {dayNutrition.plannedFolate ?? 0}µg planned
+            </span>
           </div>
         </div>
 
@@ -556,9 +693,9 @@ export const MealPlannerView: React.FC = () => {
                 {/* Category Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#959D90]/30 pb-3.5">
                   <div className="flex items-center space-x-3.5">
-                    {/* 3D Meal Interval Visual Artwork */}
-                    <div className="w-12 h-12 rounded-2xl bg-[#FAF7F2] border border-[#959D90]/40 shadow-xs flex items-center justify-center p-1.5 shrink-0 overflow-hidden">
-                      <MaternalFood3DVisual category={category} className="w-full h-full object-contain" />
+                    {/* Meal Interval Icon */}
+                    <div className="w-11 h-11 rounded-2xl bg-[#FAF7F2] border border-[#959D90]/40 shadow-xs flex items-center justify-center shrink-0">
+                      {renderSlotIcon(category, 'w-5 h-5 text-[#523D35]')}
                     </div>
 
                     <div>
@@ -609,57 +746,93 @@ export const MealPlannerView: React.FC = () => {
                 {slotMeals.length > 0 ? (
                   <div className="space-y-3">
                     {slotMeals.map((meal) => {
+                      const checkInState = getMealCheckInForDate(meal);
+                      const isDone = checkInState.status === 'done' || checkInState.status === 'done_late';
+                      const isUpcoming = checkInState.status === 'upcoming';
+                      const isMissed = checkInState.status === 'missed';
+
                       return (
                         <div
                           key={meal.id}
                           className={`p-4 rounded-2xl border transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-                            meal.isCompleted
+                            isDone
                               ? 'bg-[#EFEFE9]/80 border-[#523D35]/60 text-[#523D35]'
+                              : isMissed
+                              ? 'bg-[#FBF6EE] border-[#BBA58F] text-[#223030]'
                               : 'bg-[#EFEFE9] border-[#959D90]/50 hover:border-[#523D35] text-[#223030]'
                           }`}
                         >
-                          {/* Left: Checkbox + Food-Specific 3D Visual + Dual Food Name + Portion */}
+                          {/* Left: Meal-window-aware Checkbox + Real Photo/Icon + Dual Food Name + Portion */}
                           <div className="flex items-center space-x-3.5 min-w-0">
                             <button
                               type="button"
-                              onClick={() => toggleMealCompleted(meal.id)}
-                              className={`w-6 h-6 rounded-xl flex items-center justify-center border transition cursor-pointer shrink-0 ${
-                                meal.isCompleted
-                                  ? 'bg-[#223030] border-[#223030] text-[#EFEFE9] shadow-xs'
-                                  : 'border-[#959D90] bg-[#E8D9CD] hover:border-[#523D35]'
+                              disabled={isUpcoming}
+                              onClick={() => toggleMealCompleted(meal.id, { dateStr: checkInState.dateStr, loggedLate: isMissed })}
+                              className={`w-6 h-6 rounded-xl flex items-center justify-center border transition shrink-0 ${
+                                isDone
+                                  ? 'bg-[#223030] border-[#223030] text-[#EFEFE9] shadow-xs cursor-pointer'
+                                  : isUpcoming
+                                  ? 'border-[#959D90]/50 bg-[#EFEFE9] opacity-50 cursor-not-allowed'
+                                  : 'border-[#959D90] bg-[#E8D9CD] hover:border-[#523D35] cursor-pointer'
                               }`}
-                              title={meal.isCompleted ? t('meal.markNotConsumed', 'Mark as not eaten') : t('meal.markConsumed', 'Mark as eaten')}
+                              title={
+                                isUpcoming
+                                  ? checkInState.label
+                                  : isDone
+                                  ? t('meal.markNotConsumed', 'Mark as not eaten')
+                                  : isMissed
+                                  ? 'Log late'
+                                  : t('meal.markConsumed', 'Mark as eaten')
+                              }
                             >
-                              {meal.isCompleted && <Check className="w-4 h-4 stroke-[3]" />}
+                              {isDone && <Check className="w-4 h-4 stroke-[3]" />}
                             </button>
 
-                            {/* Food-Specific Accurate 3D Visual Illustration */}
-                            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl overflow-hidden border border-[#959D90]/40 bg-[#FAF7F2] p-1.5 shadow-xs shrink-0 flex items-center justify-center relative group">
-                              <MaternalFood3DVisual
-                                foodId={meal.foodId}
-                                dishName={meal.name}
-                                category={category}
-                                className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300 drop-shadow-sm"
-                              />
-                            </div>
-
-                            <div>
+                            <div className="min-w-0">
                               <DualFoodName
                                 foodName={meal.name}
                                 regionalName={meal.regionalName}
                                 className={`text-sm font-extrabold tracking-tight ${
-                                  meal.isCompleted ? 'line-through text-[#523D35]' : 'text-[#223030]'
+                                  isDone ? 'line-through text-[#523D35]' : 'text-[#223030]'
                                 }`}
                                 miniClassName="text-xs font-semibold text-[#523D35] mt-0.5"
                               />
-                              <div className="flex items-center space-x-2 mt-1">
+                              <div className="flex items-center flex-wrap gap-2 mt-1">
                                 <span className="text-xs text-[#523D35] font-medium">
                                   {t('planner.portion', 'Portion')}: {meal.portion}
                                 </span>
-                                {meal.isCompleted && (
-                                  <span className="text-[10px] font-extrabold text-[#E8D9CD] bg-[#523D35] px-2 py-0.5 rounded-md">
-                                    {t('planner.consumed', '✓ Consumed')}
+                                {checkInState.status === 'done' && (
+                                  <span className="text-[10px] font-extrabold text-[#E8D9CD] bg-[#223030] px-2 py-0.5 rounded-md">
+                                    ✓ {t('planner.consumed', 'Eaten')}
                                   </span>
+                                )}
+                                {checkInState.status === 'done_late' && (
+                                  <span className="text-[10px] font-extrabold text-[#523D35] bg-[#E8D9CD] border border-[#BBA58F] px-2 py-0.5 rounded-md">
+                                    ✓ Logged late
+                                  </span>
+                                )}
+                                {isUpcoming && (
+                                  <span className="text-[10px] font-bold text-[#523D35] bg-white border border-[#959D90]/40 px-2 py-0.5 rounded-md">
+                                    {checkInState.label}
+                                  </span>
+                                )}
+                                {!isDone && !isUpcoming && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openIAteThisModal(meal, checkInState.dateStr, isMissed)}
+                                    className="text-[11px] font-black text-[#EFEFE9] bg-[#223030] hover:bg-[#523D35] px-2.5 py-1 rounded-lg cursor-pointer transition"
+                                  >
+                                    {t('planner.iAteThis', 'I ate this')}
+                                  </button>
+                                )}
+                                {isMissed && (
+                                  <button
+                                    type="button"
+                                    onClick={() => openIAteThisModal(meal, checkInState.dateStr, true)}
+                                    className="text-[10px] font-extrabold text-[#EFEFE9] bg-[#8C705F] hover:bg-[#523D35] px-2 py-0.5 rounded-md cursor-pointer transition"
+                                  >
+                                    {t('planner.missedLogLate', 'Missed · Log late')}
+                                  </button>
                                 )}
                                 {(() => {
                                   const matchedRecipe = getRecipeForFood(meal.foodId || meal.name);
@@ -757,8 +930,8 @@ export const MealPlannerView: React.FC = () => {
                   /* Empty state for category with suggested recommendations */
                   <div className="p-4 rounded-2xl bg-[#EFEFE9] border border-dashed border-[#959D90]/60 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
                     <div className="flex items-center gap-3">
-                      <div className="w-12 h-12 rounded-2xl bg-[#FAF7F2] p-1.5 shrink-0 flex items-center justify-center border border-[#959D90]/40 shadow-xs">
-                        <MaternalFood3DVisual category={category} className="w-full h-full object-contain" />
+                      <div className="w-11 h-11 rounded-2xl bg-[#FAF7F2] shrink-0 flex items-center justify-center border border-[#959D90]/40 shadow-xs">
+                        {renderSlotIcon(category, 'w-5 h-5 text-[#523D35]')}
                       </div>
                       <div>
                         <p className="text-xs text-[#523D35] font-semibold">
@@ -773,7 +946,7 @@ export const MealPlannerView: React.FC = () => {
                       {trimesterPlanInfo.recommendedDishes
                         .filter(
                           (d) =>
-                            (d.category === category || slotMeals.length === 0) &&
+                            d.category === category &&
                             isFoodEligibleForDiet({ name: d.name }, userDietPref)
                         )
                         .slice(0, 2)
@@ -798,9 +971,6 @@ export const MealPlannerView: React.FC = () => {
                             }}
                             className="px-2.5 py-1.5 rounded-xl bg-[#E8D9CD] border border-[#959D90]/50 hover:border-[#523D35] hover:text-[#223030] text-[11px] font-bold text-[#523D35] transition flex items-center gap-1.5 shadow-xs cursor-pointer"
                           >
-                            <div className="w-5 h-5 rounded-md bg-[#FAF7F2] p-0.5 shrink-0 border border-[#959D90]/30 overflow-hidden">
-                              <MaternalFood3DVisual dishName={rec.name} category={category} className="w-full h-full object-contain" />
-                            </div>
                             <Plus className="w-3 h-3 text-[#523D35]" />
                             <DualFoodName foodName={rec.name} className="text-[11px] font-bold text-[#523D35]" />
                           </button>
@@ -872,25 +1042,20 @@ export const MealPlannerView: React.FC = () => {
                 </select>
               </div>
 
-              {/* Dynamic 3D Food Artwork Preview */}
+              {/* Selected Food Slot Preview */}
               <div className="flex items-center gap-3.5 p-3 rounded-2xl bg-[#E8D9CD]/50 border border-[#959D90]/40">
-                <div className="w-14 h-14 rounded-2xl bg-[#FAF7F2] p-1.5 shrink-0 border border-[#959D90]/30 shadow-xs flex items-center justify-center overflow-hidden">
-                  <MaternalFood3DVisual
-                    foodId={selectedKaggleId}
-                    dishName={customName}
-                    category={customCategory}
-                    className="w-full h-full object-contain drop-shadow-sm"
-                  />
+                <div className="w-12 h-12 rounded-2xl bg-[#FAF7F2] shrink-0 border border-[#959D90]/30 shadow-xs flex items-center justify-center">
+                  {renderSlotIcon(customCategory, 'w-5 h-5 text-[#523D35]')}
                 </div>
                 <div className="min-w-0">
                   <span className="text-[10px] uppercase font-bold text-[#523D35] tracking-wider block">
-                    {t('planner.visualArtwork', 'Dynamic 3D Visual')}
+                    {customCategory}
                   </span>
                   <p className="text-xs font-black text-[#223030] truncate">
                     {customName || t('planner.selectOrType', 'Select a dish or type dish name above')}
                   </p>
                   <span className="text-[10px] text-[#523D35] font-semibold block">
-                    {customCategory} • {t('planner.realtime3d', 'Synchronized 3D maternal illustration')}
+                    {calories} kcal • {protein}g protein • {iron}mg iron
                   </span>
                 </div>
               </div>
@@ -991,6 +1156,93 @@ export const MealPlannerView: React.FC = () => {
           </div>
         </div>
       )}
+      {/* Explicit "I ate this" Food Log Confirmation Modal */}
+      {confirmMealTarget && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSubmitIAteThis}
+            className="bg-white rounded-3xl max-w-md w-full p-6 space-y-4 border border-[#959D90]/40 shadow-2xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-[#223030]">
+                {t('planner.confirmAteTitle', 'Confirm you ate this')}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setConfirmMealTarget(null)}
+                className="p-1.5 rounded-full hover:bg-[#EFEFE9] cursor-pointer"
+              >
+                <X className="w-4 h-4 text-[#523D35]" />
+              </button>
+            </div>
+            <p className="text-xs font-bold text-[#523D35]">{confirmMealTarget.meal.name}</p>
+            <div className="space-y-3">
+              <label className="block text-xs font-bold text-[#223030]">
+                {t('foodLog.eatenTime', 'Time eaten (IST)')}
+                <input
+                  type="time"
+                  value={confirmTime}
+                  onChange={(e) => setConfirmTime(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#959D90]/50 px-3 py-2 text-sm text-[#223030]"
+                  required
+                />
+              </label>
+              <label className="block text-xs font-bold text-[#223030]">
+                {t('foodLog.portionMultiplier', 'How much did you eat?')}
+                <select
+                  value={confirmPortionScale}
+                  onChange={(e) => setConfirmPortionScale(Number(e.target.value))}
+                  className="mt-1 w-full rounded-xl border border-[#959D90]/50 px-3 py-2 text-sm text-[#223030]"
+                >
+                  <option value={0.5}>0.5× ({t('portion.half', 'Half')})</option>
+                  <option value={0.75}>0.75×</option>
+                  <option value={1}>1× ({t('portion.full', 'Full serving')})</option>
+                  <option value={1.5}>1.5×</option>
+                  <option value={2}>2×</option>
+                </select>
+              </label>
+              <div className="space-y-1">
+                <span className="block text-xs font-bold text-[#223030]">
+                  {t('foodLog.photoOptional', 'Add your photo (optional)')}
+                </span>
+                {confirmPhoto && (
+                  <img
+                    src={confirmPhoto}
+                    alt="Meal preview"
+                    className="w-20 h-20 rounded-xl object-cover border border-[#959D90]/40"
+                  />
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleConfirmPhotoChange}
+                  className="block w-full text-xs text-[#523D35] file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:bg-[#EFEFE9] file:text-[#223030] file:font-bold"
+                />
+                {confirmPhotoProgress !== null && (
+                  <p className="text-[11px] text-[#523D35]">{t('photo.compressing', 'Compressing photo...')} {confirmPhotoProgress}%</p>
+                )}
+                {confirmPhotoError && <p className="text-[11px] text-rose-700 font-semibold">{confirmPhotoError}</p>}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setConfirmMealTarget(null)}
+                className="px-4 py-2 rounded-xl border border-[#959D90]/50 text-xs font-bold text-[#523D35] cursor-pointer"
+              >
+                {t('common.cancel', 'Cancel')}
+              </button>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#223030] hover:bg-[#523D35] text-[#EFEFE9] text-xs font-black cursor-pointer"
+              >
+                {t('planner.saveToFoodLog', 'Save to Food Log')}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Complete 21-Point Regional Recipe Detail Modal */}
       <RegionalRecipeDetailModal
         recipe={selectedRecipeDetail}

@@ -33,74 +33,56 @@ export default function NutritionCards({ nutritionData, targets, lang = 'en' }: 
     {
       key: 'calories',
       label: t('calories'),
-      clinicalTag: t('energy', 'Energy & Metabolic Fuel'),
+      clinicalTag: t('tag.energy', 'Energy & Metabolic Fuel'),
       current: nutritionData.calories,
       target: targets?.calories || 2050,
       unit: 'kcal',
-      icon3d: '⚡',
-      image: '/assets/aistudio/nutrient_calories.png',
-      color: 'from-amber-500 via-orange-500 to-amber-600',
-      badgeBg: 'bg-gradient-to-br from-amber-400 via-orange-500 to-amber-600 text-white shadow-amber-500/30'
+      color: 'from-amber-500 via-orange-500 to-amber-600'
     },
     {
       key: 'protein',
       label: t('protein'),
-      clinicalTag: 'Tissue & Fetal Growth',
+      clinicalTag: t('tag.protein', 'Tissue & Fetal Growth'),
       current: nutritionData.protein,
       target: targets?.protein || 80,
       unit: 'g',
-      icon3d: '🥛',
-      image: '/assets/aistudio/nutrient_protein.png',
-      color: 'from-emerald-500 via-teal-500 to-emerald-600',
-      badgeBg: 'bg-gradient-to-br from-emerald-400 via-teal-500 to-emerald-600 text-white shadow-emerald-500/30'
+      color: 'from-emerald-500 via-teal-500 to-emerald-600'
     },
     {
       key: 'carbs',
       label: t('carbs'),
-      clinicalTag: 'Whole Grains & Stamina',
+      clinicalTag: t('tag.carbs', 'Whole Grains & Stamina'),
       current: nutritionData.carbs,
       target: targets?.carbs || 250,
       unit: 'g',
-      icon3d: '🌾',
-      image: '/assets/aistudio/nutrient_carbs.png',
-      color: 'from-blue-500 via-indigo-500 to-blue-600',
-      badgeBg: 'bg-gradient-to-br from-blue-400 via-indigo-500 to-blue-600 text-white shadow-blue-500/30'
+      color: 'from-blue-500 via-indigo-500 to-blue-600'
     },
     {
       key: 'fibre',
       label: t('fibre'),
-      clinicalTag: t('digestion', 'Smooth Digestion & Colon'),
+      clinicalTag: t('tag.fibre', 'Smooth Digestion & Colon'),
       current: nutritionData.fibre,
       target: targets?.fibre || 30,
       unit: 'g',
-      icon3d: '🥗',
-      image: '/assets/aistudio/nutrient_fibre.png',
-      color: 'from-green-600 via-emerald-600 to-teal-700',
-      badgeBg: 'bg-gradient-to-br from-green-500 via-emerald-600 to-teal-700 text-white shadow-green-500/30'
+      color: 'from-green-600 via-emerald-600 to-teal-700'
     },
     {
       key: 'iron',
       label: t('iron'),
-      clinicalTag: 'Hemoglobin & Oxygen Flow',
+      clinicalTag: t('tag.iron', 'Hemoglobin & Oxygen Flow'),
       current: nutritionData.iron,
       target: targets?.iron || 27,
       unit: 'mg',
-      icon3d: '🩸',
-      image: '/assets/aistudio/nutrient_iron.png',
-      color: 'from-rose-500 via-red-500 to-rose-600',
-      badgeBg: 'bg-gradient-to-br from-rose-400 via-red-500 to-rose-600 text-white shadow-rose-500/30'
+      color: 'from-rose-500 via-red-500 to-rose-600'
     },
     {
       key: 'calcium',
       label: t('calcium'),
-      clinicalTag: 'Fetal Skeletal Strength',
+      clinicalTag: t('tag.calcium', 'Fetal Skeletal Strength'),
       current: nutritionData.calcium,
       target: targets?.calcium || 1000,
       unit: 'mg',
-      icon3d: '🦴',
-      image: '/assets/aistudio/nutrient_calcium.png',
-      color: 'from-purple-500 via-violet-500 to-purple-600',
-      badgeBg: 'bg-gradient-to-br from-purple-400 via-violet-500 to-purple-600 text-white shadow-purple-500/30'
+      color: 'from-purple-500 via-violet-500 to-purple-600'
     },
   ];
 
@@ -113,13 +95,13 @@ export default function NutritionCards({ nutritionData, targets, lang = 'en' }: 
               {t('todaysNutrition')}
             </h2>
             <span className="text-[10px] px-2.5 py-0.5 bg-[#523D35] text-[#EFEFE9] rounded-full font-bold uppercase tracking-wider shadow-2xs">
-              3D Daily Target
+              {t('badge.3dDailyTarget', '3D Daily Target')}
             </span>
           </div>
         </div>
         <div className="flex items-center gap-1.5 text-xs font-bold text-[#523D35]">
           <ShieldCheck className="w-4 h-4 text-[#523D35]" />
-          <span>ICMR-NIN Guidelines</span>
+          <span>{t('badge.icmrGuidelines', 'ICMR-NIN Guidelines')}</span>
         </div>
       </div>
 
@@ -133,20 +115,7 @@ export default function NutritionCards({ nutritionData, targets, lang = 'en' }: 
               key={item.key}
               className="relative overflow-hidden rounded-2xl p-5 bg-white border border-[#BBA58F]/40 shadow-xs hover:shadow-md hover:border-[#523D35] transition-all group"
             >
-              {/* Visual illustration from uploaded nutrition dashboard */}
-              <div
-                className="absolute top-3.5 right-3.5 w-14 h-10 rounded-xl shadow-xs overflow-hidden border border-[#959D90]/35 bg-white/95 p-1 flex items-center justify-center transform group-hover:scale-105 transition-transform"
-                title={`${item.label} Target`}
-              >
-                <img
-                  src={item.image}
-                  alt={`${item.label} illustration`}
-                  className="w-full h-full object-contain"
-                  loading="lazy"
-                />
-              </div>
-
-              <div className="pr-16">
+              <div>
                 <span className="text-xs font-black uppercase tracking-wider text-[#523D35] block">
                   {item.label}
                 </span>

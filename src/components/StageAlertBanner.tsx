@@ -122,31 +122,59 @@ export const StageAlertBanner: React.FC<StageAlertBannerProps> = ({
 
   return (
     <div className="space-y-3">
-      {/* 3. Overdue State (> 40 weeks) */}
-      {stage.isOverdue && (
-        <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 shadow-xs">
+      {/* 3. Past-Due (40w 1d–40w 6d calm) & Urgent Post-Term (>= 41w 0d) */}
+      {(stage.isPastDue || stage.isUrgentPostTerm) && (
+        <div
+          className={`rounded-2xl p-4 sm:p-5 shadow-xs border ${
+            stage.isUrgentPostTerm
+              ? 'bg-rose-50 border-rose-300'
+              : 'bg-[#FBF6EE] border-[#BBA58F]/70'
+          }`}
+        >
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div className="flex items-start gap-3.5">
-              <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-5 h-5" />
+              <div
+                className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                  stage.isUrgentPostTerm
+                    ? 'bg-rose-100 text-rose-800'
+                    : 'bg-[#E8D9CD] text-[#523D35]'
+                }`}
+              >
+                {stage.isUrgentPostTerm ? (
+                  <AlertTriangle className="w-5 h-5" />
+                ) : (
+                  <Calendar className="w-5 h-5" />
+                )}
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-amber-900">
-                    {t('stage.overdue_badge') || 'Overdue — Contact Your Doctor'}
+                  <span
+                    className={`text-xs font-extrabold uppercase tracking-wider ${
+                      stage.isUrgentPostTerm ? 'text-rose-900' : 'text-[#523D35]'
+                    }`}
+                  >
+                    {stage.isUrgentPostTerm
+                      ? t('stage.post_term_urgent_badge', 'Please contact your doctor/hospital today')
+                      : t('stage.past_due_calm_badge', 'Past Due Date')}
                   </span>
-                  <span className="text-xs font-bold text-amber-800">
-                    • {t('hero.week') || 'Week'} {stage.week} ({stage.overdueDays}{' '}
-                    {stage.overdueDays === 1 ? 'day' : 'days'} {t('stage.past_due') || 'past due date'})
+                  <span
+                    className={`text-xs font-bold ${
+                      stage.isUrgentPostTerm ? 'text-rose-800' : 'text-[#523D35]/80'
+                    }`}
+                  >
+                    • {stage.gestationalAgeShort} ({stage.overdueDays}{' '}
+                    {stage.overdueDays === 1 ? 'day' : 'days'} {t('stage.past_due', 'past due date')})
                   </span>
                 </div>
                 <h3 className="text-sm sm:text-base font-bold text-[#223030] mt-1">
-                  {t('stage.overdue_title') ||
-                    'You are past 40 weeks — please contact your doctor promptly.'}
+                  {stage.isUrgentPostTerm
+                    ? t('stage.post_term_urgent_title', 'Please contact your doctor/hospital today for a check-up.')
+                    : `${stage.overdueDays} ${stage.overdueDays === 1 ? 'day' : 'days'} past due date – stay in touch with your doctor.`}
                 </h3>
                 <p className="text-xs text-[#523D35] mt-1">
-                  {t('stage.overdue_desc') ||
-                    'Schedule an immediate obstetric review for post-term monitoring, or record your delivery if your baby has already arrived.'}
+                  {stage.isUrgentPostTerm
+                    ? t('stage.post_term_urgent_desc', 'From 41 weeks onward, doctors routinely check baby movements and fluid levels. If your baby has arrived, record your delivery below.')
+                    : t('stage.past_due_calm_desc', 'Many healthy babies arrive a few days after their estimated due date. Keep watching baby movements and check in with your doctor, or record your delivery if baby has arrived.')}
                 </p>
               </div>
             </div>
@@ -161,7 +189,7 @@ export const StageAlertBanner: React.FC<StageAlertBannerProps> = ({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#223030] text-white text-xs font-bold hover:bg-[#1a2626] transition-colors cursor-pointer"
               >
                 <Baby className="w-3.5 h-3.5" />
-                {t('stage.record_delivery_btn') || 'Record Delivery'}
+                {t('stage.record_delivery_btn', 'Record Delivery')}
               </button>
               <button
                 type="button"
@@ -169,9 +197,13 @@ export const StageAlertBanner: React.FC<StageAlertBannerProps> = ({
                   setEndMode('ended');
                   setShowEndModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-amber-300 text-amber-900 text-xs font-bold hover:bg-amber-100/60 transition-colors cursor-pointer"
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border text-xs font-bold transition-colors cursor-pointer ${
+                  stage.isUrgentPostTerm
+                    ? 'border-rose-300 text-rose-900 hover:bg-rose-100/60'
+                    : 'border-[#BBA58F] text-[#523D35] hover:bg-[#E8D9CD]/60'
+                }`}
               >
-                {t('stage.end_tracking_btn') || 'End Tracking'}
+                {t('stage.end_tracking_btn', 'End Tracking')}
               </button>
             </div>
           </div>

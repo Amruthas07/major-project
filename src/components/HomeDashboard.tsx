@@ -29,6 +29,10 @@ import { LoggedMealRecord } from '../nutrition_engine';
 import { FOOD_DATABASE_ITEMS } from '../foods_db';
 import { FoodItem } from '../data';
 import { useLanguage } from '../services/language_service';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { getAuthoritativeRdaTargets } from '../config/icmr_nin_2020_targets';
+import { useAppContext } from '../context/AppContext';
+import { evaluateFoodSafetyForProfile } from '../utils/food_safety_evaluator';
 
 interface HomeDashboardProps {
   userName: string;
@@ -55,9 +59,9 @@ const MEAL_SLOTS = [
 ];
 
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
-  userName = 'Ammu',
-  pregnancyWeek = 24,
-  trimester = 2,
+  userName = '',
+  pregnancyWeek,
+  trimester,
   waterIntakeMl = 1500,
   waterTargetMl = 2500,
   onUpdateWater,
@@ -68,8 +72,15 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onLogMealDirect
 }) => {
   const { t } = useLanguage();
+  const { userProfile } = useAppContext();
+  const stage = usePregnancyStage();
+  const resolvedWeek = stage.hasStageData && stage.week !== null ? stage.week : (pregnancyWeek ?? null);
+  const resolvedTrimesterNum = stage.trimesterNumber ?? (trimester || null);
+  const resolvedTrimesterLabel = stage.trimester || (resolvedTrimesterNum === 1 ? '1st Trimester' : resolvedTrimesterNum === 3 ? '3rd Trimester' : '2nd Trimester');
+  const rda = getAuthoritativeRdaTargets(resolvedTrimesterLabel);
+
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? 'Good Morning' : hour < 17 ? 'Good Afternoon' : 'Good Evening';
+  const greeting = hour < 12 ? t('greeting.morning', 'Good Morning') : hour < 17 ? t('greeting.afternoon', 'Good Afternoon') : t('greeting.evening', 'Good Evening');
 
   // Day navigation for Single-Day Meal Schedule
   const todayIndex = (new Date().getDay() + 6) % 7; // Monday = 0
@@ -95,12 +106,12 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   );
 
   const targets = {
-    calories: 2350,
-    protein: 68,
-    carbs: 275,
-    fiber: 35,
-    iron: 27,
-    calcium: 1000
+    calories: rda.calories,
+    protein: rda.protein,
+    carbs: rda.carbs,
+    fiber: rda.fiber,
+    iron: rda.iron,
+    calcium: rda.calcium
   };
 
   const waterPercent = Math.min(100, Math.round((waterIntakeMl / waterTargetMl) * 100));
@@ -108,11 +119,28 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   const totalGlasses = 10;
   const filledGlasses = Math.min(totalGlasses, Math.floor(waterIntakeMl / 250));
 
-  // Filtered safety foods
-  const filteredSafetyFoods = FOOD_DATABASE_ITEMS.filter((item: FoodItem) => {
-    const sLevel = item.safetyLevel || 'Safe';
-    const sStatus = sLevel === 'Safe' ? 'safe' : sLevel.toLowerCase().includes('moderation') ? 'moderate' : 'avoid';
-    
+  // Filtered safety foods (dynamically evaluated against trimester, allergies, doctor-avoided foods, and medical conditions)
+  const filteredSafetyFoods = FOOD_DATABASE_ITEMS.map((item: FoodItem) => {
+    const evalResult = evaluateFoodSafetyForProfile(
+      {
+        id: item.id,
+        name: item.name?.en || Object.values(item.name || {})[0] || '',
+        category: item.category,
+        safetyLevel: item.safetyLevel,
+        safetyExplanation: item.explanation?.en || item.risks?.en,
+        calories: item.calories,
+        carbohydrates: item.carbohydrates,
+        sugar: item.sugar,
+        sodium: item.sodium,
+        potassium: item.potassium,
+        fiber: item.fiber
+      },
+      stage,
+      userProfile
+    );
+    return { item, evalResult };
+  }).filter(({ item, evalResult }) => {
+    const sStatus = evalResult.status === 'Safe' ? 'safe' : evalResult.status === 'Safe in Moderation' ? 'moderate' : 'avoid';
     if (selectedSafetyFilter !== 'All' && sStatus !== selectedSafetyFilter.toLowerCase()) {
       return false;
     }
@@ -142,26 +170,32 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-pink-50 border border-pink-100 text-pink-700 text-xs font-bold">
             <Sparkles className="w-3.5 h-3.5 text-pink-600" />
-            <span>Trimester {trimester} • Week {pregnancyWeek}</span>
+            <span>
+              {stage.isPregnancyEnded
+                ? t('stage.ended_badge', 'Tracking Ended')
+                : resolvedWeek !== null
+                ? `${resolvedTrimesterLabel} • ${t('common.week', 'Week')} ${resolvedWeek}${stage.gestationalAgeShort ? ` (${stage.gestationalAgeShort})` : ''}`
+                : t('stage.missing_badge', 'Enter LMP or Due Date')}
+            </span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-            {greeting}, <span className="text-pink-600">{userName}</span>
+            {greeting}{userName ? `, ${userName}` : ''}
           </h1>
           <p className="text-sm text-slate-500 max-w-xl leading-relaxed">
-            Welcome to your daily maternal nutrition summary. Grounded in ICMR-NIN 2020 guidelines to ensure healthy fetal growth and maternal strength.
+            {t('dashboard.welcomeSubtitle', 'Welcome to your daily maternal nutrition summary. Grounded in ICMR-NIN 2020 guidelines to ensure healthy fetal growth and maternal strength.')}
           </p>
         </div>
 
         {/* Quick Stage Status Card */}
         <div className="flex items-center gap-4 bg-slate-50 border border-slate-200/80 rounded-2xl p-4 sm:p-5 shrink-0">
           <div className="w-12 h-12 rounded-xl bg-pink-100 border border-pink-200 flex items-center justify-center text-pink-700 font-black text-lg shadow-2xs">
-            W{pregnancyWeek}
+            {resolvedWeek !== null ? `W${resolvedWeek}` : '--'}
           </div>
           <div>
-            <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">Daily Stage Focus</div>
-            <div className="text-sm font-black text-slate-800 mt-0.5">Iron, Calcium & Folate</div>
+            <div className="text-[11px] text-slate-500 font-bold uppercase tracking-wider">{t('stage.dailyFocus', 'Daily Stage Focus')}</div>
+            <div className="text-sm font-black text-slate-800 mt-0.5">{t('stage.keyNutrientsSummary', 'Iron, Calcium & Folate')}</div>
             <div className="text-[11px] text-emerald-600 font-bold flex items-center gap-1 mt-0.5">
-              <CheckCircle2 className="w-3.5 h-3.5" /> ICMR-NIN Verified
+              <CheckCircle2 className="w-3.5 h-3.5" /> {t('common.icmrVerified', 'ICMR-NIN Verified')}
             </div>
           </div>
         </div>
@@ -528,12 +562,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
         {/* Safety Cards Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredSafetyFoods.map((item: FoodItem) => {
-            const sLevel = item.safetyLevel || 'Safe';
-            const isSafe = sLevel === 'Safe';
-            const isModerate = sLevel.toLowerCase().includes('moderation') || sLevel.toLowerCase().includes('consult');
+          {filteredSafetyFoods.map(({ item, evalResult }) => {
+            const isSafe = evalResult.status === 'Safe';
+            const isModerate = evalResult.status === 'Safe in Moderation';
             const displayName = item.name?.en || Object.values(item.name || {})[0] || 'Food Item';
-            const displayNote = item.explanation?.en || item.benefits?.en || item.risks?.en || 'Safe for maternal dietary intake.';
+            const displayNote = evalResult.blockers.length > 0
+              ? t(evalResult.reasonKey, evalResult.defaultReason)
+              : (item.explanation?.en || item.benefits?.en || t('safety.reason.safeForProfile', evalResult.defaultReason));
 
             return (
               <div
@@ -544,16 +579,16 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 }}
               >
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-900">{displayName}</span>
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider shrink-0 ${
                       isSafe
                         ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
                         : isModerate
                         ? 'bg-amber-100 text-amber-800 border border-amber-200'
                         : 'bg-rose-100 text-rose-800 border border-rose-200'
                     }`}>
-                      {sLevel}
+                      {t(evalResult.translationKey, evalResult.status)}
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-600 leading-relaxed line-clamp-2">
@@ -589,7 +624,23 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {REGIONAL_RECIPES_DATABASE.slice(0, 3).map((dish) => (
+          {REGIONAL_RECIPES_DATABASE.slice(0, 3).map((dish) => {
+            const dishSafety = evaluateFoodSafetyForProfile(
+              {
+                id: dish.recipeId,
+                name: dish.traditionalName,
+                ingredients: dish.ingredients?.map((ing: any) => ing.name || String(ing)) || [],
+                safetyLevel: (() => {
+                  const ps = String(dish.pregnancySafety || '').toLowerCase();
+                  if (ps.includes('avoid')) return 'Avoid';
+                  if (ps.includes('moderate') || ps.includes('caution')) return 'Safe in Moderation';
+                  return 'Safe';
+                })()
+              },
+              stage,
+              userProfile
+            );
+            return (
             <div
               key={dish.recipeId}
               onClick={() => onSelectFood(dish)}
@@ -603,8 +654,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
                 />
                 <div className="absolute top-3 right-3">
-                  <span className="px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide uppercase bg-emerald-600 text-white shadow-xs">
-                    Safe
+                  <span
+                    className={`px-2.5 py-1 rounded-full text-[10px] font-black tracking-wide uppercase shadow-xs ${dishSafety.badgeClass}`}
+                    title={t(dishSafety.reasonKey, dishSafety.defaultReason)}
+                  >
+                    {t(dishSafety.translationKey, dishSafety.status)}
                   </span>
                 </div>
               </div>
@@ -642,7 +696,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

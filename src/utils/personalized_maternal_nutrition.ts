@@ -87,10 +87,10 @@ export function calculatePersonalizedMaternalNutrition(
     stage.hasStageData && stage.week !== null
       ? stage.week
       : profile.weeksPregnant && profile.weeksPregnant > 0
-      ? Math.min(42, Math.max(1, profile.weeksPregnant))
+      ? Math.min(42, Math.max(0, profile.weeksPregnant))
       : 0;
   const currentTrimester: '1st Trimester' | '2nd Trimester' | '3rd Trimester' =
-    stage.trimester || (weeks > 0 ? getTrimesterFromWeek(weeks) : '2nd Trimester');
+    stage.trimester || (stage.hasStageData || (profile.weeksPregnant && profile.weeksPregnant > 0) ? getTrimesterFromWeek(weeks) : '1st Trimester');
 
   const userState = profile.state || 'Karnataka';
   const dietPreference = profile.dietPreference || 'Vegetarian';
@@ -103,11 +103,18 @@ export function calculatePersonalizedMaternalNutrition(
   const prePregnancyBmi = calculateBmi(prePregnancyWeight, heightCm);
   const { category: bmiCategory } = getBmiCategory(prePregnancyBmi);
 
+  const rawPlurality = (profile.pregnancyType || '').toLowerCase();
+  const normalizedPlurality: 'singleton' | 'twins' | 'multiple' = rawPlurality.includes('triplet') || rawPlurality.includes('multiple')
+    ? 'multiple'
+    : rawPlurality.includes('twin')
+    ? 'twins'
+    : 'singleton';
+
   const authTargets = getAuthoritativeRdaTargets(currentTrimester, {
     prePregnancyWeightKg: prePregnancyWeight,
     currentWeightKg: profile.currentWeightKg,
     heightCm,
-    pregnancyType: profile.pregnancyType,
+    pregnancyType: normalizedPlurality,
     medicalConditions,
     waterIntakeGoalMl: profile.waterIntakeGoalMl
   });

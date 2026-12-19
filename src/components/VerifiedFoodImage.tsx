@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { ImageOff, Loader2, ExternalLink, ShieldCheck, Utensils } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { ImageOff, Loader2, ExternalLink, ShieldCheck } from 'lucide-react';
 import { getVerifiedDishPhoto, FoodImageMetadata } from '../data/food_image_registry';
-import { Maternal3DArt } from './Maternal3DArt';
-import { resolveMealVisual } from '../utils/meal_image_resolver';
+import { useLanguage } from '../services/language_service';
 
 interface VerifiedFoodImageProps {
   src?: string | null;
@@ -20,6 +19,40 @@ interface VerifiedFoodImageProps {
   onLoadSuccess?: () => void;
 }
 
+const IMAGE_CACHE_STORAGE_KEY = 'pregnutri_image_status_cache_v1';
+const IMAGE_LOAD_TIMEOUT_MS = 8000;
+
+// In-memory cache backed by localStorage so repeated renders avoid hanging spinners
+const imageStatusCache = new Map<string, 'ok' | 'fail'>();
+let cacheHydrated = false;
+
+function hydrateImageCache() {
+  if (cacheHydrated || typeof window === 'undefined') return;
+  cacheHydrated = true;
+  try {
+    const raw = window.localStorage.getItem(IMAGE_CACHE_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, 'ok' | 'fail'>;
+    Object.entries(parsed).forEach(([k, v]) => {
+      if (v === 'ok' || v === 'fail') imageStatusCache.set(k, v);
+    });
+  } catch {
+    // Ignore storage read issues
+  }
+}
+
+function recordImageStatus(url: string, status: 'ok' | 'fail') {
+  if (!url) return;
+  imageStatusCache.set(url, status);
+  if (typeof window === 'undefined') return;
+  try {
+    const entries = Array.from(imageStatusCache.entries()).slice(-300);
+    window.localStorage.setItem(IMAGE_CACHE_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // Ignore quota errors
+  }
+}
+
 export const VerifiedFoodImage: React.FC<VerifiedFoodImageProps> = ({
   src,
   alt,
@@ -35,42 +68,44 @@ export const VerifiedFoodImage: React.FC<VerifiedFoodImageProps> = ({
   sourceUrl,
   onLoadSuccess
 }) => {
-  // Query verified registry for exact matching dish metadata
+  const { t, tFood } = useLanguage();
+  hydrateImageCache();
+
+  // Only exact matching verified dish metadata — never cross-dish substitution
   const verifiedMetadata: FoodImageMetadata | null = useMemo(() => {
     return getVerifiedDishPhoto(dishName || alt, isVegetarian);
   }, [dishName, alt, isVegetarian]);
 
-  // Build ordered list of candidate URLs
+  // Build candidate URLs strictly for THIS dish (no generic Unsplash or unrelated fallbacks)
   const candidateUrls = useMemo(() => {
     const list: string[] = [];
 
     const addUrl = (url?: string | null) => {
-      if (url && typeof url === 'string' && url.trim().length > 0 && !list.includes(url.trim())) {
-        list.push(url.trim());
+      if (url && typeof url === 'string') {
+        const trimmed = url.trim();
+        if (trimmed.length > 0 && !list.includes(trimmed)) {
+          list.push(trimmed);
+        }
       }
     };
 
-    // 1. If verified metadata exists, prioritize its primary URL
     if (verifiedMetadata?.primaryUrl) {
       addUrl(verifiedMetadata.primaryUrl);
     }
 
-    // 2. Direct src provided if non-empty
     addUrl(src);
 
-    // 3. Verified fallbacks
     if (verifiedMetadata?.fallbacks && verifiedMetadata.fallbacks.length > 0) {
-      verifiedMetadata.fallbacks.forEach(fb => addUrl(fb));
+      verifiedMetadata.fallbacks.forEach((fb) => addUrl(fb));
     }
 
-    // 4. Props fallbacks
     if (fallbackUrls && fallbackUrls.length > 0) {
-      fallbackUrls.forEach(u => addUrl(u));
+      fallbackUrls.forEach((u) => addUrl(u));
     }
 
-    // 5. Generate weserv/wsrv proxy links for any wikimedia URLs to prevent CORS or rate limits
+    // Generate proxy mirrors only for the exact same Wikimedia file URL
     const currentList = [...list];
-    currentList.forEach(u => {
+    currentList.forEach((u) => {
       if (u.includes('upload.wikimedia.org')) {
         const pathPart = u.replace(/^https?:\/\/upload\.wikimedia\.org\//, '');
         addUrl(`https://wsrv.nl/?url=upload.wikimedia.org/${pathPart}&w=800&fit=cover&q=85`);
@@ -78,99 +113,120 @@ export const VerifiedFoodImage: React.FC<VerifiedFoodImageProps> = ({
       }
     });
 
-    // 6. Dependable authentic culinary fallbacks so no image fails
-    if (isVegetarian || !isVegetarian) {
-      if (isVegetarian === false) {
-        addUrl('https://images.unsplash.com/photo-1603894584373-5ac82b2ae398?w=800&auto=format&fit=crop&q=80');
-        addUrl('https://images.unsplash.com/photo-1599488615731-7e5c2823ff28?w=800&auto=format&fit=crop&q=80');
-      } else {
-        addUrl('https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=800&auto=format&fit=crop&q=80');
-        addUrl('https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=800&auto=format&fit=crop&q=80');
-        addUrl('https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=800&auto=format&fit=crop&q=80');
-      }
-    }
+    // Skip URLs already known to have failed
+    return list.filter((u) => imageStatusCache.get(u) !== 'fail');
+  }, [src, fallbackUrls, verifiedMetadata]);
 
-    return list;
-  }, [src, fallbackUrls, verifiedMetadata, isVegetarian]);
-
+  const candidateSignature = candidateUrls.join('|');
   const [currentIndex, setCurrentIndex] = useState<number>(0);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [hasError, setHasError] = useState<boolean>(false);
+  const [isLoading, setIsLoading] = useState<boolean>(candidateUrls.length > 0);
+  const [hasError, setHasError] = useState<boolean>(candidateUrls.length === 0);
+  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Reset state on URL list change
+  const clearTimer = () => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+  };
+
   useEffect(() => {
+    clearTimer();
     setCurrentIndex(0);
     if (candidateUrls.length === 0) {
       setIsLoading(false);
       setHasError(true);
     } else {
-      setIsLoading(true);
+      const firstStatus = imageStatusCache.get(candidateUrls[0]);
+      setIsLoading(firstStatus !== 'ok');
       setHasError(false);
     }
-  }, [candidateUrls]);
+    return clearTimer;
+  }, [candidateSignature]);
+
+  const currentUrl = candidateUrls[currentIndex];
+
+  // Enforce strict 8-second timeout per candidate image URL
+  useEffect(() => {
+    clearTimer();
+    if (!currentUrl || hasError || !isLoading) return;
+
+    timeoutRef.current = setTimeout(() => {
+      recordImageStatus(currentUrl, 'fail');
+      if (currentIndex + 1 < candidateUrls.length) {
+        setCurrentIndex((prev) => prev + 1);
+      } else {
+        setIsLoading(false);
+        setHasError(true);
+      }
+    }, IMAGE_LOAD_TIMEOUT_MS);
+
+    return clearTimer;
+  }, [currentUrl, currentIndex, candidateUrls.length, hasError, isLoading]);
 
   const handleImageLoad = () => {
+    clearTimer();
+    if (currentUrl) recordImageStatus(currentUrl, 'ok');
     setIsLoading(false);
     setHasError(false);
     if (onLoadSuccess) onLoadSuccess();
   };
 
   const handleImageError = () => {
-    // Try the next candidate in the fallback list
+    clearTimer();
+    if (currentUrl) recordImageStatus(currentUrl, 'fail');
     if (currentIndex + 1 < candidateUrls.length) {
-      setCurrentIndex(prev => prev + 1);
+      setCurrentIndex((prev) => prev + 1);
       setIsLoading(true);
     } else {
-      // All candidates exhausted
       setIsLoading(false);
       setHasError(true);
     }
   };
 
-  const currentUrl = candidateUrls[currentIndex];
-  const aspectClass = aspectRatio === 'video' ? 'aspect-video' : aspectRatio === 'square' ? 'aspect-square' : aspectRatio === 'wide' ? 'aspect-21/9' : '';
+  const aspectClass =
+    aspectRatio === 'video'
+      ? 'aspect-video'
+      : aspectRatio === 'square'
+      ? 'aspect-square'
+      : aspectRatio === 'wide'
+      ? 'aspect-21/9'
+      : '';
 
-  // Final attribution details
   const displaySource = verifiedMetadata?.imageSource || sourceLabel;
   const displayLicense = verifiedMetadata?.imageLicense || licenseLabel;
   const displayArchive = verifiedMetadata?.archiveUrl || sourceUrl;
+  const localizedDishName = tFood(dishName || alt || '').primary || dishName || alt;
 
   return (
-    <div className={`relative w-full overflow-hidden bg-slate-900 select-none ${aspectClass} ${containerClassName}`}>
-      
-      {/* 1. LOADING INDICATOR */}
-      {isLoading && !hasError && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-slate-900/90 text-slate-300 p-4 text-center space-y-2">
-          <Loader2 className="w-6 h-6 text-amber-400 animate-spin" />
-          <span className="text-[11px] font-bold text-slate-300 tracking-wide">
-            Loading verified dish photograph...
+    <div className={`relative w-full overflow-hidden bg-[#EFEFE9] select-none ${aspectClass} ${containerClassName}`}>
+      {/* 1. LOADING INDICATOR (capped at 8000ms) */}
+      {isLoading && !hasError && currentUrl && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#EFEFE9]/95 text-[#523D35] p-4 text-center space-y-2">
+          <Loader2 className="w-6 h-6 text-[#523D35] animate-spin" />
+          <span className="text-[11px] font-bold text-[#523D35] tracking-wide">
+            {t('image.loadingDish', 'Loading verified dish photograph...')}
           </span>
         </div>
       )}
 
-      {/* 2. CULINARY 3D DISH CARD FALLBACK */}
-      {(hasError || !currentUrl) && (() => {
-        const visual = resolveMealVisual(dishName || alt);
-        return (
-          <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-[#EFEFE9] to-[#E8D9CD] text-[#223030] space-y-1.5 select-none">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 flex items-center justify-center filter drop-shadow-md">
-              <Maternal3DArt type={visual.artType} className="w-full h-full object-contain" alt={dishName || alt} />
-            </div>
-            <p className="text-xs font-black text-[#223030] line-clamp-1 max-w-[200px]">
-              {dishName || alt || 'Maternal Nutrition Dish'}
-            </p>
-            <span className="text-[10px] font-bold text-[#523D35] bg-white/70 px-2 py-0.5 rounded-full border border-[#BBA58F]/30">
-              3D Maternal Recipe
-            </span>
-          </div>
-        );
-      })()}
+      {/* 2. CLEAN TEXT-ONLY FALLBACK (no broken-image box, no icon, never another dish's image) */}
+      {(hasError || !currentUrl) && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-[#F4F1EA] text-[#223030] space-y-1 select-none border-b border-[#959D90]/20">
+          <p className="text-sm font-bold text-[#223030] line-clamp-2 max-w-[220px] leading-snug">
+            {localizedDishName}
+          </p>
+          <span className="text-[10px] font-medium text-[#523D35]/80">
+            {t('image.noVerifiedPhoto', 'Photo not yet verified')}
+          </span>
+        </div>
+      )}
 
       {/* 3. VERIFIED DISH PHOTOGRAPH */}
       {currentUrl && !hasError && (
         <img
           src={currentUrl}
-          alt={alt || dishName || 'Traditional Indian Recipe'}
+          alt={localizedDishName}
           className={`${className} transition-opacity duration-300 ${isLoading ? 'opacity-0' : 'opacity-100'}`}
           onLoad={handleImageLoad}
           onError={handleImageError}
@@ -184,7 +240,7 @@ export const VerifiedFoodImage: React.FC<VerifiedFoodImageProps> = ({
         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/85 via-black/50 to-transparent p-3 pt-6 flex items-center justify-between text-[10px] text-white/95 z-10">
           <div className="flex items-center gap-1.5 truncate pr-2">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="truncate font-semibold">{displaySource || 'Verified Open Culinary Dataset'}</span>
+            <span className="truncate font-semibold">{displaySource}</span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             {displayLicense && (
@@ -199,14 +255,13 @@ export const VerifiedFoodImage: React.FC<VerifiedFoodImageProps> = ({
                 rel="noreferrer noopener"
                 className="text-white hover:text-amber-300 inline-flex items-center gap-0.5 font-bold underline cursor-pointer"
               >
-                <span>Archive</span>
+                <span>{t('common.archive', 'Archive')}</span>
                 <ExternalLink className="w-2.5 h-2.5" />
               </a>
             )}
           </div>
         </div>
       )}
-
     </div>
   );
 };

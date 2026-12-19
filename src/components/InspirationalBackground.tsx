@@ -14,19 +14,7 @@ export const InspirationalBackground: React.FC = () => {
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none print:hidden"
-    >
-      {/* High-Resolution Conceptual Photograph from image_8.png */}
-      <div
-        className="w-full h-full"
-        style={{
-          backgroundImage: 'url(/assets/aistudio/sunrise_silhouette_clean.png)',
-          backgroundSize: 'cover',
-          backgroundPosition: 'center 25%',
-          backgroundRepeat: 'no-repeat',
-          opacity: 0.10,
-        }}
-      />
-    </div>
+      className="fixed inset-0 pointer-events-none z-0 overflow-hidden select-none print:hidden bg-gradient-to-b from-[#FAF8F3] to-[#F3EFE6]"
+    />
   );
 };

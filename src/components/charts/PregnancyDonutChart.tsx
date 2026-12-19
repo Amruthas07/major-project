@@ -1,10 +1,21 @@
 import React, { useMemo } from 'react';
 import { Baby, Calendar, Sparkles, AlertTriangle } from 'lucide-react';
 import { useLanguage } from '../../services/language_service';
-import { getTrimesterFromWeek, getTrimesterNumber } from '../../utils/pregnancy_stage';
+import {
+  getTrimesterFromWeek,
+  getTrimesterNumber,
+  PregnancyTermStatus
+} from '../../utils/pregnancy_stage';
+import { getIntlLocale } from '../../utils/date_utils';
 
 interface PregnancyDonutChartProps {
   currentWeek?: number | null;
+  gestationalAgeShort?: string | null;
+  daysToDelivery?: number | null;
+  overdueDays?: number;
+  termStatus?: PregnancyTermStatus;
+  termStatusLabel?: string;
+  termStatusDetail?: string;
   expectedDueDate?: string;
   isOverdue?: boolean;
   isPregnancyEnded?: boolean;
@@ -14,6 +25,12 @@ interface PregnancyDonutChartProps {
 
 export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
   currentWeek = null,
+  gestationalAgeShort,
+  daysToDelivery,
+  overdueDays = 0,
+  termStatus = 'none',
+  termStatusLabel,
+  termStatusDetail,
   expectedDueDate,
   isOverdue,
   isPregnancyEnded = false,
@@ -23,12 +40,15 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
   const { t, currentLanguageCode } = useLanguage();
 
   const totalWeeks = 40;
-  const hasWeek = typeof currentWeek === 'number' && currentWeek > 0;
+  const hasWeek = typeof currentWeek === 'number' && currentWeek >= 0;
   const displayWeek = hasWeek ? currentWeek : 0;
-  const clampedWeek = hasWeek ? Math.max(1, Math.min(totalWeeks, displayWeek)) : 0;
-  const progressPct = hasWeek ? Math.min(100, Math.round((displayWeek / totalWeeks) * 100)) : 0;
+  const clampedWeek = hasWeek ? Math.max(0, Math.min(totalWeeks, displayWeek)) : 0;
+  const progressPct = hasWeek ? Math.min(100, Math.round((clampedWeek / totalWeeks) * 100)) : 0;
   const remainingWeeks = hasWeek ? Math.max(0, totalWeeks - displayWeek) : null;
-  const overdue = Boolean(isOverdue ?? (hasWeek && displayWeek > 40));
+  const isUrgent = termStatus === 'post_term_urgent';
+  const isPastDue = termStatus === 'past_due' || Boolean(isOverdue && !isUrgent);
+
+  const gaLabel = gestationalAgeShort || (hasWeek ? `${displayWeek}w 0d` : '--');
 
   const currentTrimester = useMemo(() => {
     if (!hasWeek) return null;
@@ -47,9 +67,12 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
     const num = getTrimesterNumber(currentTrimester);
     if (num === 1) return t('charts.trimester1', '1st Trimester (Weeks 1–13)');
     if (num === 2) return t('charts.trimester2', '2nd Trimester (Weeks 14–27)');
-    if (overdue) return t('charts.trimester3Overdue', '3rd Trimester (Overdue — Contact Doctor)');
+    if (isUrgent) return '3rd Trimester • Contact doctor today';
+    if (isPastDue) return '3rd Trimester • Past due date';
+    if (termStatus === 'due_today') return '3rd Trimester • Due today';
+    if (termStatus === 'full_term') return '3rd Trimester • Full term';
     return t('charts.trimester3', '3rd Trimester (Weeks 28–40)');
-  }, [currentTrimester, isPregnancyEnded, pregnancyStatus, overdue, t]);
+  }, [currentTrimester, isPregnancyEnded, pregnancyStatus, isUrgent, isPastDue, termStatus, t]);
 
   // SVG circular dimensions
   const size = 180;
@@ -67,14 +90,11 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
         ? new Date(expectedDueDate)
         : new Date(`${expectedDueDate}T00:00:00`);
       if (!isNaN(parsed.getTime())) {
-        return parsed.toLocaleDateString(
-          currentLanguageCode === 'kn' ? 'kn-IN' : currentLanguageCode === 'hi' ? 'hi-IN' : 'en-IN',
-          {
-            day: 'numeric',
-            month: 'short',
-            year: 'numeric'
-          }
-        );
+        return parsed.toLocaleDateString(getIntlLocale(currentLanguageCode), {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric'
+        });
       }
     } catch {
       // fallback to raw string
@@ -82,32 +102,63 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
     return expectedDueDate;
   }, [expectedDueDate, currentLanguageCode, t]);
 
+  const statusBadgeText = useMemo(() => {
+    if (isPregnancyEnded) return t('stage.stopped', 'Tracking ended');
+    if (!hasWeek) return t('stage.pendingSetup', 'Dates Needed');
+    if (termStatus === 'due_today') return 'Due today';
+    if (termStatus === 'full_term') return 'Full term';
+    if (isUrgent) return 'Contact doctor today';
+    if (isPastDue) return `${overdueDays}d past due`;
+    return `${progressPct}% ${t('common.complete', 'Complete')}`;
+  }, [isPregnancyEnded, hasWeek, termStatus, isUrgent, isPastDue, overdueDays, progressPct, t]);
+
+  const centerSubLabel = useMemo(() => {
+    if (isPregnancyEnded) return t('stage.stopped', 'Tracking ended');
+    if (!hasWeek) return t('stage.addDates', 'Add LMP / EDD');
+    if (termStatus === 'due_today') return 'Due today';
+    if (termStatus === 'full_term' && typeof daysToDelivery === 'number') {
+      return `${daysToDelivery}d to due date`;
+    }
+    if (isUrgent) return 'Call doctor today';
+    if (isPastDue) return `${overdueDays}d past due`;
+    if (typeof daysToDelivery === 'number') return `${daysToDelivery}d to due date`;
+    return `${remainingWeeks} ${t('charts.remainingWeeks', 'weeks left')}`;
+  }, [isPregnancyEnded, hasWeek, termStatus, daysToDelivery, isUrgent, isPastDue, overdueDays, remainingWeeks, t]);
+
   return (
     <div className={`p-5 bg-white/90 backdrop-blur-sm rounded-3xl border border-[#BBA58F]/30 shadow-sm transition hover:shadow-md ${className}`}>
       <div className="flex items-center justify-between gap-2 mb-4 pb-3 border-b border-[#BBA58F]/20">
         <div className="flex items-center gap-2.5">
-          <div className={`w-9 h-9 rounded-2xl border flex items-center justify-center shadow-xs ${
-            overdue
-              ? 'bg-amber-50 border-amber-200 text-amber-700'
-              : 'bg-teal-50 border-teal-200 text-teal-700'
-          }`}>
-            {overdue ? <AlertTriangle className="w-5 h-5" /> : <Baby className="w-5 h-5" />}
+          <div
+            className={`w-9 h-9 rounded-2xl border flex items-center justify-center shadow-xs ${
+              isUrgent
+                ? 'bg-rose-50 border-rose-200 text-rose-700'
+                : isPastDue
+                ? 'bg-[#FBF6EE] border-[#BBA58F]/60 text-[#523D35]'
+                : 'bg-teal-50 border-teal-200 text-teal-700'
+            }`}
+          >
+            {isUrgent ? <AlertTriangle className="w-5 h-5" /> : <Baby className="w-5 h-5" />}
           </div>
           <div>
             <h3 className="text-sm font-bold text-[#223030]">
               {t('charts.pregnancyProgress', 'Pregnancy Progress')}
             </h3>
-            <p className={`text-[11px] font-semibold ${overdue ? 'text-amber-800' : 'text-teal-800'}`}>
+            <p className={`text-[11px] font-semibold ${isUrgent ? 'text-rose-700' : 'text-teal-800'}`}>
               {trimesterLabel}
             </p>
           </div>
         </div>
-        <span className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full border ${
-          overdue
-            ? 'bg-amber-100 text-amber-900 border-amber-300'
-            : 'bg-[#E8D9CD]/50 text-[#523D35] border-[#BBA58F]/30'
-        }`}>
-          {hasWeek ? `${progressPct}% ${t('common.complete', 'Complete')}` : t('stage.pendingSetup', 'Dates Needed')}
+        <span
+          className={`text-[11px] font-extrabold px-2.5 py-1 rounded-full border ${
+            isUrgent
+              ? 'bg-rose-100 text-rose-900 border-rose-300'
+              : isPastDue
+              ? 'bg-[#FBF6EE] text-[#523D35] border-[#BBA58F]'
+              : 'bg-[#E8D9CD]/50 text-[#523D35] border-[#BBA58F]/30'
+          }`}
+        >
+          {statusBadgeText}
         </span>
       </div>
 
@@ -128,7 +179,7 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
               cx={size / 2}
               cy={size / 2}
               r={radius}
-              stroke={overdue ? 'url(#pregnancyOverdueGrad)' : 'url(#pregnancyGrad)'}
+              stroke={isUrgent ? 'url(#pregnancyUrgentGrad)' : 'url(#pregnancyGrad)'}
               strokeWidth={strokeWidth}
               strokeDasharray={circumference}
               strokeDashoffset={strokeDashoffset}
@@ -142,35 +193,28 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
                 <stop offset="50%" stopColor="#14B8A6" />
                 <stop offset="100%" stopColor="#059669" />
               </linearGradient>
-              <linearGradient id="pregnancyOverdueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#D97706" />
-                <stop offset="100%" stopColor="#DC2626" />
+              <linearGradient id="pregnancyUrgentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#E11D48" />
+                <stop offset="100%" stopColor="#BE123C" />
               </linearGradient>
             </defs>
           </svg>
 
-          {/* Center Content */}
+          {/* Center Content — shows exact gestational age (e.g. 39w 6d), never conflates 40/40 + Overdue */}
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center select-none pointer-events-none px-4">
             <span className="text-[10px] font-bold tracking-wider uppercase text-[#523D35]/80">
-              {t('common.week', 'Week')}
+              {t('common.gestationalAge', 'Gestational Age')}
             </span>
-            <div className="flex items-baseline gap-0.5">
-              <span className="text-3xl font-black text-[#223030] tracking-tight">
-                {hasWeek ? displayWeek : '--'}
-              </span>
-              <span className="text-sm font-bold text-[#523D35]/60">/{totalWeeks}</span>
-            </div>
-            <span className={`text-[10px] font-semibold mt-0.5 flex items-center gap-1 ${
-              overdue ? 'text-amber-700' : 'text-teal-700'
-            }`}>
-              <Sparkles className={`w-3 h-3 ${overdue ? 'text-amber-600' : 'text-teal-600'}`} />
-              {isPregnancyEnded
-                ? t('stage.stopped', 'Tracking ended')
-                : !hasWeek
-                ? t('stage.addDates', 'Add LMP / EDD')
-                : overdue
-                ? t('stage.overdueShort', 'Overdue — call doctor')
-                : `${remainingWeeks} ${t('charts.remainingWeeks', 'weeks left')}`}
+            <span className="text-3xl font-black text-[#223030] tracking-tight mt-0.5">
+              {gaLabel}
+            </span>
+            <span
+              className={`text-[10px] font-semibold mt-1 flex items-center gap-1 ${
+                isUrgent ? 'text-rose-700' : isPastDue ? 'text-[#523D35]' : 'text-teal-700'
+              }`}
+            >
+              <Sparkles className={`w-3 h-3 ${isUrgent ? 'text-rose-600' : isPastDue ? 'text-[#8C705F]' : 'text-teal-600'}`} />
+              {centerSubLabel}
             </span>
           </div>
         </div>
@@ -179,27 +223,39 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
         <div className="flex-1 w-full space-y-2.5 max-w-xs">
           <div className="p-2.5 rounded-2xl bg-[#FBF8F5] border border-[#BBA58F]/25 flex items-center justify-between">
             <span className="text-xs font-semibold text-[#523D35]">
-              {t('charts.completedWeeks', 'Completed Weeks')}
+              {t('charts.currentStage', 'Current Stage')}
             </span>
             <span className="text-xs font-black text-[#223030] bg-white px-2 py-0.5 rounded-lg border border-[#BBA58F]/20">
-              {hasWeek ? `${displayWeek} ${t('common.weeks', 'Weeks')}` : '--'}
+              {hasWeek ? gaLabel : '--'}
             </span>
           </div>
 
-          <div className="p-2.5 rounded-2xl bg-[#FBF8F5] border border-[#BBA58F]/25 flex items-center justify-between">
+          <div className="p-2.5 rounded-2xl bg-[#FBF8F5] border border-[#BBA58F]/25 flex items-center justify-between gap-2">
             <span className="text-xs font-semibold text-[#523D35]">
-              {t('charts.remainingWeeks', 'Remaining Weeks')}
+              {isPastDue || isUrgent
+                ? t('stage.statusLabel', 'Status')
+                : t('charts.countdown', 'Countdown')}
             </span>
-            <span className={`text-xs font-black px-2 py-0.5 rounded-lg border ${
-              overdue
-                ? 'text-amber-900 bg-amber-50 border-amber-300'
-                : 'text-teal-800 bg-teal-50 border-teal-200'
-            }`}>
+            <span
+              className={`text-[11px] font-bold px-2 py-0.5 rounded-lg border text-right ${
+                isUrgent
+                  ? 'text-rose-900 bg-rose-50 border-rose-300'
+                  : isPastDue
+                  ? 'text-[#523D35] bg-[#FBF6EE] border-[#BBA58F]'
+                  : 'text-teal-800 bg-teal-50 border-teal-200'
+              }`}
+            >
               {!hasWeek
                 ? '--'
-                : overdue
-                ? t('stage.overdue', 'Overdue')
-                : `${remainingWeeks} ${t('common.weeks', 'Weeks')}`}
+                : termStatus === 'due_today'
+                ? 'Due today'
+                : isUrgent
+                ? 'Contact doctor today'
+                : isPastDue
+                ? `${overdueDays}d past due`
+                : typeof daysToDelivery === 'number'
+                ? `${daysToDelivery} ${daysToDelivery === 1 ? 'day' : 'days'} to due date`
+                : termStatusLabel || `${remainingWeeks}w left`}
             </span>
           </div>
 
@@ -212,6 +268,16 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
               {formattedDueDate}
             </span>
           </div>
+
+          {hasWeek && (isPastDue || isUrgent) && termStatusDetail && (
+            <p className={`text-[11px] px-2.5 py-1.5 rounded-xl border ${
+              isUrgent
+                ? 'bg-rose-50 text-rose-900 border-rose-200 font-semibold'
+                : 'bg-[#FBF6EE] text-[#523D35] border-[#BBA58F]/50'
+            }`}>
+              {termStatusDetail}
+            </p>
+          )}
         </div>
       </div>
     </div>

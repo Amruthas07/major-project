@@ -47,12 +47,12 @@ export default function WaterTracker({
               <span>{t('waterIntake')}</span>
             </h3>
             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-100 text-cyan-800 border border-cyan-200">
-              Maternal Safety
+              {t('dashboard.hydration', 'Hydration')}
             </span>
           </div>
 
           <p className="text-xs text-[#523D35] dark:text-slate-300 font-medium">
-            {t('hydrationGoal')} • {glasses} / {targetGlasses} glasses
+            {t('hydrationGoal')} • {glasses} / {targetGlasses}
           </p>
 
           <div className="text-base sm:text-lg font-black text-cyan-700 dark:text-cyan-400 pt-0.5">
@@ -80,7 +80,7 @@ export default function WaterTracker({
         </button>
         <span className="text-[11px] text-[#523D35] font-medium flex items-center gap-1">
           <ShieldCheck className="w-3.5 h-3.5 text-teal-600" />
-          <span>Amniotic fluid & circulation support</span>
+          <span>{t('badge.icmrGuidelines', 'ICMR-NIN Guidelines')}</span>
         </span>
       </div>
     </div>

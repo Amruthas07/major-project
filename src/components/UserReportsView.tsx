@@ -30,6 +30,7 @@ import { NavTabId } from './MainNavigation';
 import { ReportsInteractiveCharts } from './charts';
 import { MaternalHealthCalendar } from './MaternalHealthCalendar';
 import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { WeightTrackerCard } from './WeightTrackerCard';
 
 interface UserReportsViewProps {
   onNavigateTab: (tab: NavTabId) => void;
@@ -1258,6 +1259,9 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
           </div>
         </div>
       )}
+
+      {/* Pregnancy Weight-Gain Tracker (Always accessible in Reports) */}
+      <WeightTrackerCard />
         </>
       )}
     </div>

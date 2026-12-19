@@ -18,6 +18,7 @@ import {
   PersonalizedMaternalNutritionPlan
 } from '../utils/personalized_maternal_nutrition';
 import { useLanguage } from '../services/language_service';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
 
 interface PersonalizedNutritionDashboardProps {
   userProfile: Partial<UserProfile>;
@@ -29,6 +30,7 @@ export const PersonalizedNutritionDashboard: React.FC<PersonalizedNutritionDashb
   className = ''
 }) => {
   const { t } = useLanguage();
+  const stage = usePregnancyStage(userProfile);
 
   const plan: PersonalizedMaternalNutritionPlan = useMemo(() => {
     return calculatePersonalizedMaternalNutrition(userProfile);
@@ -43,14 +45,16 @@ export const PersonalizedNutritionDashboard: React.FC<PersonalizedNutritionDashb
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#523D35] text-[#E8D9CD] text-[11px] font-black uppercase tracking-wider border border-[#BBA58F]/30 shadow-2xs">
               <Sparkles className="w-3.5 h-3.5 text-[#BBA58F]" />
               <span>
-                {plan.weeksPregnant > 0
-                  ? `${plan.currentTrimester} (Week ${plan.weeksPregnant})`
-                  : `${plan.currentTrimester} (${t('stage.notSet', 'Set Dates')})`} • {plan.userState}
+                {stage.isPregnancyEnded
+                  ? t('stage.ended_badge', 'Tracking Ended')
+                  : stage.hasStageData && stage.week !== null
+                  ? `${t(plan.currentTrimester === '1st Trimester' ? 'trimester.1st' : plan.currentTrimester === '2nd Trimester' ? 'trimester.2nd' : 'trimester.3rd', plan.currentTrimester)} (${t('common.week', 'Week')} ${stage.week}${stage.gestationalAgeShort ? ` • ${stage.gestationalAgeShort}` : ''})`
+                  : t('stage.notSet', 'Set Dates')} • {t(`state.${plan.userState}`, plan.userState)}
               </span>
             </span>
 
             <span className="px-3 py-1 rounded-full bg-[#223030] text-[#EFEFE9] text-[11px] font-bold">
-              {plan.dietPreference}
+              {plan.dietPreference?.toLowerCase().includes('non') ? t('diet.nonVegetarian', 'Non-Vegetarian') : t('diet.vegetarian', 'Vegetarian')}
             </span>
           </div>
 

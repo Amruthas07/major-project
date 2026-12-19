@@ -36,15 +36,7 @@ export const Maternal3DArt: React.FC<Maternal3DArtProps> = ({
     // 1. PREGNANT MOTHER GENTLY HOLDING HER BELLY
     // -------------------------------------------------------------
     case 'pregnant-mother':
-      return (
-        <img
-          src="/assets/aistudio/image_e5d39059.png"
-          alt={alt || "PregNutri AI - Expectant Mother"}
-          className={className}
-          style={style}
-          loading="eager"
-        />
-      );
+      return null;
 
     // -------------------------------------------------------------
     // 2. MOTHER AND NEWBORN BABY BONDING

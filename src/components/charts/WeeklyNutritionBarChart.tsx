@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BarChart3, TrendingUp, ChevronLeft, ChevronRight, Sparkles, ChevronDown, ChevronUp } from 'lucide-react';
 import { useLanguage } from '../../services/language_service';
 import { LoggedMealRecord } from '../../types';
-import { getLocalDateString, getLocalTodayDateString } from '../../utils/date_utils';
+import { getLocalDateString, getLocalTodayDateString, getIntlLocale } from '../../utils/date_utils';
 
 interface WeeklyNutritionBarChartProps {
   loggedMeals: LoggedMealRecord[];
@@ -72,7 +72,7 @@ export const WeeklyNutritionBarChart: React.FC<WeeklyNutritionBarChartProps> = (
       const dateStr = getLocalDateString(dayDate);
 
       // Localized short day name
-      const dayName = t(weekdayKeys[i], dayDate.toLocaleDateString('en-US', { weekday: 'short' }));
+      const dayName = t(weekdayKeys[i], dayDate.toLocaleDateString(getIntlLocale(currentLanguageCode), { weekday: 'short' }));
 
       // Sum meals for this specific date
       const mealsForDay = loggedMeals.filter((m) => {

@@ -143,21 +143,22 @@ export function calculateMaternalWeightGuidance(params: {
     revisedDueDate: params.revisedDueDate,
     pregnancyStatus: params.pregnancyStatus
   });
-  const rawWeek = stage.hasStageData && stage.week !== null
-    ? stage.week
-    : (params.weeksPregnant && params.weeksPregnant > 0 ? params.weeksPregnant : 0);
-  const currentWeek = rawWeek > 0 ? Math.min(42, Math.max(1, rawWeek)) : 0;
+  const hasStageWeek = stage.hasStageData && stage.week !== null;
+  const rawWeek = hasStageWeek
+    ? stage.week!
+    : (typeof params.weeksPregnant === 'number' && params.weeksPregnant > 0 ? params.weeksPregnant : null);
+  const currentWeek = rawWeek !== null ? Math.min(42, Math.max(0, rawWeek)) : -1;
   const pregnancyType = params.pregnancyType || 'singleton';
 
   const clinicalSource = 'ICMR-NIN 2020 Dietary Guidelines for Indians & FOGSI Clinical Antenatal Reference';
   const disclaimer = 'Recommendations are clinical reference ranges based on pre-pregnancy BMI. Individual gestational weight trends must be reviewed by your treating obstetrician. Never attempt intentional weight loss during pregnancy.';
 
   // Check if essential baseline data (including valid pregnancy dates/week) is present
-  if (heightCm <= 50 || prePregnancyWeightKg <= 25 || currentWeek <= 0) {
+  if (heightCm <= 50 || prePregnancyWeightKg <= 25 || currentWeek < 0) {
     return {
       canCalculate: false,
       missingDataReason:
-        currentWeek <= 0
+        currentWeek < 0
           ? 'Pregnancy dates (LMP or Due Date) are missing. Please add your dates in Profile to generate gestational weight-gain guidance.'
           : 'Pre-pregnancy weight or height is missing. Please update your profile to generate reliable weight-gain guidance.',
       heightCm,

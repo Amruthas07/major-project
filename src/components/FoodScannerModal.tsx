@@ -16,6 +16,7 @@ import { FOOD_DATABASE_ITEMS } from '../foods_db';
 import { FoodItem } from '../data';
 import { useLanguage, DualFoodName } from '../services/language_service';
 import { MacronutrientPieChart } from './FoodAnalysis';
+import { buildMealTimestampFields } from '../utils/timezone_date';
 
 interface FoodScannerModalProps {
   isOpen: boolean;
@@ -309,15 +310,15 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
   const handleSaveToDailyIntake = () => {
     if (!calculatedNutrition) return;
 
-    const now = new Date();
-    const dateStr = now.toISOString().split('T')[0];
-    const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const ts = buildMealTimestampFields(new Date());
 
     const newRecord: LoggedMealRecord = {
       id: `meal_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
       userId: profile?.id || 'maternal_user',
-      date: dateStr,
-      time: timeStr,
+      date: ts.local_date,
+      local_date: ts.local_date,
+      timezone: ts.timezone,
+      time: ts.time,
       mealType: selectedMealType,
       foodImage: selectedImage || undefined,
       foodNames: confirmedItems.map(i => i.name),
@@ -329,8 +330,8 @@ export const FoodScannerModal: React.FC<FoodScannerModalProps> = ({
         (calculatedNutrition.totals.calcium / 300) * 25 +
         (calculatedNutrition.totals.folate / 150) * 30
       ))),
-      source: 'ICMR-NIN Food Composition / IFCT 2017',
-      timestamp: now.toISOString()
+      source: 'FoodScanner',
+      timestamp: ts.timestamp
     };
 
     onSaveMeal(newRecord);

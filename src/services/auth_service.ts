@@ -2,10 +2,7 @@ import { AuthUser, UserProfile, GlobalLocationState, OnboardingStatus } from '..
 import { INITIAL_USER_PROFILE } from '../data/mockData';
 import { GlobalLocationService } from './global_location_service';
 import { auth, firestoreService, hasRealFirebase, getFirebaseErrorMessage, serverTimestamp } from '../firebase';
-import {
-  calculatePregnancyStage,
-  estimateDatesFromWeek
-} from '../utils/pregnancy_stage';
+import { calculatePregnancyStage } from '../utils/pregnancy_stage';
 
 export interface StoredUserAccount {
   id: string;
@@ -32,92 +29,6 @@ export interface StoredUserAccount {
 const STORAGE_USERS_KEY = 'pregnutri_registered_accounts_v1';
 const STORAGE_SESSION_KEY = 'pregnutri_active_session_user_id_v1';
 
-const DEMO_DATES = estimateDatesFromWeek(24);
-
-// Seed initial default account for instant testing (Clearly labeled as Demo Profile)
-const DEFAULT_DEMO_ACCOUNT: StoredUserAccount = {
-  id: 'user-demo-01',
-  name: 'Demo Mother',
-  emailOrPhone: 'demo@pregnutri.app',
-  passwordHash: 'demo123',
-  hasCompletedProfile: true,
-  createdAt: new Date().toISOString(),
-  phoneVerified: true,
-  phoneNumber: '+919876543210',
-  onboardingStatus: 'active',
-  profile: {
-    ...INITIAL_USER_PROFILE,
-    name: 'Demo Mother',
-    phoneVerified: true,
-    mobileNumber: '+919876543210',
-    onboardingStatus: 'active',
-    age: 27,
-    pregnancyMonth: 6,
-    weeksPregnant: 24,
-    lmpDate: DEMO_DATES.lmpDate,
-    dueDate: DEMO_DATES.dueDate,
-    pregnancyStatus: 'active',
-    heightCm: 162,
-    currentWeightKg: 60.2,
-    prePregnancyWeightKg: 54.0,
-    state: 'Karnataka',
-    city: 'Mysuru',
-    district: 'Mysuru',
-    taluk: 'Nanjangud',
-    village: 'Hullahalli',
-    mcpCardNumber: '',
-    rchId: '',
-    allergies: [],
-    emergencyContact: '',
-    emergencyContactName: '',
-    emergencyContactPhone: '',
-    doctorDetails: {
-      name: '',
-      hospital: '',
-      phone: '',
-      nextAppointmentDate: '',
-      nextAppointmentTime: ''
-    },
-    nextDoctorVisit: {
-      date: '',
-      time: '',
-      doctorName: '',
-      hospitalName: '',
-      phone: '',
-      notes: ''
-    },
-    waterIntakeGoalMl: 2500,
-    waterReminderSettings: {
-      enabled: true,
-      intervalMinutes: 60,
-      scheduleType: '1hour',
-      soundEnabled: true
-    }
-  },
-  location: {
-    country: 'India',
-    state: 'Karnataka',
-    district: 'Mysuru',
-    taluk: 'Nanjangud',
-    village: 'Hullahalli',
-    city: 'Mysuru',
-    pincode: '571301',
-    latitude: 12.0167,
-    longitude: 76.6833,
-    region: 'South India',
-    cuisineRegion: 'Karnataka',
-    locationType: 'village',
-    formattedAddress: 'Hullahalli Village, Nanjangud Taluk, Mysuru, Karnataka - 571301'
-  },
-  waterIntakeMl: 1750,
-  waterReminderSettings: {
-    enabled: true,
-    intervalMinutes: 60,
-    scheduleType: '1hour',
-    soundEnabled: true
-  }
-};
-
 class AuthService {
   private static instance: AuthService;
 
@@ -136,33 +47,21 @@ class AuthService {
     try {
       const stored = localStorage.getItem(STORAGE_USERS_KEY);
       if (!stored) {
-        // Seed default demo user account for optional testing
-        localStorage.setItem(
-          STORAGE_USERS_KEY,
-          JSON.stringify({ [DEFAULT_DEMO_ACCOUNT.id]: DEFAULT_DEMO_ACCOUNT })
-        );
-      } else {
-        // Sanitize legacy accounts containing 'Amrutha'
-        try {
-          const users = JSON.parse(stored);
-          let modified = false;
-          for (const key of Object.keys(users)) {
-            if (users[key]?.name === 'Amrutha' || users[key]?.emailOrPhone?.includes('amrutha')) {
-              users[key].name = 'Demo Mother';
-              users[key].emailOrPhone = 'demo@pregnutri.app';
-              if (users[key]?.profile?.name === 'Amrutha') {
-                users[key].profile.name = 'Demo Mother';
-              }
-              modified = true;
-            }
-          }
-          if (modified) {
-            localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
-          }
-        } catch (e) {}
+        // Production rule: never seed demo or sample accounts
+        return;
       }
-    } catch (e) {
-      console.warn('Failed to access localStorage in AuthService', e);
+      // Remove legacy demo account if it was previously auto-seeded
+      const users = JSON.parse(stored);
+      let modified = false;
+      if (users['user-demo-01'] && users['user-demo-01'].emailOrPhone === 'demo@pregnutri.app') {
+        delete users['user-demo-01'];
+        modified = true;
+      }
+      if (modified) {
+        localStorage.setItem(STORAGE_USERS_KEY, JSON.stringify(users));
+      }
+    } catch {
+      // Ignore storage access or parse errors
     }
   }
 
@@ -172,10 +71,10 @@ class AuthService {
       if (stored) {
         return JSON.parse(stored);
       }
-    } catch (e) {
-      console.warn('Error reading stored users', e);
+    } catch {
+      // Ignore storage read errors
     }
-    return { [DEFAULT_DEMO_ACCOUNT.id]: DEFAULT_DEMO_ACCOUNT };
+    return {};
   }
 
   private saveAllUsers(users: Record<string, StoredUserAccount>) {
@@ -767,7 +666,7 @@ class AuthService {
     if (!hasRealFirebase) {
       return {
         success: false,
-        message: 'Google Sign-In requires connecting your Firebase project credentials in environment settings. Please use Email & Password or Demo Profile.'
+        message: 'Google Sign-In requires Firebase credentials configured in environment settings. Please use Email & Password.'
       };
     }
 
@@ -798,7 +697,7 @@ class AuthService {
         return {
           success: false,
           cancelled: true,
-          message: 'Google sign-in window was closed. Please click "Continue with Google" to try again, or use Email / Demo Profile.'
+          message: 'Google sign-in window was closed. Please click "Continue with Google" to try again, or use Email & Password.'
         };
       }
       console.error('[Google Sign-In Error]', err);
@@ -978,7 +877,7 @@ class AuthService {
     if (!hasRealFirebase) {
       return {
         success: false,
-        message: 'Phone Authentication requires active Firebase credentials with Phone Auth enabled in Firebase Console. Please sign in with Email & Password or Demo Profile.'
+        message: 'Phone Authentication requires active Firebase credentials with Phone Auth enabled. Please sign in with Email & Password.'
       };
     }
 

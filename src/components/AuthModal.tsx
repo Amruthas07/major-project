@@ -26,6 +26,7 @@ import { ExpectantMotherArt } from './ExpectantMotherArt';
 import {
   calculatePregnancyStage,
   calculateDueDateFromLmp,
+  calculateLmpFromDueDate,
   getTodayLocalIsoDate
 } from '../utils/pregnancy_stage';
 
@@ -853,7 +854,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         onChange={(e) => {
                           const lmp = e.target.value;
                           setRegLmpDate(lmp);
-                          if (lmp && !regDueDate) {
+                          if (lmp) {
                             const edd = calculateDueDateFromLmp(lmp);
                             if (edd) setRegDueDate(edd);
                           }
@@ -863,12 +864,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     </div>
                     <div>
                       <label className="block text-xs font-medium text-[#223030] mb-1">
-                        Expected Due Date <span className="text-[10px] text-[#959D90]">(optional)</span>
+                        {t('profile.dueDate', 'Expected Due Date')} <span className="text-[10px] text-[#959D90]">({t('common.optional', 'optional')})</span>
                       </label>
                       <input
                         type="date"
                         value={regDueDate}
-                        onChange={(e) => setRegDueDate(e.target.value)}
+                        onChange={(e) => {
+                          const edd = e.target.value;
+                          setRegDueDate(edd);
+                          if (edd) {
+                            const lmp = calculateLmpFromDueDate(edd);
+                            if (lmp) setRegLmpDate(lmp);
+                          }
+                        }}
                         className="w-full px-3 py-2 bg-white rounded-xl border border-[#959D90]/50 text-xs text-[#223030] focus:border-[#523D35] focus:outline-none shadow-xs"
                       />
                     </div>

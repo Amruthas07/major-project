@@ -411,13 +411,13 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
   onNavigateToFoods,
   onNavigateToMealPlan
 }) => {
-  const { currentLanguage } = useLanguage();
+  const { currentLanguage, t } = useLanguage();
 
-  const hasValidWeek = typeof currentWeek === 'number' && currentWeek > 0;
+  const hasValidWeek = typeof currentWeek === 'number' && currentWeek >= 0;
   const displayWeek = hasValidWeek ? currentWeek : 0;
   const overdue = Boolean(isOverdue ?? (hasValidWeek && displayWeek > 40));
 
-  // Canonical Trimester cutoffs: T1: 1–13, T2: 14–27, T3: 28+
+  // Canonical Trimester cutoffs: T1: 0–13, T2: 14–27, T3: 28+
   const actualTrimester: PregnancyTrimester = useMemo(() => {
     if (hasValidWeek) return getTrimesterFromWeek(displayWeek);
     return selectedTrimester || '2nd Trimester';
@@ -506,18 +506,28 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
                   Gestation & Trimester Progress
                 </h2>
                 <span className="px-2.5 py-0.5 rounded-full bg-[#223030] text-[#EFEFE9] text-xs font-bold shadow-xs">
-                  {hasValidWeek ? `Week ${displayWeek} of 40` : 'LMP / Due Date Needed'}
+                  {hasValidWeek ? `${t('common.week', 'Week')} ${displayWeek}` : t('stage.missing_badge', 'Set LMP / Due Date')}
                 </span>
                 <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold border ${
-                  overdue
-                    ? 'bg-amber-100 text-amber-900 border-amber-300'
+                  hasValidWeek && displayWeek >= 41
+                    ? 'bg-rose-100 text-rose-900 border-rose-300'
+                    : overdue
+                    ? 'bg-[#FBF6EE] text-[#523D35] border-[#BBA58F]'
+                    : hasValidWeek && displayWeek >= 37
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                     : 'bg-[#BBA58F]/30 text-[#523D35] border-[#BBA58F]/50'
                 }`}>
-                  {overdue ? 'Overdue — Contact Doctor' : `${overallPregnancyProgress}% Complete`}
+                  {hasValidWeek && displayWeek >= 41
+                    ? 'Please contact your doctor/hospital today'
+                    : overdue
+                    ? 'Past due date – stay in touch with your doctor'
+                    : hasValidWeek && displayWeek >= 37
+                    ? 'Full term'
+                    : `${overallPregnancyProgress}% ${t('common.complete', 'Complete')}`}
                 </span>
               </div>
               <p className="text-xs text-[#523D35] font-medium">
-                Clinical developmental milestones, fetal growth, and trimester-targeted nutrient protocols
+                Clinical developmental milestones, fetal growth, and trimester-targeted nutrient guidance
               </p>
             </div>
           </div>
@@ -573,18 +583,22 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
         <div className="flex items-center justify-between text-xs font-bold text-[#523D35]">
           <div className="flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-[#523D35]" />
-            <span>Due Date Target: <strong className="text-[#223030]">{dueDate || 'Not set'}</strong></span>
+            <span>{t('profile.dueDate', 'Due Date')}: <strong className="text-[#223030]">{dueDate || t('stage.notSet', 'Not set')}</strong></span>
           </div>
           <div className="flex items-center gap-1.5">
             <Baby className="w-3.5 h-3.5 text-[#523D35]" />
             <span>
               {!hasValidWeek ? (
-                <strong className="text-[#223030]">Set LMP or Due Date</strong>
+                <strong className="text-[#223030]">{t('stage.setDates', 'Set LMP / Due Date')}</strong>
+              ) : displayWeek >= 41 ? (
+                <strong className="text-rose-800">Please contact your doctor/hospital today</strong>
               ) : overdue ? (
-                <strong className="text-amber-800">Overdue — contact your doctor</strong>
+                <strong className="text-[#523D35]">Past due date – stay in touch with your doctor</strong>
+              ) : displayWeek >= 37 ? (
+                <strong className="text-emerald-800">Full term</strong>
               ) : (
                 <>
-                  <strong className="text-[#223030]">{weeksRemaining}</strong> weeks remaining
+                  <strong className="text-[#223030]">{weeksRemaining}</strong> {t('dashboard.weeksToDelivery', 'weeks to delivery')}
                 </>
               )}
             </span>
@@ -676,12 +690,12 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-black text-amber-900 flex items-center gap-1">
-                <span>1st Trimester</span>
+                <span>{t('trimester.1st', '1st Trimester')}</span>
                 {actualTrimester === '1st Trimester' && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[9px] font-bold">Current</span>
+                  <span className="px-1.5 py-0.2 rounded-full bg-amber-600 text-white text-[9px] font-bold">•</span>
                 )}
               </span>
-              <span className="text-[10px] font-bold text-amber-800">Weeks 1–13</span>
+              <span className="text-[10px] font-bold text-amber-800">{t('common.weeks', 'Weeks')} 1–13</span>
             </div>
             <p className="text-[11px] text-amber-950/80 font-medium mt-1 line-clamp-1">
               🌱 Organogenesis & Folic Acid Focus
@@ -707,12 +721,12 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-black text-emerald-900 flex items-center gap-1">
-                <span>2nd Trimester</span>
+                <span>{t('trimester.2nd', '2nd Trimester')}</span>
                 {actualTrimester === '2nd Trimester' && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-emerald-600 text-white text-[9px] font-bold">Current</span>
+                  <span className="px-1.5 py-0.2 rounded-full bg-emerald-600 text-white text-[9px] font-bold">•</span>
                 )}
               </span>
-              <span className="text-[10px] font-bold text-emerald-800">Weeks 14–27</span>
+              <span className="text-[10px] font-bold text-emerald-800">{t('common.weeks', 'Weeks')} 14–27</span>
             </div>
             <p className="text-[11px] text-emerald-950/80 font-medium mt-1 line-clamp-1">
               🦴 Quickening, Skeletal Calcium & Iron
@@ -738,12 +752,12 @@ export const TrimesterProgressBar: React.FC<TrimesterProgressBarProps> = ({
           >
             <div className="flex items-center justify-between">
               <span className="text-xs font-black text-indigo-900 flex items-center gap-1">
-                <span>3rd Trimester</span>
+                <span>{t('trimester.3rd', '3rd Trimester')}</span>
                 {actualTrimester === '3rd Trimester' && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[9px] font-bold">Current</span>
+                  <span className="px-1.5 py-0.2 rounded-full bg-indigo-600 text-white text-[9px] font-bold">•</span>
                 )}
               </span>
-              <span className="text-[10px] font-bold text-indigo-800">Weeks 28–40</span>
+              <span className="text-[10px] font-bold text-indigo-800">{t('common.weeks', 'Weeks')} 28–40</span>
             </div>
             <p className="text-[11px] text-indigo-950/80 font-medium mt-1 line-clamp-1">
               👶 Lung Maturation, Iron Storage & Labor

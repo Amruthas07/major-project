@@ -52,8 +52,10 @@ import { VerifiedFoodImage } from './VerifiedFoodImage';
 import { normalizeDietPreference, isFoodEligibleForDiet, getFoodDietType } from '../utils/diet_preference';
 import { VoiceListenButton, VoiceSearchButton } from './VoiceButton';
 import { voiceService } from '../services/voice_service';
+import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { evaluateFoodSafetyForProfile } from '../utils/food_safety_evaluator';
 
-export const FoodDatabaseView: React.FC = () => {
+export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onOpenProfile }) => {
   const {
     globalLocation,
     meals,
@@ -62,24 +64,34 @@ export const FoodDatabaseView: React.FC = () => {
     removeMeal,
     updateMealServings,
     setActiveTab,
+    setIsProfileModalOpen,
     userProfile,
     selectedTrimester
   } = useAppContext();
 
   const { t, isEnglish, currentLanguageCode, tCategory, tIngredient } = useLanguage();
+  const stage = usePregnancyStage(userProfile);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedRegion, setSelectedRegion] = useState<string>('All');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedSafety, setSelectedSafety] = useState<string>('All');
   const [selectedCuisine, setSelectedCuisine] = useState<string>('All');
-  const [filterAreaFoodsOnly, setFilterAreaFoodsOnly] = useState<boolean>(false);
-  const [selectedTrimesterFilter, setSelectedTrimesterFilter] = useState<string>('All');
+  const [showPanIndiaFallback, setShowPanIndiaFallback] = useState<boolean>(false);
+  const [showOtherTrimesters, setShowOtherTrimesters] = useState<boolean>(false);
+  const activeTrimester = stage.trimester || selectedTrimester || '2nd Trimester';
+  const [selectedTrimesterFilter, setSelectedTrimesterFilter] = useState<string>(activeTrimester);
   const [minProtein, setMinProtein] = useState<number>(0);
   const [minIron, setMinIron] = useState<number>(0);
   const [minCalcium, setMinCalcium] = useState<number>(0);
   const [minFolate, setMinFolate] = useState<number>(0);
-  const [prioritizeLocal, setPrioritizeLocal] = useState<boolean>(true);
   const [showAdvancedFilters, setShowAdvancedFilters] = useState<boolean>(false);
+  const [showSourcesModal, setShowSourcesModal] = useState<boolean>(false);
+
+  // Sync default trimester filter whenever user's pregnancy stage changes
+  React.useEffect(() => {
+    if (!showOtherTrimesters && stage.trimester) {
+      setSelectedTrimesterFilter(stage.trimester);
+    }
+  }, [stage.trimester, showOtherTrimesters]);
   const [activeModalFood, setActiveModalFood] = useState<KaggleFoodItem | null>(null);
   const [selectedRecipeDetail, setSelectedRecipeDetail] = useState<RegionalRecipe | null>(null);
   const [alternativeTargetFood, setAlternativeTargetFood] = useState<KaggleFoodItem | null>(null);
@@ -175,10 +187,11 @@ export const FoodDatabaseView: React.FC = () => {
       indicators.push({ prefix: 'Source of', label: 'Carbohydrates', iconType: 'wheat' });
     }
 
-    // 8. Pregnancy Friendly
-    if (food.safetyLevel === 'Safe') {
+    // 8. Pregnancy Friendly (personalized dynamic check)
+    const evalSafety = evaluateFoodSafetyForProfile(food, stage, userProfile);
+    if (evalSafety.status === 'Safe') {
       indicators.push({ prefix: 'Pregnancy', label: 'Friendly', iconType: 'heart' });
-    } else if (food.safetyLevel === 'Safe in Moderation') {
+    } else if (evalSafety.status === 'Safe in Moderation') {
       indicators.push({ prefix: 'Portion', label: 'Control', iconType: 'heart' });
     }
 
@@ -407,30 +420,29 @@ export const FoodDatabaseView: React.FC = () => {
     'Pan-Indian'
   ];
 
-  // Dynamically rank and filter dataset based on search, filter, and user's selected location
+  const userSavedState = userProfile?.state || globalLocation?.state || 'Karnataka';
+  const userSavedDistrict = userProfile?.district || userProfile?.city || globalLocation?.district || '';
+
+  // Single simple rule: show foods for user's saved state (+ district boost), with optional Pan-India fallback
   const filteredAndRankedFoods = useMemo(() => {
     let list = [...KAGGLE_PROCESSED_FOOD_DATABASE];
 
-    // 1. Strict Regional Isolation across the 6 Supported Regions:
-    const VALID_SIX = ['Karnataka', 'Tamil Nadu', 'Kerala', 'Andhra Pradesh', 'Telangana', 'Puducherry'];
-    if (selectedRegion !== 'All') {
-      list = list.filter((item) => isMatchingState(item.state, selectedRegion));
-    } else {
-      list = list.filter((item) => VALID_SIX.some(reg => isMatchingState(item.state, reg)));
+    // 1. Saved state filter (unless user explicitly clicks Pan-India fallback)
+    if (!showPanIndiaFallback) {
+      list = list.filter((item) => isMatchingState(item.state, userSavedState));
     }
 
-    // 2. Strict Diet Preference filtering:
-    // The user selects diet preference once inside Edit Profile.
-    // Food Database automatically respects that saved preference.
+    // 2. Diet Preference filtering from Profile
     const userDiet = normalizeDietPreference(userProfile?.dietPreference);
     list = list.filter((item) => isFoodEligibleForDiet(item, userDiet));
 
-    // Search query filter
+    // 3. Search query filter
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase().trim();
       list = list.filter(
         (item) =>
           item.name.toLowerCase().includes(q) ||
+          (item.regionalName || '').toLowerCase().includes(q) ||
           item.cuisine.toLowerCase().includes(q) ||
           item.state.toLowerCase().includes(q) ||
           item.ingredients.some((ing) => ing.toLowerCase().includes(q)) ||
@@ -439,112 +451,91 @@ export const FoodDatabaseView: React.FC = () => {
       );
     }
 
-    // Category filter
+    // 4. Category filter
     if (selectedCategory !== 'All') {
       list = list.filter((item) => item.category === selectedCategory);
     }
 
-    // Cuisine filter
+    // 5. Cuisine filter
     if (selectedCuisine !== 'All') {
       list = list.filter(
         (item) => item.cuisine.toLowerCase() === selectedCuisine.toLowerCase()
       );
     }
 
-    // Safety filter
+    // 6. Safety filter (dynamic personalized evaluation)
     if (selectedSafety !== 'All') {
-      list = list.filter((item) => item.safetyLevel === selectedSafety);
-    }
-
-    // Area foods filter (using single source of truth profile location)
-    if (filterAreaFoodsOnly) {
-      const userState = (userProfile?.state || globalLocation.state || 'Karnataka').toLowerCase();
-      const userRegion = (globalLocation.region || 'South India').toLowerCase().replace(' india', '');
       list = list.filter(
-        (item) =>
-          (item.state && item.state.toLowerCase() === userState) ||
-          (item.region && item.region.toLowerCase().includes(userRegion)) ||
-          (item.cuisine && item.cuisine.toLowerCase().includes(userState))
+        (item) => evaluateFoodSafetyForProfile(item, stage, userProfile).status === selectedSafety
       );
     }
 
-    // Trimester recommendation filter
-    if (selectedTrimesterFilter !== 'All') {
+    // 7. Trimester filter (defaults to user's current trimester)
+    const effectiveTrimester = showOtherTrimesters ? selectedTrimesterFilter : activeTrimester;
+    if (effectiveTrimester && effectiveTrimester !== 'All') {
       list = list.filter((item) => {
         const suit = (item.trimesterSuitability || item.trimesterRecommended || '').toLowerCase();
         if (!suit || suit.includes('all')) return true;
-        if (selectedTrimesterFilter === '1st Trimester' && suit.includes('1st')) return true;
-        if (selectedTrimesterFilter === '2nd Trimester' && suit.includes('2nd')) return true;
-        if (selectedTrimesterFilter === '3rd Trimester' && suit.includes('3rd')) return true;
+        if (effectiveTrimester === '1st Trimester' && suit.includes('1st')) return true;
+        if (effectiveTrimester === '2nd Trimester' && suit.includes('2nd')) return true;
+        if (effectiveTrimester === '3rd Trimester' && suit.includes('3rd')) return true;
         return false;
       });
     }
 
-    // Nutrient minimum filters
+    // 8. Nutrient minimum filters
     if (minProtein > 0) list = list.filter((item) => item.protein >= minProtein);
     if (minIron > 0) list = list.filter((item) => item.iron >= minIron);
     if (minCalcium > 0) list = list.filter((item) => item.calcium >= minCalcium);
     if (minFolate > 0) list = list.filter((item) => item.folate >= minFolate);
 
-    // Location-based smart re-ranking
-    if (prioritizeLocal && globalLocation) {
-      const userState = (globalLocation.state || '').toLowerCase();
-      const userDistrict = (globalLocation.district || '').toLowerCase();
-      const userCity = (globalLocation.city || '').toLowerCase();
-      const userVillage = (globalLocation.village || '').toLowerCase();
+    // 9. Rank by district relevance + safety + state match
+    const stateLower = userSavedState.toLowerCase();
+    const districtLower = userSavedDistrict.toLowerCase();
+    list.sort((a, b) => {
+      let scoreA = 0;
+      let scoreB = 0;
 
-      list.sort((a, b) => {
-        let scoreA = 0;
-        let scoreB = 0;
+      if (districtLower && `${a.state} ${a.cuisine} ${a.maternalBenefits} ${a.name}`.toLowerCase().includes(districtLower)) {
+        scoreA += 40;
+      }
+      if (districtLower && `${b.state} ${b.cuisine} ${b.maternalBenefits} ${b.name}`.toLowerCase().includes(districtLower)) {
+        scoreB += 40;
+      }
+      if (isMatchingState(a.state, stateLower)) scoreA += 30;
+      if (isMatchingState(b.state, stateLower)) scoreB += 30;
 
-        const aState = a.state.toLowerCase();
-        const bState = b.state.toLowerCase();
-        const aCuisine = a.cuisine.toLowerCase();
-        const bCuisine = b.cuisine.toLowerCase();
+      const aSafety = evaluateFoodSafetyForProfile(a, stage, userProfile).status;
+      const bSafety = evaluateFoodSafetyForProfile(b, stage, userProfile).status;
+      if (aSafety === 'Safe') scoreA += 10;
+      if (bSafety === 'Safe') scoreB += 10;
+      if (aSafety === 'Avoid') scoreA -= 50;
+      if (bSafety === 'Avoid') scoreB -= 50;
 
-        // 1. Exact village/district/taluk match
-        if (userVillage && a.maternalBenefits.toLowerCase().includes(userVillage)) scoreA += 50;
-        if (userVillage && b.maternalBenefits.toLowerCase().includes(userVillage)) scoreB += 50;
-        if (userDistrict && (a.state.toLowerCase().includes(userDistrict) || a.cuisine.toLowerCase().includes(userDistrict))) scoreA += 40;
-        if (userDistrict && (b.state.toLowerCase().includes(userDistrict) || b.cuisine.toLowerCase().includes(userDistrict))) scoreB += 40;
-
-        // 2. Exact state match
-        if (aState === userState || aCuisine === userState || aCuisine.includes(userState)) scoreA += 30;
-        if (bState === userState || bCuisine === userState || bCuisine.includes(userState)) scoreB += 30;
-
-        // 3. Region match (South/North/West/East)
-        const southStates = ['karnataka', 'tamil nadu', 'kerala', 'andhra pradesh', 'telangana'];
-        const isUserSouth = southStates.includes(userState);
-        if (isUserSouth && southStates.includes(aState)) scoreA += 15;
-        if (isUserSouth && southStates.includes(bState)) scoreB += 15;
-
-        // 4. Safety bonus
-        if (a.safetyLevel === 'Safe') scoreA += 10;
-        if (b.safetyLevel === 'Safe') scoreB += 10;
-        if (a.safetyLevel === 'Avoid') scoreA -= 50;
-        if (b.safetyLevel === 'Avoid') scoreB -= 50;
-
-        return scoreB - scoreA;
-      });
-    }
+      return scoreB - scoreA;
+    });
 
     return list;
   }, [
     searchQuery,
-    selectedRegion,
     selectedCategory,
     selectedSafety,
     selectedCuisine,
-    filterAreaFoodsOnly,
     selectedTrimesterFilter,
+    showOtherTrimesters,
+    showPanIndiaFallback,
+    activeTrimester,
     minProtein,
     minIron,
     minCalcium,
     minFolate,
-    prioritizeLocal,
+    userSavedState,
+    userSavedDistrict,
     userProfile?.dietPreference,
-    userProfile?.state,
-    globalLocation
+    userProfile?.allergies,
+    userProfile?.medicalConditions,
+    userProfile?.doctorAdvisedFoodsToAvoid,
+    stage
   ]);
 
   // Helper to find associated recipe details for a food item modal
@@ -588,80 +579,36 @@ export const FoodDatabaseView: React.FC = () => {
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300">
-      {/* 1. Header with Stats & Location Priority */}
+      {/* 1. Clean Header (no isolation jargon, no Verified ICMR-NIN badge, no prioritize toggle) */}
       <div className="bg-[#E8D9CD] rounded-3xl p-6 sm:p-8 border border-[#959D90] shadow-xs space-y-4">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div>
-            <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-[#523D35] text-[#E8D9CD] border border-[#BBA58F]/30 text-xs font-bold uppercase tracking-wider mb-2">
-              <Database className="w-3.5 h-3.5 text-[#BBA58F]" />
-              <span>Verified ICMR-NIN &amp; Kaggle Indian Maternal Food Database</span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#223030] tracking-tight flex items-center gap-2 flex-wrap">
-              <span>🍛 Indian Maternal Nutrition Database</span>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-[#223030] tracking-tight flex items-center gap-2.5 flex-wrap">
+              <span>{t('foodDb.title', 'Foods for Your Pregnancy')}</span>
               <span className="text-sm font-bold text-[#523D35] bg-[#EFEFE9] border border-[#959D90]/40 px-3 py-1 rounded-full">
-                {filteredAndRankedFoods.length} Foods Available
+                {filteredAndRankedFoods.length} {filteredAndRankedFoods.length === 1 ? 'food' : 'foods'}
               </span>
             </h1>
             <p className="text-sm text-[#523D35] mt-1 max-w-3xl">
-              Scientifically vetted nutrition facts, local names, pregnancy safety profiles, and step-by-step traditional recipes tailored to your location.
+              Showing {showPanIndiaFallback ? 'Pan-India foods' : `local foods for ${userSavedDistrict ? `${userSavedDistrict}, ` : ''}${userSavedState}`} tailored to your {showOtherTrimesters ? selectedTrimesterFilter : activeTrimester}.
+              <button
+                type="button"
+                onClick={() => (onOpenProfile ? onOpenProfile() : setIsProfileModalOpen(true))}
+                className="ml-1.5 underline font-bold text-[#223030] hover:text-[#523D35] cursor-pointer"
+              >
+                Change state in Profile
+              </button>
             </p>
           </div>
-
-          {/* Location Smart Priority Toggle */}
-          <div className="flex items-center gap-2 self-start md:self-auto bg-[#EFEFE9] p-2 rounded-2xl border border-[#959D90]/40">
+          {showPanIndiaFallback && (
             <button
               type="button"
-              onClick={() => setPrioritizeLocal(!prioritizeLocal)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition cursor-pointer ${
-                prioritizeLocal
-                  ? 'bg-[#223030] text-[#EFEFE9] shadow-xs'
-                  : 'bg-[#E8D9CD] text-[#523D35] hover:bg-[#BBA58F]/40'
-              }`}
+              onClick={() => setShowPanIndiaFallback(false)}
+              className="self-start md:self-auto px-3.5 py-2 rounded-xl bg-[#223030] text-[#EFEFE9] text-xs font-bold cursor-pointer hover:bg-[#523D35] transition"
             >
-              <MapPin className="w-3.5 h-3.5 text-[#BBA58F]" />
-              <span>Prioritize {globalLocation.state || 'Local'} Cuisines</span>
+              Back to {userSavedState} foods
             </button>
-          </div>
-        </div>
-
-        {/* Strict 6-Region Food Filter Pills */}
-        <div className="pt-2 border-t border-[#959D90]/30 space-y-1.5">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black uppercase tracking-wider text-[#523D35] flex items-center gap-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#523D35]" />
-              <span>Select Region (Strict 6 Regions Isolation):</span>
-            </span>
-            <span className="text-[10px] font-semibold text-[#523D35]">
-              Active: <strong className="text-[#223030]">{selectedRegion === 'All' ? 'All 6 Regions' : selectedRegion}</strong>
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto pb-1 no-scrollbar">
-            {SIX_REGIONS.map((reg) => {
-              const isSelected = selectedRegion === reg.id;
-              const count = regionalFoodCounts[reg.id] || 0;
-              return (
-                <button
-                  key={reg.id}
-                  type="button"
-                  onClick={() => setSelectedRegion(reg.id)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer flex items-center gap-1.5 shrink-0 ${
-                    isSelected
-                      ? 'bg-[#223030] text-[#EFEFE9] shadow-xs ring-2 ring-[#523D35]/40'
-                      : 'bg-[#EFEFE9] text-[#523D35] hover:bg-[#BBA58F]/30 border border-[#959D90]/40'
-                  }`}
-                >
-                  <span>{reg.name}</span>
-                  <span
-                    className={`text-[10px] px-1.5 py-0.2 rounded-full font-black ${
-                      isSelected ? 'bg-[#523D35] text-[#E8D9CD]' : 'bg-[#E8D9CD] text-[#523D35]'
-                    }`}
-                  >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+          )}
         </div>
 
         {/* 2. Search & Category Filters Bar */}
@@ -807,60 +754,53 @@ export const FoodDatabaseView: React.FC = () => {
           </div>
         )}
 
-        {/* Location & Trimester Filter Strip (Single Source of Truth from Profile) */}
+        {/* Clean Profile Location & Current Trimester Strip */}
         <div className="pt-3 border-t border-[#959D90]/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex flex-wrap items-center gap-2">
-            {/* Passive Profile Location Badge */}
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EFEFE9] border border-[#959D90]/40 rounded-xl font-bold text-[#223030]">
-              <MapPin className="w-3.5 h-3.5 text-[#523D35]" />
-              <span className="text-[#523D35] font-medium text-[11px]">Your Area:</span>
-              <span className="text-xs">
-                {userProfile?.village ? `${userProfile.village}, ` : ''}
-                {userProfile?.district || userProfile?.city || 'Mysuru'}, {userProfile?.state || 'Karnataka'}
-              </span>
-            </div>
-
-            {/* Quick Area Filter Toggle */}
-            <div className="inline-flex rounded-xl bg-[#E8D9CD] p-0.5 border border-[#959D90]/40">
-              <button
-                type="button"
-                onClick={() => setFilterAreaFoodsOnly(false)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  !filterAreaFoodsOnly
-                    ? 'bg-[#223030] text-[#EFEFE9] shadow-xs'
-                    : 'text-[#523D35] hover:text-[#223030]'
-                }`}
-              >
-                All Indian Foods
-              </button>
-              <button
-                type="button"
-                onClick={() => setFilterAreaFoodsOnly(true)}
-                className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  filterAreaFoodsOnly
-                    ? 'bg-[#223030] text-[#EFEFE9] shadow-xs'
-                    : 'text-[#523D35] hover:text-[#223030]'
-                }`}
-              >
-                Foods from your area ({userProfile?.state || 'Karnataka'})
-              </button>
-            </div>
+          <div className="flex items-center gap-1.5 px-3 py-1.5 bg-[#EFEFE9] border border-[#959D90]/40 rounded-xl font-bold text-[#223030]">
+            <MapPin className="w-3.5 h-3.5 text-[#523D35]" />
+            <span>
+              {showPanIndiaFallback
+                ? 'Showing Pan-India foods'
+                : `${userSavedDistrict ? `${userSavedDistrict}, ` : ''}${userSavedState}`}
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-[#523D35] shrink-0 text-[11px]">
-              Trimester:
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-bold text-[#523D35] text-[11px]">
+              Showing: <strong className="text-[#223030]">{showOtherTrimesters ? selectedTrimesterFilter : activeTrimester}</strong>
             </span>
-            <select
-              value={selectedTrimesterFilter}
-              onChange={(e) => setSelectedTrimesterFilter(e.target.value)}
-              className="px-2.5 py-1.5 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl font-bold text-[#223030] text-xs shrink-0 cursor-pointer focus:outline-none"
-            >
-              <option value="All">All Trimesters</option>
-              <option value="1st Trimester">1st Trimester</option>
-              <option value="2nd Trimester">2nd Trimester</option>
-              <option value="3rd Trimester">3rd Trimester</option>
-            </select>
+            {!showOtherTrimesters ? (
+              <button
+                type="button"
+                onClick={() => setShowOtherTrimesters(true)}
+                className="text-[11px] font-bold underline text-[#223030] hover:text-[#523D35] cursor-pointer"
+              >
+                View other trimesters
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <select
+                  value={selectedTrimesterFilter}
+                  onChange={(e) => setSelectedTrimesterFilter(e.target.value)}
+                  className="px-2.5 py-1.5 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl font-bold text-[#223030] text-xs cursor-pointer focus:outline-none"
+                >
+                  <option value="1st Trimester">1st Trimester</option>
+                  <option value="2nd Trimester">2nd Trimester</option>
+                  <option value="3rd Trimester">3rd Trimester</option>
+                  <option value="All">All Trimesters</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowOtherTrimesters(false);
+                    setSelectedTrimesterFilter(activeTrimester);
+                  }}
+                  className="text-[11px] font-bold text-[#523D35] underline cursor-pointer"
+                >
+                  Back to current
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -872,30 +812,44 @@ export const FoodDatabaseView: React.FC = () => {
             <Utensils className="w-8 h-8 text-[#523D35]" />
           </div>
           <h3 className="text-xl font-bold text-[#223030]">
-            No verified foods found for {userProfile?.state || globalLocation?.state || 'your state'} matching your criteria
+            No local foods found for {userSavedState} matching these filters
           </h3>
           <p className="text-sm text-[#523D35] max-w-md mx-auto">
-            Strict regional isolation is active to guarantee only native dishes for {userProfile?.state || globalLocation?.state || 'your state'} are displayed. Try adjusting search filters or category.
+            You can browse Pan-India pregnancy-safe foods or reset your filters to see more options.
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              setSearchQuery('');
-              setSelectedCategory('All');
-              setSelectedSafety('All');
-              setSelectedTrimesterFilter('All');
-            }}
-            className="px-5 py-2.5 bg-[#523D35] text-[#E8D9CD] rounded-2xl font-bold text-sm hover:bg-[#3D2C26] transition shadow-xs cursor-pointer inline-flex items-center gap-2"
-          >
-            <RotateCcw className="w-4 h-4" />
-            <span>Reset Search & Filters</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            {!showPanIndiaFallback && (
+              <button
+                type="button"
+                onClick={() => setShowPanIndiaFallback(true)}
+                className="px-5 py-2.5 bg-[#223030] text-[#EFEFE9] rounded-2xl font-bold text-sm hover:bg-[#523D35] transition shadow-xs cursor-pointer"
+              >
+                Show Pan-India foods
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('');
+                setSelectedCategory('All');
+                setSelectedSafety('All');
+                setShowOtherTrimesters(false);
+                setSelectedTrimesterFilter(activeTrimester);
+              }}
+              className="px-5 py-2.5 bg-[#523D35] text-[#E8D9CD] rounded-2xl font-bold text-sm hover:bg-[#3D2C26] transition shadow-xs cursor-pointer inline-flex items-center gap-2"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reset Filters</span>
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
         {filteredAndRankedFoods.map((food) => {
-          const isAvoid = food.safetyLevel === 'Avoid';
-          const isModeration = food.safetyLevel === 'Safe in Moderation';
+          const dynamicSafety = evaluateFoodSafetyForProfile(food, stage, userProfile);
+          const isAvoid = dynamicSafety.status === 'Avoid';
+          const isModeration = dynamicSafety.status === 'Safe in Moderation';
+          const hasMissingNutrients = Boolean(food.missingNutrientFields && food.missingNutrientFields.length > 0);
 
           // Check if this food is already planned on the CURRENT selected day
           const dayMeal = meals.find(
@@ -945,6 +899,17 @@ export const FoodDatabaseView: React.FC = () => {
                   )}
                 </div>
 
+                {/* Top-Right Dynamic Personalized Safety Badge */}
+                <div className="absolute top-3 right-3 z-10">
+                  <span
+                    className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md border ${dynamicSafety.badgeClass}`}
+                    title={t(dynamicSafety.reasonKey, dynamicSafety.defaultReason)}
+                  >
+                    {isAvoid ? <XCircle className="w-3 h-3" /> : isModeration ? <AlertTriangle className="w-3 h-3" /> : <CheckCircle2 className="w-3 h-3" />}
+                    <span>{t(dynamicSafety.translationKey, dynamicSafety.status)}</span>
+                  </span>
+                </div>
+
                 {/* Bottom-Right State and Area Pill */}
                 <div className="absolute bottom-3 right-3 z-10">
                   <span className="inline-flex items-center gap-1.5 bg-[#E8E1D7]/95 text-[#223030] text-[11px] font-bold px-3 py-1 rounded-full shadow-md backdrop-blur-xs border border-white/40">
@@ -989,6 +954,12 @@ export const FoodDatabaseView: React.FC = () => {
                   <p className="text-sm text-[#4E5C56] leading-relaxed line-clamp-2">
                     {getFoodLocalizedDescription(food, currentLanguageCode)}
                   </p>
+                  {hasMissingNutrients && (
+                    <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 flex items-start gap-1.5">
+                      <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
+                      <span>{t('data.missingDisclosure', 'Some nutrient values are not available in the source dataset and are omitted rather than estimated.')}</span>
+                    </p>
+                  )}
                 </div>
 
                 {/* 4 Health/Nutritional Benefit Badges */}
@@ -1115,26 +1086,31 @@ export const FoodDatabaseView: React.FC = () => {
             {/* Modal Header */}
             <div className="flex items-start justify-between gap-4 border-b border-[#959D90]/30 pb-4">
               <div className="space-y-1.5 flex-1">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span
-                    className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold ${
-                      activeModalFood.safetyLevel === 'Avoid'
-                        ? 'bg-[#523D35] text-[#EFEFE9]'
-                        : activeModalFood.safetyLevel === 'Safe in Moderation'
-                        ? 'bg-[#BBA58F] text-[#223030]'
-                        : 'bg-[#223030] text-[#EFEFE9]'
-                    }`}
-                  >
-                    ✓ {activeModalFood.safetyLevel} in Pregnancy
-                  </span>
-                  <span className="text-xs font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-0.5 rounded-md border border-[#959D90]/30 flex items-center gap-1">
-                    <MapPin className="w-3 h-3 text-[#523D35]" />
-                    {activeModalFood.state || activeModalFood.cuisine}
-                  </span>
-                  <span className="text-xs font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-0.5 rounded-md border border-[#959D90]/30">
-                    {tCategory(activeModalFood.category)}
-                  </span>
-                </div>
+                {(() => {
+                  const modalSafety = evaluateFoodSafetyForProfile(activeModalFood, stage, userProfile);
+                  return (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${modalSafety.badgeClass}`}
+                          title={t(modalSafety.reasonKey, modalSafety.defaultReason)}
+                        >
+                          {t(modalSafety.translationKey, modalSafety.status)}
+                        </span>
+                        <span className="text-xs font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-0.5 rounded-md border border-[#959D90]/30 flex items-center gap-1">
+                          <MapPin className="w-3 h-3 text-[#523D35]" />
+                          {activeModalFood.state || activeModalFood.cuisine}
+                        </span>
+                        <span className="text-xs font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-0.5 rounded-md border border-[#959D90]/30">
+                          {tCategory(activeModalFood.category)}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-[#523D35] bg-[#E8D9CD]/60 border border-[#959D90]/30 rounded-xl px-2.5 py-1.5">
+                        {t(modalSafety.reasonKey, modalSafety.defaultReason)}
+                      </p>
+                    </div>
+                  );
+                })()}
 
                 {/* ALLERGY ALERT IN MODAL */}
                 {(() => {
@@ -1178,48 +1154,64 @@ export const FoodDatabaseView: React.FC = () => {
                 <Database className="w-4 h-4 text-[#523D35]" />
                 <span>ICMR-NIN Food Composition Data (IFCT 2017)</span>
               </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
-                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.calories', 'Calories')}</span>
-                  <span className="text-base font-black text-[#223030]">{activeModalFood.calories}</span>
-                  <span className="text-[10px] text-[#523D35] block">kcal</span>
-                </div>
-                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.protein', 'Protein')}</span>
-                  <span className="text-base font-black text-[#223030]">{activeModalFood.protein}g</span>
-                  <span className="text-[10px] text-[#523D35] block">4 kcal/g</span>
-                </div>
-                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.carbs', 'Carbohydrates')}</span>
-                  <span className="text-base font-black text-[#223030]">{activeModalFood.carbohydrates || 0}g</span>
-                  <span className="text-[10px] text-[#523D35] block">4 kcal/g</span>
-                </div>
-                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.fat', 'Total Fat')}</span>
-                  <span className="text-base font-black text-[#223030]">{activeModalFood.fat || 0}g</span>
-                  <span className="text-[10px] text-[#523D35] block">9 kcal/g</span>
-                </div>
-                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.fiber', 'Dietary Fibre')}</span>
-                  <span className="text-base font-black text-[#223030]">{activeModalFood.fiber || 0}g</span>
-                  <span className="text-[10px] text-[#523D35] block">Fiber</span>
-                </div>
-                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.iron', 'Iron')}</span>
-                  <span className="text-base font-black text-[#223030]">{activeModalFood.iron}mg</span>
-                  <span className="text-[10px] text-[#523D35] block">Fe</span>
-                </div>
-                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.calcium', 'Calcium')}</span>
-                  <span className="text-base font-black text-[#223030]">{activeModalFood.calcium}mg</span>
-                  <span className="text-[10px] text-[#523D35] block">Ca</span>
-                </div>
-                <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
-                  <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.folate', 'Folate (B9)')}</span>
-                  <span className="text-base font-black text-[#223030]">{activeModalFood.folate}µg</span>
-                  <span className="text-[10px] text-[#523D35] block">B9</span>
-                </div>
-              </div>
+              {(() => {
+                const missingSet = new Set(activeModalFood.missingNutrientFields || []);
+                const naText = t('common.notAvailable', 'Not available');
+                const fmtVal = (field: string, val: number | undefined, unit: string) =>
+                  missingSet.has(field) || typeof val !== 'number' ? naText : `${val}${unit}`;
+                return (
+                  <>
+                    {missingSet.size > 0 && (
+                      <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 flex items-start gap-2">
+                        <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                        <span>{t('data.missingDisclosure', 'Some nutrient values are not available in the source dataset and are omitted rather than estimated.')}</span>
+                      </div>
+                    )}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
+                      <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.calories', 'Calories')}</span>
+                        <span className="text-base font-black text-[#223030]">{fmtVal('calories', activeModalFood.calories, '')}</span>
+                        <span className="text-[10px] text-[#523D35] block">kcal</span>
+                      </div>
+                      <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.protein', 'Protein')}</span>
+                        <span className="text-base font-black text-[#223030]">{fmtVal('protein', activeModalFood.protein, 'g')}</span>
+                        <span className="text-[10px] text-[#523D35] block">4 kcal/g</span>
+                      </div>
+                      <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.carbs', 'Carbohydrates')}</span>
+                        <span className="text-base font-black text-[#223030]">{fmtVal('carbohydrates', activeModalFood.carbohydrates, 'g')}</span>
+                        <span className="text-[10px] text-[#523D35] block">4 kcal/g</span>
+                      </div>
+                      <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.fat', 'Total Fat')}</span>
+                        <span className="text-base font-black text-[#223030]">{fmtVal('fat', activeModalFood.fat, 'g')}</span>
+                        <span className="text-[10px] text-[#523D35] block">9 kcal/g</span>
+                      </div>
+                      <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.fiber', 'Dietary Fibre')}</span>
+                        <span className="text-base font-black text-[#223030]">{fmtVal('fiber', activeModalFood.fiber, 'g')}</span>
+                        <span className="text-[10px] text-[#523D35] block">Fiber</span>
+                      </div>
+                      <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.iron', 'Iron')}</span>
+                        <span className="text-base font-black text-[#223030]">{fmtVal('iron', activeModalFood.iron, 'mg')}</span>
+                        <span className="text-[10px] text-[#523D35] block">Fe</span>
+                      </div>
+                      <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.calcium', 'Calcium')}</span>
+                        <span className="text-base font-black text-[#223030]">{fmtVal('calcium', activeModalFood.calcium, 'mg')}</span>
+                        <span className="text-[10px] text-[#523D35] block">Ca</span>
+                      </div>
+                      <div className="bg-[#E8D9CD] border border-[#959D90]/40 rounded-2xl p-2.5">
+                        <span className="text-[10px] text-[#523D35] font-bold block uppercase">{t('nutrient.folate', 'Folate (B9)')}</span>
+                        <span className="text-base font-black text-[#223030]">{fmtVal('folate', activeModalFood.folate, 'µg')}</span>
+                        <span className="text-[10px] text-[#523D35] block">B9</span>
+                      </div>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
 
             {/* DYNAMIC MACRONUTRIENT CALORIE-DISTRIBUTION DONUT CHART */}
@@ -1282,7 +1274,7 @@ export const FoodDatabaseView: React.FC = () => {
                   {t('common.close', 'Close')}
                 </button>
 
-                {activeModalFood.safetyLevel !== 'Avoid' && (
+                {evaluateFoodSafetyForProfile(activeModalFood, stage, userProfile).status !== 'Avoid' && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1389,6 +1381,49 @@ export const FoodDatabaseView: React.FC = () => {
           setActiveTab('order-delivery');
         }}
       />
+      {/* Subtle Data Sources Footer Link & Modal */}
+      <div className="pt-2 pb-4 flex items-center justify-between text-xs text-[#523D35]/80 flex-wrap gap-2">
+        <span>This app gives general guidance and does not replace your doctor.</span>
+        <button
+          type="button"
+          onClick={() => setShowSourcesModal(true)}
+          className="underline font-bold text-[#223030] hover:text-[#523D35] cursor-pointer"
+        >
+          Sources
+        </button>
+      </div>
+
+      {showSourcesModal && (
+        <div
+          className="fixed inset-0 z-50 bg-[#223030]/70 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowSourcesModal(false);
+          }}
+        >
+          <div className="bg-[#EFEFE9] border border-[#959D90] rounded-3xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-[#223030]">Nutrition &amp; Photo Sources</h3>
+              <button
+                type="button"
+                onClick={() => setShowSourcesModal(false)}
+                className="p-1.5 rounded-full hover:bg-[#E8D9CD] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <ul className="space-y-2 text-xs text-[#523D35] leading-relaxed">
+              <li><strong className="text-[#223030]">IFCT 2017</strong> — Indian Food Composition Tables, ICMR-National Institute of Nutrition, Hyderabad.</li>
+              <li><strong className="text-[#223030]">ICMR-NIN 2020 RDA</strong> — Recommended Dietary Allowances for Indian Pregnant Women.</li>
+              <li><strong className="text-[#223030]">Dietary Guidelines for Indians (2024)</strong> — ICMR-NIN maternal meal balance references.</li>
+              <li><strong className="text-[#223030]">IOM / NAM 2009</strong> — Gestational weight-gain guidelines by pre-pregnancy BMI category.</li>
+              <li><strong className="text-[#223030]">Photographs</strong> — Real food photographs credited inside each dish view (Wikimedia Commons / curated local dataset). No AI-generated food images.</li>
+            </ul>
+            <p className="text-[11px] text-[#523D35] bg-[#E8D9CD]/60 p-3 rounded-xl border border-[#959D90]/30">
+              This app gives general guidance and does not replace your doctor.
+            </p>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

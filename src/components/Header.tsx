@@ -5,6 +5,9 @@ import { useLanguage, ALL_INDIAN_LANGUAGES, DualText } from '../services/languag
 import { useAppContext } from '../context/AppContext';
 import { firestoreService, hasRealFirebase, serverTimestamp } from '../firebase';
 import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { NotificationCentre } from './NotificationCentre';
+import { generateSmartNotifications } from '../services/notification_service';
+import { NavTabId } from './MainNavigation';
 
 interface HeaderProps {
   profile: UserProfile;
@@ -65,10 +68,19 @@ export const Header: React.FC<HeaderProps> = ({
   const primaryLoc = localizeLocationName(profile.village || globalLocation.village || profile.taluk || globalLocation.taluk || profile.district || globalLocation.district || profile.city || globalLocation.city, locLang);
   const districtLoc = localizeLocationName(profile.district || globalLocation.district, locLang);
   const stateLoc = localizeLocationName(profile.state || globalLocation.state || 'Karnataka', locLang);
-  const { setIsSosModalOpen } = useAppContext();
+  const { setIsSosModalOpen, waterIntakeMl, trimesterRdaTargets, getSelectedDayNutrition, dailyMealCheckIns } = useAppContext();
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [langSearch, setLangSearch] = useState('');
   const [showConfirmReset, setShowConfirmReset] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [readNotifIds, setReadNotifIds] = useState<string[]>(() => {
+    try {
+      const raw = window.localStorage.getItem('pregnutri_read_notifs_v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
   const langDropdownRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown on outside click or Escape key press
@@ -111,6 +123,35 @@ export const Header: React.FC<HeaderProps> = ({
 
   const stage = usePregnancyStage(profile);
   const trimesterNumber = stage.trimesterNumber || null;
+
+  const activeNotifs = useMemo(() => {
+    const summary = getSelectedDayNutrition();
+    const todayMeals: { id: string; category: string; name: string }[] = [];
+    Object.entries(summary.mealsByCategory || {}).forEach(([cat, meals]) => {
+      (meals || []).forEach((m: any) => todayMeals.push({ id: m.id, category: cat, name: m.name }));
+    });
+    return generateSmartNotifications({
+      profile,
+      stage,
+      waterIntakeMl,
+      targetWaterMl: trimesterRdaTargets.waterMl || 2500,
+      todayMeals,
+      dailyMealCheckIns,
+      t
+    });
+  }, [profile, stage, waterIntakeMl, trimesterRdaTargets.waterMl, getSelectedDayNutrition, dailyMealCheckIns, t]);
+
+  const unreadNotifCount = activeNotifs.filter((n) => !readNotifIds.includes(n.id)).length;
+
+  const handleMarkAllRead = (ids: string[]) => {
+    const merged = Array.from(new Set([...readNotifIds, ...ids])).slice(-100);
+    setReadNotifIds(merged);
+    try {
+      window.localStorage.setItem('pregnutri_read_notifs_v1', JSON.stringify(merged));
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   return (
     <header className="bg-[#223030] text-[#EFEFE9] border-b border-[#523D35]/60 sticky top-0 z-40 shadow-md">
@@ -318,27 +359,34 @@ export const Header: React.FC<HeaderProps> = ({
                       {t('stage.remindersOff', 'Reminders off')}
                     </span>
                   </>
-                ) : !stage.hasStageData || !stage.week ? (
+                ) : !stage.hasStageData || stage.week === null ? (
                   <>
                     <span className="text-[#EFEFE9] font-semibold text-xs leading-tight">
                       {t('stage.setDates', 'Set Dates')}
                     </span>
                     <span className="text-[#E8D9CD] text-[10px] leading-none">
-                      LMP / EDD
+                      {t('stage.lmpEdd', 'LMP / EDD')}
                     </span>
                   </>
                 ) : (
                   <>
                     <span className="text-[#EFEFE9] font-semibold text-xs leading-tight flex items-center gap-1">
-                      <DualText textKey="common.week" fallback="Week" className="text-[#EFEFE9] font-semibold" /> {stage.week}
+                      <span>{t('common.week', 'Week')} {stage.week}</span>
+                      {stage.gestationalAgeShort && (
+                        <span className="text-[10px] text-[#BBA58F] font-normal">({stage.gestationalAgeShort})</span>
+                      )}
                     </span>
                     <span className={`text-[10px] leading-none flex items-center gap-1 ${stage.isOverdue ? 'text-amber-200 font-bold' : 'text-[#E8D9CD]'}`}>
                       {stage.isOverdue ? (
-                        <span>Overdue</span>
+                        <span>{t('stage.overdue', 'Overdue')}</span>
                       ) : (
-                        <>
-                          <DualText textKey="common.trimester" fallback="Trimester" className="text-[#E8D9CD]" /> {trimesterNumber}
-                        </>
+                        <span>
+                          {trimesterNumber === 1
+                            ? t('trimester.1st', '1st Trimester')
+                            : trimesterNumber === 2
+                            ? t('trimester.2nd', '2nd Trimester')
+                            : t('trimester.3rd', '3rd Trimester')}
+                        </span>
                       )}
                     </span>
                   </>
@@ -370,6 +418,25 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <LogIn className="w-3.5 h-3.5" />
                 <span>{t('auth.signIn', 'Sign In')}</span>
+              </button>
+            )}
+
+            {/* Notification Centre Bell */}
+            {currentUser && (
+              <button
+                type="button"
+                id="header-notifications-button"
+                onClick={() => setShowNotifications(true)}
+                className="relative p-2 rounded-lg bg-[#523D35]/70 hover:bg-[#523D35] text-[#EFEFE9] border border-[#BBA58F]/40 transition cursor-pointer shadow-xs"
+                title={t('notif.title', 'Notification Centre')}
+                aria-label="Open Notification Centre"
+              >
+                <Bell className="w-4 h-4 text-[#BBA58F]" />
+                {unreadNotifCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[9px] font-black flex items-center justify-center">
+                    {unreadNotifCount > 9 ? '9+' : unreadNotifCount}
+                  </span>
+                )}
               </button>
             )}
 
@@ -455,6 +522,14 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       )}
+      {/* Notification Centre Drawer */}
+      <NotificationCentre
+        isOpen={showNotifications}
+        onClose={() => setShowNotifications(false)}
+        onNavigateTab={(tab) => onNavigateTab?.(tab as NavTabId)}
+        readIds={readNotifIds}
+        onMarkAllRead={handleMarkAllRead}
+      />
     </header>
   );
 };

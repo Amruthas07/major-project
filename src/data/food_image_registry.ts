@@ -657,46 +657,6 @@ export function getVerifiedDishPhoto(
     }
   }
 
-  // 5. Semantic Culinary Fallback for known traditional preparations (preserving vegetarian/non-vegetarian integrity)
-  if (isVegetarian === false) {
-    // Non-vegetarian fallback matching
-    if (raw.includes('fish') || raw.includes('meen') || raw.includes('mach')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['fish_curry'] || null;
-    }
-    if (raw.includes('chicken') || raw.includes('koli') || raw.includes('murgh')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['chicken_sukka'] || null;
-    }
-    if (raw.includes('egg') || raw.includes('mutta') || raw.includes('anda')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['egg_gravy'] || null;
-    }
-    return VERIFIED_FOOD_IMAGE_REGISTRY['chicken_sukka'] || null;
-  } else {
-    // Vegetarian fallback matching
-    if (raw.includes('dosa') || raw.includes('dosai')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['masala_dosa'] || null;
-    }
-    if (raw.includes('roti') || raw.includes('phulka') || raw.includes('chapati') || raw.includes('paratha')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['wheat_phulka'] || VERIFIED_FOOD_IMAGE_REGISTRY['ragi_roti'] || null;
-    }
-    if (raw.includes('khichdi') || raw.includes('khichuri') || raw.includes('pongal')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['spiced_vegetable_khichdi'] || null;
-    }
-    if (raw.includes('dal') || raw.includes('daal') || raw.includes('pappu') || raw.includes('saaru') || raw.includes('rasam')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['leafy_greens_moong_stew'] || VERIFIED_FOOD_IMAGE_REGISTRY['sprouted_lentil_curry'] || null;
-    }
-    if (raw.includes('paneer')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['paneer_green_peas'] || null;
-    }
-    if (raw.includes('curd') || raw.includes('buttermilk') || raw.includes('chaas') || raw.includes('majjige') || raw.includes('mor')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['tempered_buttermilk'] || null;
-    }
-    if (raw.includes('porridge') || raw.includes('kanji') || raw.includes('dalia')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['wheat_dalia'] || VERIFIED_FOOD_IMAGE_REGISTRY['millet_porridge_curd'] || null;
-    }
-    if (raw.includes('halwa') || raw.includes('sheera') || raw.includes('kheer') || raw.includes('sweet') || raw.includes('payasa')) {
-      return VERIFIED_FOOD_IMAGE_REGISTRY['sweet_pongal_payasa'] || null;
-    }
-    // General vegetarian nutritious fallback
-    return VERIFIED_FOOD_IMAGE_REGISTRY['leafy_greens_moong_stew'] || null;
-  }
+  // 5. Never substitute another dish's photograph — return null so UI displays a localized dish placeholder.
+  return null;
 }

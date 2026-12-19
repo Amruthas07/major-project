@@ -22,6 +22,8 @@ import { waterSoundService } from '../services/water_sound_service';
 import { notificationService } from '../services/notification_service';
 import {
   calculatePregnancyStage,
+  calculateDueDateFromLmp,
+  calculateLmpFromDueDate,
   PregnancyStageInfo,
   getNextMidnightDelayMs
 } from '../utils/pregnancy_stage';
@@ -37,16 +39,31 @@ import {
   getUserTimeZone,
   parseTimeInTimeZone,
   calculateNextUpcomingReminder,
-  UpcomingReminderInfo
+  UpcomingReminderInfo,
+  getDateForDayOfWeekInCurrentWeek
 } from '../utils/date_utils';
-import { MealReminderSettings } from '../types';
 import {
-  INITIAL_USER_PROFILE,
-  INITIAL_MEAL_PLAN,
-  INITIAL_WEIGHT_RECORDS,
-  INITIAL_CLINICAL_REPORTS,
-  INITIAL_MEDICATIONS
-} from '../data/mockData';
+  DailyMealCheckIn,
+  DailyMealCheckInsMap,
+  DEFAULT_USER_TIMEZONE,
+  getDateStrInTimeZone,
+  getMealWindowState,
+  isMealCompletedForDate,
+  computeDayPlannedVsConsumed,
+  MealCheckInStatus
+} from '../utils/meal_schedule_utils';
+import { MealReminderSettings } from '../types';
+import { INITIAL_USER_PROFILE } from '../data/mockData';
+import {
+  migrateMealLogs,
+  MigrationReport,
+  MigratedMealRecord
+} from '../utils/food_log_migration';
+import {
+  buildMealTimestampFields,
+  getLocalDateStr,
+  DEFAULT_TIMEZONE
+} from '../utils/timezone_date';
 import { NavTabId } from '../components/MainNavigation';
 
 export interface ActiveMaternalAlert {
@@ -193,10 +210,20 @@ interface AppContextType {
 
   // Central Meal Plan State
   meals: PlannedMeal[];
+  dailyMealCheckIns: DailyMealCheckInsMap;
+  getMealCheckInForDate: (meal: PlannedMeal, dateStr?: string) => {
+    status: MealCheckInStatus;
+    canCheckNormally: boolean;
+    canLogLate: boolean;
+    canUncheck: boolean;
+    label: string;
+    dateStr: string;
+    checkIn?: DailyMealCheckIn | null;
+  };
   addFoodToPlan: (payload: AddFoodToPlanPayload) => void;
   removeMeal: (mealId: string) => void;
   updateMealServings: (mealId: string, servings: number) => void;
-  toggleMealCompleted: (mealId: string) => void;
+  toggleMealCompleted: (mealId: string, options?: { dateStr?: string; loggedLate?: boolean }) => void;
   clearDayMeals: (day: DayOfWeek) => void;
   regenerateLocationMealPlan: (locationOverride?: GlobalLocationState, trimesterOverride?: PregnancyTrimester) => void;
 
@@ -233,10 +260,13 @@ interface AppContextType {
   nextUpcomingReminder: UpcomingReminderInfo;
   userTimeZone: string;
 
-  // Scanned Food Logs
+  // Scanned & Confirmed Food Logs (separate from Meal Plan)
   loggedMeals: LoggedMealRecord[];
+  migrationReport: MigrationReport | null;
   addLoggedMeal: (meal: LoggedMealRecord) => void;
+  updateLoggedMeal: (mealId: string, patch: Partial<LoggedMealRecord>) => void;
   deleteLoggedMeal: (mealId: string) => void;
+  restoreDeletedMeal: (meal: LoggedMealRecord) => void;
 
   // Clinical & Vitals
   weightRecords: WeightRecord[];
@@ -301,6 +331,7 @@ const STORAGE_KEY_LEGACY_TRIMESTER = 'pregnutri_selected_trimester_v3';
 const STORAGE_KEY_MEAL_PLAN_TRIMESTER = 'pregnutri_meal_plan_trimester_v1';
 const STORAGE_KEY_DAY = 'pregnutri_selected_day_v3';
 const STORAGE_KEY_CHECKLIST = 'pregnutri_health_checklist_v3';
+const STORAGE_KEY_DAILY_CHECKINS = 'pregnutri_daily_meal_checkins_v1';
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   // 0. Authentication State
@@ -605,10 +636,42 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     profileUpdate: Partial<UserProfile> | ((prev: UserProfile) => UserProfile)
   ) => {
     setUserProfile((prev) => {
-      const updated =
+      const rawUpdated =
         typeof profileUpdate === 'function'
           ? profileUpdate(prev)
           : { ...prev, ...profileUpdate };
+
+      const normalized = { ...rawUpdated };
+
+      // Keep lmpDate / dueDate / revisedDueDate coherent on partial or modal edits
+      const revisedChanged = (rawUpdated.revisedDueDate || '') !== (prev.revisedDueDate || '');
+      const dueChanged = (rawUpdated.dueDate || '') !== (prev.dueDate || '');
+      const lmpChanged = (rawUpdated.lmpDate || '') !== (prev.lmpDate || '');
+
+      if (dueChanged && !lmpChanged && !revisedChanged) {
+        normalized.lmpDate = rawUpdated.dueDate
+          ? calculateLmpFromDueDate(rawUpdated.dueDate)
+          : '';
+        normalized.revisedDueDate = '';
+      } else if (lmpChanged && !dueChanged && !revisedChanged) {
+        normalized.dueDate = rawUpdated.lmpDate
+          ? calculateDueDateFromLmp(rawUpdated.lmpDate)
+          : '';
+        normalized.revisedDueDate = '';
+      } else if (revisedChanged && rawUpdated.revisedDueDate) {
+        normalized.lmpDate = calculateLmpFromDueDate(rawUpdated.revisedDueDate);
+        normalized.dueDate = rawUpdated.revisedDueDate;
+      }
+
+      const stageSnapshot = calculatePregnancyStage(normalized, todayDateStr);
+      const updated: UserProfile = {
+        ...normalized,
+        lmpDate: stageSnapshot.effectiveLmpDate ?? normalized.lmpDate ?? '',
+        dueDate: stageSnapshot.effectiveDueDate ?? normalized.dueDate ?? '',
+        weeksPregnant: stageSnapshot.week ?? 0,
+        pregnancyMonth: stageSnapshot.pregnancyMonth ?? undefined
+      };
+
       try {
         localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(updated));
         if (currentUser?.id) {
@@ -822,6 +885,36 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         localStorage.setItem(`meals_${currentUser.id}`, JSON.stringify(updatedMeals));
       }
     } catch (e) {}
+  };
+
+  // Per-date meal check-ins map keyed by YYYY-MM-DD in user's timezone (auto-resets at 00:00 local time)
+  const [dailyMealCheckIns, setDailyMealCheckIns] = useState<DailyMealCheckInsMap>(() => {
+    try {
+      const active = authService.getActiveUser();
+      const key = active?.id ? `${STORAGE_KEY_DAILY_CHECKINS}_${active.id}` : STORAGE_KEY_DAILY_CHECKINS;
+      const saved = localStorage.getItem(key) || localStorage.getItem(STORAGE_KEY_DAILY_CHECKINS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+    } catch {}
+    return {};
+  });
+
+  const getMealCheckInForDate = (meal: PlannedMeal, explicitDateStr?: string) => {
+    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'Karnataka') || DEFAULT_USER_TIMEZONE;
+    const dateStr = explicitDateStr || getDateForDayOfWeekInCurrentWeek(meal.day, undefined, tz);
+    const checkIn = dailyMealCheckIns?.[dateStr]?.[meal.id] || null;
+    const state = getMealWindowState(meal.category, dateStr, new Date(), tz, checkIn);
+    return {
+      status: state.status,
+      canCheckNormally: state.canCheckNormally,
+      canLogLate: state.canLogLate,
+      canUncheck: state.canUncheck,
+      label: state.label,
+      dateStr,
+      checkIn
+    };
   };
 
   // 7. Regenerate location meal plan (respecting location, diet, allergies, medical conditions & trimester)
@@ -1077,101 +1170,66 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   };
 
-  // 11. Toggle meal completed / consumed
-  const toggleMealCompleted = (mealId: string) => {
-    const todayDateStr = getLocalTodayDateString();
-    const todayTimeStr = getLocalTimeString();
+  // 11. Toggle meal completed / consumed (strictly keyed by YYYY-MM-DD in user timezone + meal window)
+  const toggleMealCompleted = (
+    mealId: string,
+    options?: { dateStr?: string; loggedLate?: boolean }
+  ) => {
+    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'Karnataka') || DEFAULT_USER_TIMEZONE;
+    const meal = meals.find((m) => m.id === mealId);
+    if (!meal) return;
+
+    const targetDateStr =
+      options?.dateStr || getDateForDayOfWeekInCurrentWeek(meal.day, undefined, tz);
+    const existingEntry = dailyMealCheckIns?.[targetDateStr]?.[mealId] || null;
+    const windowState = getMealWindowState(meal.category, targetDateStr, new Date(), tz, existingEntry);
+
+    // Prevent checking off upcoming meals before their window opens
+    if (!existingEntry?.completed && windowState.status === 'upcoming') {
+      return;
+    }
+
+    // If missed and user did not confirm late log, only log late when explicitly requested or clicked
+    const isNowCompleted = !(existingEntry && existingEntry.completed && existingEntry.dateStr === targetDateStr);
+    const isLate = Boolean(
+      isNowCompleted && (options?.loggedLate || windowState.status === 'missed')
+    );
+    const completedAtIso = new Date().toISOString();
+    const todayTimeStr = getLocalTimeString(new Date(), tz);
     const currentUid = currentUser?.id || 'guest';
 
-    let targetUpdatedMeal: PlannedMeal | null = null;
-    let nextCompletedState = false;
-
-    setMeals((prev) => {
-      const updated = prev.map((m) => {
-        if (m.id === mealId) {
-          nextCompletedState = !m.isCompleted;
-          const updatedMeal: PlannedMeal = {
-            ...m,
-            isCompleted: nextCompletedState,
-            consumedDate: nextCompletedState ? (m.consumedDate || todayDateStr) : m.consumedDate,
-            consumedTime: nextCompletedState ? (m.consumedTime || todayTimeStr) : m.consumedTime,
-            consumedAt: nextCompletedState ? (m.consumedAt || new Date().toISOString()) : m.consumedAt,
-            userId: currentUid
-          };
-          targetUpdatedMeal = updatedMeal;
-          return updatedMeal;
-        }
-        return m;
-      });
-      try {
-        localStorage.setItem(STORAGE_KEY_MEALS, JSON.stringify(updated));
-        if (currentUser?.id) {
-          localStorage.setItem(`meals_${currentUser.id}`, JSON.stringify(updated));
-        }
-      } catch (e) {}
-      return updated;
-    });
-
-    // Synchronize consumed meal with loggedMeals for reports and daily intake
-    setLoggedMeals((prev) => {
-      let updated: LoggedMealRecord[];
-      if (nextCompletedState && targetUpdatedMeal) {
-        const meal: PlannedMeal = targetUpdatedMeal;
-        const cDate = meal.consumedDate || todayDateStr;
-        const cTime = meal.consumedTime || todayTimeStr;
-
-        const existingIdx = prev.findIndex((lm) => lm.id === meal.id || lm.id === `meal-log-${meal.id}`);
-        const logRecord: LoggedMealRecord = {
-          id: meal.id,
-          userId: currentUid,
-          date: cDate,
-          time: cTime,
-          mealType: (meal.category === 'Mid-Morning Snack' || meal.category === 'Evening Snack') ? 'Snack' : (meal.category as any),
-          foodNames: [meal.name],
-          items: [
-            {
-              foodId: meal.foodId || meal.id,
-              name: meal.name,
-              quantity: 100 * (meal.servings || 1),
-              unit: 'g',
-              portionSize: 'medium',
-              defaultServingGrams: 100
-            }
-          ],
-          nutrients: {
-            calories: meal.calories,
-            protein: meal.protein,
-            carbohydrates: (meal as any).carbohydrates || Math.round((meal.calories * 0.55) / 4),
-            fat: (meal as any).fat || Math.round((meal.calories * 0.25) / 9),
-            fiber: (meal as any).fiber || Math.round(meal.protein * 0.4),
-            iron: meal.iron,
-            calcium: meal.calcium,
-            folate: meal.folate
-          } as any,
-          nutritionScore: 88,
-          source: 'MealPlanner',
-          timestamp: meal.consumedAt || new Date().toISOString()
+    setDailyMealCheckIns((prev) => {
+      const nextDayMap = { ...(prev[targetDateStr] || {}) };
+      if (isNowCompleted) {
+        nextDayMap[mealId] = {
+          mealId,
+          dateStr: targetDateStr,
+          completed: true,
+          loggedLate: isLate,
+          completedAt: completedAtIso
         };
-
-        if (existingIdx >= 0) {
-          updated = [...prev];
-          updated[existingIdx] = logRecord;
-        } else {
-          updated = [logRecord, ...prev];
-        }
       } else {
-        // Unmarked as consumed
-        updated = prev.filter((lm) => lm.id !== mealId && lm.id !== `meal-log-${mealId}`);
+        delete nextDayMap[mealId];
       }
-
+      const nextAll: DailyMealCheckInsMap = {
+        ...prev,
+        [targetDateStr]: nextDayMap
+      };
       try {
-        localStorage.setItem(STORAGE_KEY_LOGGED_MEALS, JSON.stringify(updated));
+        localStorage.setItem(STORAGE_KEY_DAILY_CHECKINS, JSON.stringify(nextAll));
         if (currentUser?.id) {
-          localStorage.setItem(`logged_meals_${currentUser.id}`, JSON.stringify(updated));
+          localStorage.setItem(`${STORAGE_KEY_DAILY_CHECKINS}_${currentUser.id}`, JSON.stringify(nextAll));
         }
-      } catch (e) {}
-      return updated;
+      } catch {}
+      return nextAll;
     });
+
+    // NOTE: Meal Plan check-ins remain strictly separate from Food Log.
+    // A planned dish only enters `loggedMeals` when the user explicitly confirms "I ate this"
+    // with the real eaten time, portion, and optional photo.
+    if (!isNowCompleted) {
+      // Optionally unchecking a plan check-in does NOT silently delete a user-confirmed food log.
+    }
   };
 
   // 12. Clear day meals
@@ -1819,98 +1877,120 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   };
 
-  // 14. Scanned & Consumed Logged Meals
+  // 14. Scanned & User-Confirmed Logged Meals (with non-destructive migration)
+  const [migrationReport, setMigrationReport] = useState<MigrationReport | null>(null);
   const [loggedMeals, setLoggedMeals] = useState<LoggedMealRecord[]>(() => {
     try {
       const active = authService.getActiveUser();
       const userKey = active ? `logged_meals_${active.id}` : STORAGE_KEY_LOGGED_MEALS;
-      const saved = localStorage.getItem(userKey);
-      if (saved) return JSON.parse(saved);
-      const globalSaved = localStorage.getItem(STORAGE_KEY_LOGGED_MEALS);
-      if (globalSaved) return JSON.parse(globalSaved);
-    } catch (e) {}
+      const saved = localStorage.getItem(userKey) || localStorage.getItem(STORAGE_KEY_LOGGED_MEALS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) {
+          const { migrated, report } = migrateMealLogs(
+            parsed as MigratedMealRecord[],
+            active?.id || 'guest',
+            DEFAULT_TIMEZONE
+          );
+          if (report.flaggedCount > 0) {
+            try {
+              localStorage.setItem(STORAGE_KEY_LOGGED_MEALS, JSON.stringify(migrated));
+              if (active?.id) {
+                localStorage.setItem(`logged_meals_${active.id}`, JSON.stringify(migrated));
+              }
+            } catch {}
+          }
+          return migrated as LoggedMealRecord[];
+        }
+      }
+    } catch {}
     return [];
   });
 
-  // Self-healing synchronization: Ensure all planned meals marked isCompleted have a corresponding LoggedMealRecord
+  // Record migration report once on mount / user switch so UI can inform the user honestly
   useEffect(() => {
-    const today = getLocalTodayDateString();
-    const todayTime = getLocalTimeString();
-    const currentUid = currentUser?.id || 'guest';
-    const completedPlanned = meals.filter((m) => m.isCompleted);
-    if (completedPlanned.length === 0) return;
-
-    setLoggedMeals((prev) => {
-      let changed = false;
-      const updated = [...prev];
-
-      completedPlanned.forEach((meal) => {
-        const exists = updated.some((lm) => lm.id === meal.id || lm.id === `meal-log-${meal.id}`);
-        if (!exists) {
-          changed = true;
-          const cDate = meal.consumedDate || today;
-          const cTime = meal.consumedTime || todayTime;
-          updated.push({
-            id: meal.id,
-            userId: currentUid,
-            date: cDate,
-            time: cTime,
-            mealType: (meal.category === 'Mid-Morning Snack' || meal.category === 'Evening Snack') ? 'Snack' : (meal.category as any),
-            foodNames: [meal.name],
-            items: [
-              {
-                foodId: meal.foodId || meal.id,
-                foodName: meal.name,
-                servings: meal.servings || 1,
-                portion: meal.portion || `${meal.servings || 1} Serving`,
-                nutrients: {
-                  calories: meal.calories,
-                  protein: meal.protein,
-                  carbohydrates: (meal as any).carbohydrates || Math.round((meal.calories * 0.55) / 4),
-                  fat: (meal as any).fat || Math.round((meal.calories * 0.25) / 9),
-                  fiber: (meal as any).fiber || Math.round(meal.protein * 0.4),
-                  iron: meal.iron,
-                  calcium: meal.calcium,
-                  folate: meal.folate
-                }
-              }
-            ],
-            nutrients: {
-              calories: meal.calories,
-              protein: meal.protein,
-              carbohydrates: (meal as any).carbohydrates || Math.round((meal.calories * 0.55) / 4),
-              fat: (meal as any).fat || Math.round((meal.calories * 0.25) / 9),
-              fiber: (meal as any).fiber || Math.round(meal.protein * 0.4),
-              iron: meal.iron,
-              calcium: meal.calcium,
-              folate: meal.folate
-            } as any,
-            nutritionScore: 88,
-            source: 'MealPlanner',
-            timestamp: meal.consumedAt || new Date().toISOString()
-          });
-        }
-      });
-
-      if (changed) {
-        try {
-          localStorage.setItem(STORAGE_KEY_LOGGED_MEALS, JSON.stringify(updated));
-          if (currentUser?.id) {
-            localStorage.setItem(`logged_meals_${currentUser.id}`, JSON.stringify(updated));
-          }
-        } catch (e) {}
-        return updated;
+    try {
+      const activeId = currentUser?.id || 'guest';
+      const userKey = currentUser?.id ? `logged_meals_${currentUser.id}` : STORAGE_KEY_LOGGED_MEALS;
+      const saved = localStorage.getItem(userKey) || localStorage.getItem(STORAGE_KEY_LOGGED_MEALS);
+      if (!saved) {
+        setMigrationReport(null);
+        return;
       }
-      return prev;
-    });
-  }, [meals, currentUser?.id]);
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return;
+      const alreadyHidden = parsed.filter(
+        (m: any) => m?.hiddenFromHistory || String(m?.source || '').toLowerCase() === 'system_generated'
+      ).length;
+      const { migrated, report } = migrateMealLogs(
+        parsed as MigratedMealRecord[],
+        activeId,
+        DEFAULT_TIMEZONE
+      );
+      if (report.flaggedCount > alreadyHidden) {
+        try {
+          localStorage.setItem(STORAGE_KEY_LOGGED_MEALS, JSON.stringify(migrated));
+          if (currentUser?.id) {
+            localStorage.setItem(`logged_meals_${currentUser.id}`, JSON.stringify(migrated));
+          }
+        } catch {}
+        setLoggedMeals(migrated as LoggedMealRecord[]);
+      }
+      if (report.flaggedCount > 0) {
+        setMigrationReport(report);
+      }
+    } catch {}
+  }, [currentUser?.id]);
+
+  const persistLoggedMeals = (updated: LoggedMealRecord[]) => {
+    try {
+      localStorage.setItem(STORAGE_KEY_LOGGED_MEALS, JSON.stringify(updated));
+      if (currentUser?.id) {
+        localStorage.setItem(`logged_meals_${currentUser.id}`, JSON.stringify(updated));
+      }
+    } catch {}
+  };
 
   const addLoggedMeal = (meal: LoggedMealRecord) => {
+    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'Karnataka') || DEFAULT_TIMEZONE;
+    const eatenAt = meal.timestamp ? new Date(meal.timestamp) : new Date();
+    const canonical = buildMealTimestampFields(
+      Number.isNaN(eatenAt.getTime()) ? new Date() : eatenAt,
+      tz
+    );
+    const normalized: LoggedMealRecord = {
+      ...meal,
+      timestamp: meal.timestamp || canonical.timestamp,
+      local_date: meal.local_date || getLocalDateStr(eatenAt, tz),
+      date: meal.local_date || meal.date || canonical.local_date,
+      timezone: meal.timezone || tz,
+      time: meal.time || canonical.time,
+      createdAt: meal.createdAt || new Date().toISOString()
+    };
     setLoggedMeals((prev) => {
-      const updated = [meal, ...prev];
-      try {
-        localStorage.setItem(STORAGE_KEY_LOGGED_MEALS, JSON.stringify(updated));
-      } catch (e) {}
+      const updated = [normalized, ...prev];
+      persistLoggedMeals(updated);
+      return updated;
+    });
+  };
+
+  const updateLoggedMeal = (mealId: string, patch: Partial<LoggedMealRecord>) => {
+    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'Karnataka') || DEFAULT_TIMEZONE;
+    setLoggedMeals((prev) => {
+      const updated = prev.map((m) => {
+        if (m.id !== mealId) return m;
+        const merged: LoggedMealRecord = {
+          ...m,
+          ...patch,
+          editedAt: new Date().toISOString()
+        };
+        if (patch.timestamp) {
+          merged.local_date = getLocalDateStr(patch.timestamp, merged.timezone || tz);
+          merged.date = merged.local_date;
+        }
+        return merged;
+      });
+      persistLoggedMeals(updated);
       return updated;
     });
   };
@@ -1918,30 +1998,57 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const deleteLoggedMeal = (mealId: string) => {
     setLoggedMeals((prev) => {
       const updated = prev.filter((m) => m.id !== mealId);
-      try {
-        localStorage.setItem(STORAGE_KEY_LOGGED_MEALS, JSON.stringify(updated));
-      } catch (e) {}
+      persistLoggedMeals(updated);
       return updated;
     });
   };
 
-  // 15. Clinical Weight Records
+  const restoreDeletedMeal = (meal: LoggedMealRecord) => {
+    setLoggedMeals((prev) => {
+      if (prev.some((m) => m.id === meal.id)) return prev;
+      const updated = [meal, ...prev].sort((a, b) => {
+        const ta = new Date(a.timestamp || a.date).getTime();
+        const tb = new Date(b.timestamp || b.date).getTime();
+        return tb - ta;
+      });
+      persistLoggedMeals(updated);
+      return updated;
+    });
+  };
+
+  // 15. Clinical Weight Records (Real user entries only — zero seeded mock data)
   const [weightRecords, setWeightRecords] = useState<WeightRecord[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_WEIGHT);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return INITIAL_WEIGHT_RECORDS;
+      const active = authService.getActiveUser();
+      const key = active ? `${STORAGE_KEY_WEIGHT}_${active.id}` : STORAGE_KEY_WEIGHT;
+      const saved = localStorage.getItem(key) || localStorage.getItem(STORAGE_KEY_WEIGHT);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+      }
+    } catch {}
+    return [];
   });
 
   const addWeightRecord = (record: WeightRecord) => {
+    const nowIso = new Date().toISOString();
     setWeightRecords((prev) => {
-      const updated = [...prev.filter((r) => r.week !== record.week), record].sort(
-        (a, b) => a.week - b.week
-      );
+      const existing = prev.find((r) => r.date === record.date || r.week === record.week);
+      const entry: WeightRecord = {
+        ...record,
+        createdAt: existing?.createdAt || record.createdAt || nowIso,
+        editedAt: existing ? nowIso : undefined
+      };
+      const updated = [
+        ...prev.filter((r) => r.date !== record.date && r.week !== record.week),
+        entry
+      ].sort((a, b) => a.date.localeCompare(b.date));
       try {
         localStorage.setItem(STORAGE_KEY_WEIGHT, JSON.stringify(updated));
-      } catch (e) {}
+        if (currentUser?.id) {
+          localStorage.setItem(`${STORAGE_KEY_WEIGHT}_${currentUser.id}`, JSON.stringify(updated));
+        }
+      } catch {}
       return updated;
     });
     updateUserProfile({
@@ -1949,13 +2056,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   };
 
-  // 16. Clinical Reports
+  // 16. Clinical Reports (Real user entries only — zero seeded mock data)
   const [clinicalReports, setClinicalReports] = useState<ClinicalReport[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_REPORTS);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return INITIAL_CLINICAL_REPORTS;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+      }
+    } catch {}
+    return [];
   });
 
   const addClinicalReport = (report: ClinicalReport) => {
@@ -1963,18 +2073,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const updated = [report, ...prev];
       try {
         localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(updated));
-      } catch (e) {}
+      } catch {}
       return updated;
     });
   };
 
-  // 17. Medications & Supplements
+  // 17. Medications & Supplements (Real user entries only — zero seeded mock data)
   const [medications, setMedications] = useState<MedicationItem[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY_MEDS);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {}
-    return INITIAL_MEDICATIONS;
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return Array.isArray(parsed) ? parsed : [];
+      }
+    } catch {}
+    return [];
   });
 
   const toggleMedicationTaken = (id: string) => {
@@ -2052,83 +2165,61 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     userProfile.waterIntakeGoalMl
   ]);
 
-  // 21. Centralized Nutrition Calculation for ANY day
+  // 21. Centralized Nutrition Calculation for ANY day (single source of truth: no fabricated macros, per-date check-ins)
   const getDayNutrition = (day: DayOfWeek): DayNutritionSummary => {
-    const dayMeals = meals.filter((m) => m.day === day);
+    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'Karnataka') || DEFAULT_USER_TIMEZONE;
+    const dateStr = getDateForDayOfWeekInCurrentWeek(day, undefined, tz);
+    const rawDayMeals = meals.filter((m) => m.day === day);
 
-    let plannedCal = 0, plannedProt = 0, plannedIr = 0, plannedCalc = 0, plannedFol = 0;
-    let consumedCal = 0, consumedProt = 0, consumedIr = 0, consumedCalc = 0, consumedFol = 0;
-    let completedCount = 0;
+    // Hydrate `isCompleted` strictly from date-keyed dailyMealCheckIns (never stale template boolean)
+    const dayMeals = rawDayMeals.map((m) => ({
+      ...m,
+      isCompleted: isMealCompletedForDate(m.id, dateStr, dailyMealCheckIns)
+    }));
+
+    const { planned, consumed } = computeDayPlannedVsConsumed(dayMeals, dateStr, dailyMealCheckIns);
 
     const mealsByCategory: Record<MealCategory, PlannedMeal[]> = {
-      'Breakfast': [],
+      Breakfast: [],
       'Mid-Morning Snack': [],
-      'Lunch': [],
+      Lunch: [],
       'Evening Snack': [],
-      'Dinner': []
+      Dinner: []
     };
 
     dayMeals.forEach((m) => {
-      const cal = Number(m.calories) || 0;
-      const prot = Number(m.protein) || 0;
-      const ir = Number(m.iron) || 0;
-      const calc = Number(m.calcium) || 0;
-      const fol = Number(m.folate) || 0;
-
-      plannedCal += cal;
-      plannedProt += prot;
-      plannedIr += ir;
-      plannedCalc += calc;
-      plannedFol += fol;
-
-      if (m.isCompleted) {
-        completedCount++;
-        consumedCal += cal;
-        consumedProt += prot;
-        consumedIr += ir;
-        consumedCalc += calc;
-        consumedFol += fol;
-      }
-
       if (mealsByCategory[m.category]) {
         mealsByCategory[m.category].push(m);
       } else {
-        mealsByCategory['Lunch'].push(m);
+        mealsByCategory.Lunch.push(m);
       }
     });
 
-    const carbs = Number((consumedProt * 2.8 + completedCount * 15).toFixed(1));
-    const fat = Number((consumedProt * 0.6 + completedCount * 3).toFixed(1));
-    const fiber = Number((completedCount * 4.5).toFixed(1));
-    const vitC = Math.round(completedCount * 12);
-    const vitA = Math.round(completedCount * 80);
-    const vitB12 = Number((completedCount * 0.4).toFixed(1));
-
     return {
       day,
-      calories: Math.round(consumedCal),
-      protein: Number(consumedProt.toFixed(1)),
-      iron: Number(consumedIr.toFixed(1)),
-      calcium: Math.round(consumedCalc),
-      folate: Math.round(consumedFol),
-      consumedCalories: Math.round(consumedCal),
-      consumedProtein: Number(consumedProt.toFixed(1)),
-      consumedIron: Number(consumedIr.toFixed(1)),
-      consumedCalcium: Math.round(consumedCalc),
-      consumedFolate: Math.round(consumedFol),
-      plannedCalories: Math.round(plannedCal),
-      plannedProtein: Number(plannedProt.toFixed(1)),
-      plannedIron: Number(plannedIr.toFixed(1)),
-      plannedCalcium: Math.round(plannedCalc),
-      plannedFolate: Math.round(plannedFol),
-      carbs,
-      fat,
-      fiber,
-      vitC,
-      vitA,
-      vitB12,
+      calories: consumed.calories,
+      protein: consumed.protein,
+      iron: consumed.iron,
+      calcium: consumed.calcium,
+      folate: consumed.folate,
+      consumedCalories: consumed.calories,
+      consumedProtein: consumed.protein,
+      consumedIron: consumed.iron,
+      consumedCalcium: consumed.calcium,
+      consumedFolate: consumed.folate,
+      plannedCalories: planned.calories,
+      plannedProtein: planned.protein,
+      plannedIron: planned.iron,
+      plannedCalcium: planned.calcium,
+      plannedFolate: planned.folate,
+      carbs: consumed.carbs,
+      fat: consumed.fat,
+      fiber: consumed.fiber,
+      vitC: consumed.vitC,
+      vitA: consumed.vitA,
+      vitB12: consumed.vitB12,
       totalMealCount: dayMeals.length,
-      completedMealCount: completedCount,
+      completedMealCount: consumed.mealCount,
       mealsByCategory
     };
   };
@@ -2176,7 +2267,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const resetAllData = () => {
     localStorage.clear();
     setUserProfile(INITIAL_USER_PROFILE);
-    setMeals(INITIAL_MEAL_PLAN);
+    setMeals([]);
     updateWaterIntake(0);
     setWaterReminderSettings({
       enabled: true,
@@ -2186,11 +2277,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       soundEnabled: true
     });
     setLoggedMeals([]);
-    setWeightRecords(INITIAL_WEIGHT_RECORDS);
-    setClinicalReports(INITIAL_CLINICAL_REPORTS);
-    setMedications(INITIAL_MEDICATIONS);
+    setMigrationReport(null);
+    setWeightRecords([]);
+    setClinicalReports([]);
+    setMedications([]);
     setTrimesterTransitionNotice(null);
-    setSelectedTrimester('2nd Trimester');
+    const defaultStage = calculatePregnancyStage(INITIAL_USER_PROFILE, todayDateStr);
+    setSelectedTrimester(defaultStage.trimester || '1st Trimester');
     setSelectedDay('Monday');
     setActiveTab('dashboard');
   };
@@ -2217,6 +2310,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         selectedDay,
         setSelectedDay,
         meals,
+        dailyMealCheckIns,
+        getMealCheckInForDate,
         addFoodToPlan,
         removeMeal,
         updateMealServings,
@@ -2241,8 +2336,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         nextUpcomingReminder,
         userTimeZone,
         loggedMeals,
+        migrationReport,
         addLoggedMeal,
+        updateLoggedMeal,
         deleteLoggedMeal,
+        restoreDeletedMeal,
         weightRecords,
         addWeightRecord,
         clinicalReports,
