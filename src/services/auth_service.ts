@@ -333,15 +333,15 @@ class AuthService {
     pregnancyMonth?: number;
     lmpDate?: string;
     dueDate?: string;
-    state: string;
-    dietPreference: 'Vegetarian' | 'Non-Vegetarian';
+    state?: string;
+    dietPreference?: 'Vegetarian' | 'Non-Vegetarian';
     phone?: string;
-  }): Promise<{ success: boolean; user?: AuthUser; message?: string }> {
+  }): Promise<{ success: boolean; user?: AuthUser; message?: string; code?: string }> {
     const trimmedName = (params.fullName || params.name || '').trim();
     const trimmedEmail = (params.email || '').trim().toLowerCase();
     const password = params.password || '';
-    const state = params.state || 'Karnataka';
-    const dietPreference = params.dietPreference || 'Vegetarian';
+    const state = params.state || '';
+    const dietPreference = params.dietPreference || '';
 
     const stageFromDates = calculatePregnancyStage({
       lmpDate: params.lmpDate,
@@ -360,9 +360,6 @@ class AuthService {
     }
     if (password.length < 6) {
       return { success: false, message: 'Password must be at least 6 characters long.' };
-    }
-    if (!state) {
-      return { success: false, message: 'Please select your Indian State.' };
     }
 
     // 1. If Real Firebase credentials are configured:
@@ -397,9 +394,11 @@ class AuthService {
           pregnancyStatus: 'active',
           pregnancyMonth,
           weeksPregnant,
-          dietPreference: dietPreference === 'Non-Vegetarian' ? 'non-vegetarian' : 'vegetarian',
+          dietPreference: (dietPreference === 'Non-Vegetarian' ? 'non-vegetarian' : dietPreference === 'Vegetarian' ? 'vegetarian' : '') as UserProfile['dietPreference'],
           state
         };
+
+        const profileComplete = Boolean(state && dietPreference && (lmpDate || dueDate));
 
         // Save profile to Firestore under users/{uid}
         await firestoreService.setDoc('users', uid, {
@@ -413,19 +412,18 @@ class AuthService {
           pregnancyMonth: pregnancyMonth ?? null,
           weeksPregnant,
           state,
-          dietPreference,
+          dietPreference: newProfile.dietPreference,
           phoneVerified: true,
           onboardingStatus: 'active',
-          hasCompletedProfile: Boolean(lmpDate || dueDate),
+          hasCompletedProfile: profileComplete,
           authProvider: 'email',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
         });
 
-        // Cache locally for instant offline hydration
+        // Cache locally strictly under UID (never pollute global profile key)
         try {
           localStorage.setItem(`profile_${uid}`, JSON.stringify(newProfile));
-          localStorage.setItem('pregnutri_user_profile_v3', JSON.stringify(newProfile));
           localStorage.setItem(STORAGE_SESSION_KEY, uid);
         } catch (e) {}
 
@@ -435,7 +433,7 @@ class AuthService {
           name: trimmedName,
           emailOrPhone: trimmedEmail,
           passwordHash: 'managed-by-firebase-auth',
-          hasCompletedProfile: true,
+          hasCompletedProfile: profileComplete,
           createdAt: new Date().toISOString(),
           phoneVerified: true,
           onboardingStatus: 'active',
@@ -452,13 +450,13 @@ class AuthService {
             email: trimmedEmail,
             phoneVerified: true,
             onboardingStatus: 'active',
-            hasCompletedProfile: true,
+            hasCompletedProfile: profileComplete,
             createdAt: new Date().toISOString()
           }
         };
       } catch (err: any) {
         console.error('[Firebase Signup Error]', err);
-        return { success: false, message: getFirebaseErrorMessage(err) };
+        return { success: false, message: getFirebaseErrorMessage(err), code: err?.code };
       }
     }
 
@@ -480,14 +478,14 @@ class AuthService {
       pregnancyStatus: 'active',
       pregnancyMonth,
       weeksPregnant,
-      dietPreference: dietPreference === 'Non-Vegetarian' ? 'non-vegetarian' : 'vegetarian',
+      dietPreference: (dietPreference === 'Non-Vegetarian' ? 'non-vegetarian' : dietPreference === 'Vegetarian' ? 'vegetarian' : '') as UserProfile['dietPreference'],
       state
     };
 
     this.saveCompleteUserProfile(localRes.user.id, newProfile);
     localRes.user.phoneVerified = true;
     localRes.user.onboardingStatus = 'active';
-    localRes.user.hasCompletedProfile = Boolean(lmpDate || dueDate);
+    localRes.user.hasCompletedProfile = Boolean(state && dietPreference && (lmpDate || dueDate));
 
     return {
       success: true,
@@ -574,7 +572,7 @@ class AuthService {
   public async firebaseLogin(
     emailOrPhone: string,
     password: string
-  ): Promise<{ success: boolean; user?: AuthUser; account?: StoredUserAccount; message?: string }> {
+  ): Promise<{ success: boolean; user?: AuthUser; account?: StoredUserAccount; message?: string; code?: string }> {
     const trimmed = emailOrPhone.trim().toLowerCase();
     if (!trimmed) return { success: false, message: 'Please enter your email address or mobile number.' };
     if (!password) return { success: false, message: 'Please enter your password.' };
@@ -621,13 +619,13 @@ class AuthService {
             phoneNumber: phone,
             phoneVerified: true,
             onboardingStatus: 'active',
-            hasCompletedProfile: true,
+            hasCompletedProfile: Boolean(docData?.hasCompletedProfile && docData?.state && (docData?.lmpDate || docData?.dueDate)),
             createdAt: docData?.createdAt || new Date().toISOString()
           }
         };
       } catch (err: any) {
         console.error('[Firebase Login Error]', err);
-        return { success: false, message: getFirebaseErrorMessage(err) };
+        return { success: false, message: getFirebaseErrorMessage(err), code: err?.code };
       }
     }
 

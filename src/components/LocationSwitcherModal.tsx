@@ -61,14 +61,14 @@ export const LocationSwitcherModal: React.FC<LocationSwitcherModalProps> = ({
 
   // Option 2: Cascading Dropdowns State
   const allStates: StateData[] = GlobalLocationService.getInstance().getAllStates();
-  const [selectedState, setSelectedState] = useState<string>(currentLocation.state || 'Karnataka');
+  const [selectedState, setSelectedState] = useState<string>(currentLocation.state || '');
   const [districtsList, setDistrictsList] = useState<DistrictData[]>([]);
-  const [selectedDistrict, setSelectedDistrict] = useState<string>(currentLocation.district || 'Mysuru');
+  const [selectedDistrict, setSelectedDistrict] = useState<string>(currentLocation.district || '');
   const [taluksList, setTaluksList] = useState<TalukData[]>([]);
-  const [selectedTaluk, setSelectedTaluk] = useState<string>(currentLocation.taluk || 'Nanjangud');
+  const [selectedTaluk, setSelectedTaluk] = useState<string>(currentLocation.taluk || '');
   const [villagesList, setVillagesList] = useState<VillageTownData[]>([]);
   const [selectedVillageOrTown, setSelectedVillageOrTown] = useState<string>(
-    currentLocation.village || currentLocation.townOrVillage || 'Hullahalli'
+    currentLocation.village || currentLocation.townOrVillage || ''
   );
   const [customVillageInput, setCustomVillageInput] = useState<string>('');
   const [isUsingCustomVillage, setIsUsingCustomVillage] = useState(false);

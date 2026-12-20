@@ -6,6 +6,10 @@ import {
   Volume2,
   VolumeX,
   Printer,
+  Download,
+  Share2,
+  ExternalLink,
+  Loader2,
   FileBarChart2,
   Apple,
   Droplets,
@@ -31,6 +35,14 @@ import { ReportsInteractiveCharts } from './charts';
 import { MaternalHealthCalendar } from './MaternalHealthCalendar';
 import { usePregnancyStage } from '../hooks/usePregnancyStage';
 import { WeightTrackerCard } from './WeightTrackerCard';
+import { getLocalDateStr, addCalendarDays } from '../utils/timezone_date';
+import { isVisibleUserMealLog } from '../utils/food_log_migration';
+import {
+  generateWeeklyReportPdf,
+  triggerPdfDownload,
+  sharePdfFile,
+  WeeklyReportPdfInput
+} from '../utils/weekly_report_pdf';
 
 interface UserReportsViewProps {
   onNavigateTab: (tab: NavTabId) => void;
@@ -63,27 +75,57 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
   const [weekOffset, setWeekOffset] = useState<number>(0);
   const [monthOffset, setMonthOffset] = useState<number>(0);
 
-  // Custom Date Range State (defaults to past 7 days)
+  // Custom Date Range State (defaults to past 7 days in Asia/Kolkata local_date)
   const [customStartDate, setCustomStartDate] = useState<string>(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 6);
-    return d.toISOString().split('T')[0];
+    return addCalendarDays(getLocalDateStr(new Date()), -6);
   });
   const [customEndDate, setCustomEndDate] = useState<string>(() => {
-    return new Date().toISOString().split('T')[0];
+    return getLocalDateStr(new Date());
   });
 
   // Voice playback state
   const [isSpeaking, setIsSpeaking] = useState<boolean>(false);
+  const [hasKannadaVoice, setHasKannadaVoice] = useState<boolean>(false);
 
   // Daily trend metric toggle (calories vs water hydration)
   const [trendMetric, setTrendMetric] = useState<'calories' | 'water'>('calories');
+
+  // PDF generation & sharing state
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
+  const [pdfNotice, setPdfNotice] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [pdfOpenUrl, setPdfOpenUrl] = useState<string | null>(null);
+  const [pdfOpenFilename, setPdfOpenFilename] = useState<string>('PregNutri-Report.pdf');
+
+  useEffect(() => {
+    return () => {
+      if (pdfOpenUrl) URL.revokeObjectURL(pdfOpenUrl);
+    };
+  }, [pdfOpenUrl]);
 
   useEffect(() => {
     const unsubscribe = voiceService.subscribeSpeaking(setIsSpeaking);
     return () => {
       unsubscribe();
       voiceService.stopSpeaking();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      setHasKannadaVoice(false);
+      return;
+    }
+    const checkVoices = () => {
+      const voices = window.speechSynthesis.getVoices() || [];
+      setHasKannadaVoice(voices.some((v) => (v.lang || '').toLowerCase().startsWith('kn')));
+    };
+    checkVoices();
+    const prevHandler = window.speechSynthesis.onvoiceschanged;
+    window.speechSynthesis.onvoiceschanged = checkVoices;
+    return () => {
+      if (window.speechSynthesis.onvoiceschanged === checkVoices) {
+        window.speechSynthesis.onvoiceschanged = prevHandler ?? null;
+      }
     };
   }, []);
 
@@ -108,7 +150,8 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
         curr.setDate(curr.getDate() + 1);
       }
 
-      const label = `${start.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })} – ${end.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+      const localeTag = currentLanguageCode === 'kn' ? 'kn-IN' : currentLanguageCode === 'hi' ? 'hi-IN' : currentLanguageCode === 'ta' ? 'ta-IN' : currentLanguageCode === 'te' ? 'te-IN' : currentLanguageCode === 'ml' ? 'ml-IN' : 'en-IN';
+      const label = `${start.toLocaleDateString(localeTag, { month: 'short', day: 'numeric', year: 'numeric' })} – ${end.toLocaleDateString(localeTag, { month: 'short', day: 'numeric', year: 'numeric' })}`;
 
       return {
         startDateStr: sStr,
@@ -134,7 +177,8 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
         curr.setDate(curr.getDate() + 1);
       }
 
-      const label = targetMonth.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+      const localeTag = currentLanguageCode === 'kn' ? 'kn-IN' : currentLanguageCode === 'hi' ? 'hi-IN' : currentLanguageCode === 'ta' ? 'ta-IN' : currentLanguageCode === 'te' ? 'te-IN' : currentLanguageCode === 'ml' ? 'ml-IN' : 'en-IN';
+      const label = targetMonth.toLocaleDateString(localeTag, { month: 'long', year: 'numeric' });
 
       return {
         startDateStr: sStr,
@@ -144,19 +188,19 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
       };
     } else {
       // Custom Range
-      const start = new Date(customStartDate);
-      const end = new Date(customEndDate);
       const daysList: string[] = [];
 
-      if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= end) {
-        const curr = new Date(start);
-        while (curr <= end) {
-          daysList.push(curr.toISOString().split('T')[0]);
-          curr.setDate(curr.getDate() + 1);
+      if (customStartDate && customEndDate && customStartDate <= customEndDate) {
+        let cursor = customStartDate;
+        let guard = 0;
+        while (cursor <= customEndDate && guard < 370) {
+          daysList.push(cursor);
+          cursor = addCalendarDays(cursor, 1);
+          guard++;
         }
       }
 
-      const label = `${customStartDate} to ${customEndDate}`;
+      const label = `${customStartDate} – ${customEndDate}`;
       return {
         startDateStr: customStartDate,
         endDateStr: customEndDate,
@@ -164,66 +208,19 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
         periodDaysList: daysList
       };
     }
-  }, [reportType, weekOffset, monthOffset, customStartDate, customEndDate]);
+  }, [reportType, weekOffset, monthOffset, customStartDate, customEndDate, currentLanguageCode]);
 
-  // Filter User's actual recorded meals in this period
+  // Filter User's actual recorded meals strictly from visible user food logs (never plan items!)
   const periodMeals = useMemo(() => {
-    // 1. Direct logged meals from session or current user
-    const directLogs = loggedMeals.filter((m) => {
+    return (loggedMeals || []).filter((m) => {
+      if (!isVisibleUserMealLog(m as any)) return false;
       if (currentUser && m.userId && m.userId !== currentUser.id && m.userId !== 'guest') {
         return false;
       }
-      return m.date >= startDateStr && m.date <= endDateStr;
+      const d = (m as any).local_date || (m.timestamp ? getLocalDateStr(m.timestamp) : m.date);
+      return Boolean(d && d >= startDateStr && d <= endDateStr);
     });
-
-    // 2. Completed planned meals that have been eaten
-    const existingLogIds = new Set(directLogs.map((l) => l.id));
-    const extraCompletedMeals: LoggedMealRecord[] = [];
-
-    (meals || []).forEach((pm) => {
-      if (!pm.isCompleted) return;
-      if (currentUser && pm.userId && pm.userId !== currentUser.id && pm.userId !== 'guest') return;
-
-      const mealDate = pm.consumedDate || (pm.day ? getDateForDayOfWeekInCurrentWeek(pm.day) : null);
-      if (!mealDate || mealDate < startDateStr || mealDate > endDateStr) return;
-      if (existingLogIds.has(pm.id) || existingLogIds.has(`meal-log-${pm.id}`)) return;
-
-      existingLogIds.add(pm.id);
-      extraCompletedMeals.push({
-        id: pm.id,
-        userId: pm.userId || currentUser?.id,
-        date: mealDate,
-        time: pm.consumedTime || '12:00 PM',
-        mealType: (pm.category === 'Mid-Morning Snack' || pm.category === 'Evening Snack') ? 'Snack' : (pm.category as any),
-        foodNames: [pm.name],
-        items: [
-          {
-            foodId: pm.foodId || pm.id,
-            name: pm.name,
-            quantity: 100 * (pm.servings || 1),
-            unit: 'g',
-            portionSize: 'medium',
-            defaultServingGrams: 100
-          }
-        ],
-        nutrients: {
-          calories: pm.calories,
-          protein: pm.protein,
-          carbohydrates: (pm as any).carbohydrates || Math.round((pm.calories * 0.55) / 4),
-          fat: (pm as any).fat || Math.round((pm.calories * 0.25) / 9),
-          fiber: (pm as any).fiber || Math.round(pm.protein * 0.4),
-          iron: pm.iron,
-          calcium: pm.calcium,
-          folate: pm.folate
-        } as any,
-        nutritionScore: 88,
-        source: 'MealPlanner',
-        timestamp: pm.consumedAt || new Date().toISOString()
-      });
-    });
-
-    return [...directLogs, ...extraCompletedMeals];
-  }, [loggedMeals, meals, startDateStr, endDateStr, currentUser]);
+  }, [loggedMeals, startDateStr, endDateStr, currentUser]);
 
   // Filter User's actual recorded water entries in this period
   const periodWaterLogs = useMemo(() => {
@@ -246,7 +243,7 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
 
   // Compute days with actual data
   const daysWithMeals = useMemo(() => {
-    return new Set(periodMeals.map((m) => m.date));
+    return new Set(periodMeals.map((m) => (m as any).local_date || (m.timestamp ? getLocalDateStr(m.timestamp) : m.date)));
   }, [periodMeals]);
 
   const daysWithWater = useMemo(() => {
@@ -444,7 +441,9 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
   // Structured daily report metrics for interactive charts
   const reportsDaysData = useMemo(() => {
     return periodDaysList.map((dayStr) => {
-      const dayMeals = periodMeals.filter((m) => m.date === dayStr);
+      const dayMeals = periodMeals.filter(
+        (m) => ((m as any).local_date || (m.timestamp ? getLocalDateStr(m.timestamp) : m.date)) === dayStr
+      );
       const dayCal = dayMeals.reduce((acc, m) => acc + (m.nutrients.calories || 0), 0);
       const dayProt = dayMeals.reduce((acc, m) => acc + (m.nutrients.protein || 0), 0);
       const dayCarbs = dayMeals.reduce((acc, m) => acc + (m.nutrients.carbohydrates || (m.nutrients as any).carbs || 0), 0);
@@ -477,6 +476,150 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
   ]
     .filter(Boolean)
     .join(', ');
+
+  const buildPdfReportPayload = (): WeeklyReportPdfInput => {
+    const stageSummary = stage.isPregnancyEnded
+      ? stage.pregnancyStatus === 'delivered'
+        ? t('stage.delivered_badge', 'Delivery Recorded')
+        : t('stage.ended_badge', 'Tracking Ended')
+      : stage.needsDateInput
+      ? t('stage.missing_badge', 'Enter LMP / Due Date')
+      : `${t('common.week', 'Week')} ${stage.week} (${stage.trimester})`;
+
+    return {
+      language: currentLanguageCode,
+      reportTitle: t('pdf.reportTitle', 'Nutrition & Activity Report'),
+      periodLabel,
+      startDateStr,
+      endDateStr,
+      motherName: userProfile.name || '—',
+      stageSummary,
+      dietPreference: userProfile.dietPreference || '—',
+      location: locationString || userProfile.state || '—',
+      totalDaysInPeriod,
+      recordedDaysCount,
+      totalMealsCount: periodMeals.length,
+      nutritionStats,
+      rdaTargets: {
+        calories: trimesterRdaTargets.calories,
+        protein: trimesterRdaTargets.protein,
+        iron: trimesterRdaTargets.iron,
+        calcium: trimesterRdaTargets.calcium,
+        folate: trimesterRdaTargets.folate,
+        waterMl: trimesterRdaTargets.waterMl || 2500,
+      },
+      waterStats: waterStats ? { avgL: waterStats.avgL, recordedDays: waterStats.recordedDays } : null,
+      dailyRows: reportsDaysData,
+      weightRecords: periodWeightRecords.map((w) => ({
+        date: w.date,
+        weightKg: w.weightKg,
+        notes: (w as any).notes,
+      })),
+      topFoods: topFoodsList,
+      labels: {
+        generatedOn: t('pdf.generatedOn', 'Generated'),
+        mother: t('reports.mother', 'Mother'),
+        stage: t('reports.stage', 'Pregnancy Stage'),
+        diet: t('reports.dietPreference', 'Diet Preference'),
+        location: t('reports.location', 'Location'),
+        coverage: t('pdf.coverage', 'Data Coverage'),
+        daysTracked: t('pdf.daysTracked', 'days tracked'),
+        noDataTitle: t('pdf.noDataTitle', 'No data for this period'),
+        noDataBody: t(
+          'pdf.noDataBody',
+          'No meals or weights have been logged for this period.'
+        ),
+        summaryTitle: t('pdf.summaryTitle', 'Period Summary (Real Logs Only)'),
+        mealsLogged: t('reports.mealsLogged', 'Meals Logged'),
+        avgCalories: t('reports.dailyCalories', 'Avg Calories'),
+        avgProtein: t('reports.dailyProtein', 'Avg Protein'),
+        avgWater: t('reports.dailyWater', 'Avg Water'),
+        weightEntries: t('reports.weightEntries', 'Latest Weight'),
+        nutrientsTitle: t('reports.nutrientIntake', 'Average Daily Nutrient Intake'),
+        nutrient: t('pdf.nutrient', 'Nutrient'),
+        avgDaily: t('pdf.avgDaily', 'Avg / Active Day'),
+        target: t('pdf.target', 'ICMR Target'),
+        dailyTitle: t('reports.dailyTrends', 'Daily Breakdown'),
+        date: t('pdf.date', 'Date'),
+        meals: t('pdf.meals', 'Meals'),
+        kcal: t('unit.kcal', 'kcal'),
+        protein: t('protein', 'Protein'),
+        carbs: t('carbs', 'Carbs'),
+        fat: t('fats', 'Fat'),
+        water: t('pdf.water', 'Water'),
+        topFoodsTitle: t('reports.topFoods', 'Most Frequently Consumed Foods'),
+        weightsTitle: t('reports.weightActivity', 'Weight Entries'),
+        disclaimer: t('footer.disclaimer', 'This app gives general guidance and does not replace your doctor.'),
+        sources: t('pdf.sources', 'Reference sources: IFCT 2017, ICMR-NIN 2020/2024'),
+        noLogsMark: '—',
+        nutrientCalories: t('pdf.nutrientCalories', 'Calories (kcal)'),
+        nutrientProtein: t('pdf.nutrientProtein', 'Protein (g)'),
+        nutrientCarbs: t('pdf.nutrientCarbs', 'Carbohydrates (g)'),
+        nutrientFat: t('pdf.nutrientFat', 'Fat (g)'),
+        nutrientFibre: t('pdf.nutrientFibre', 'Dietary Fibre (g)'),
+        nutrientIron: t('pdf.nutrientIron', 'Iron (mg)'),
+        nutrientCalcium: t('pdf.nutrientCalcium', 'Calcium (mg)'),
+        nutrientFolate: t('pdf.nutrientFolate', 'Folate (mcg)'),
+      },
+    };
+  };
+
+  const preparePdf = async () => {
+    setIsGeneratingPdf(true);
+    setPdfNotice(null);
+    try {
+      const result = await generateWeeklyReportPdf(buildPdfReportPayload());
+      if (pdfOpenUrl) URL.revokeObjectURL(pdfOpenUrl);
+      const url = URL.createObjectURL(result.blob);
+      setPdfOpenUrl(url);
+      setPdfOpenFilename(result.filename);
+      return result;
+    } catch (err) {
+      setPdfNotice({
+        kind: 'error',
+        text: t('pdf.errorGenerating', 'Could not create PDF. Please try again.'),
+      });
+      return null;
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    const result = await preparePdf();
+    if (!result) return;
+    triggerPdfDownload(result.blob, result.filename);
+    setPdfNotice({
+      kind: 'ok',
+      text: result.embeddedKannadaFont
+        ? t('pdf.downloadedOk', 'PDF downloaded with Kannada font support.')
+        : currentLanguageCode === 'en'
+        ? t('pdf.downloadedFallback', 'PDF downloaded.')
+        : t('pdf.downloadedNoFont', 'PDF downloaded. Note: embedded font is currently bundled for Kannada and Latin scripts only.'),
+    });
+  };
+
+  const handleSharePdf = async () => {
+    const result = await preparePdf();
+    if (!result) return;
+    const outcome = await sharePdfFile(
+      result.blob,
+      result.filename,
+      t('pdf.reportTitle', 'PregNutri AI Nutrition Report'),
+      `${periodLabel} — ${userProfile.name || t('reports.mother', 'Mother')}`
+    );
+    if (outcome === 'shared') {
+      setPdfNotice({ kind: 'ok', text: t('pdf.sharedOk', 'Report shared successfully.') });
+    } else if (outcome === 'unsupported') {
+      triggerPdfDownload(result.blob, result.filename);
+      setPdfNotice({
+        kind: 'ok',
+        text: t('pdf.shareUnsupported', 'Direct sharing is unavailable in this browser — PDF downloaded instead.'),
+      });
+    } else if (outcome === 'error') {
+      setPdfNotice({ kind: 'error', text: t('pdf.shareFailed', 'Sharing failed. Use Download PDF instead.') });
+    }
+  };
 
   return (
     <div id="user-reports-page" className="space-y-6 animate-in fade-in duration-300 pb-12">
@@ -536,44 +679,120 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
           </div>
         </div>
 
-        {/* Action Buttons: Listen & Print */}
-        <div className="flex items-center space-x-2 shrink-0 print:hidden">
+        {/* Action Buttons: Listen (hidden in Kannada if no Kannada TTS voice exists), Download PDF, Share, Open in New Tab */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0 print:hidden">
+          {(currentLanguageCode !== 'kn' || hasKannadaVoice) && (
+            <button
+              type="button"
+              id="report-voice-button"
+              onClick={handleToggleVoice}
+              className={`flex items-center space-x-2 px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-xs cursor-pointer ${
+                isSpeaking
+                  ? 'bg-[#BA1A1A] text-white animate-pulse ring-2 ring-red-400'
+                  : 'bg-[#EFEFE9] text-[#223030] hover:bg-[#E8D9CD] border border-[#BBA58F]/40'
+              }`}
+              title={isSpeaking ? t('reports.stopListening', 'Stop Audio') : t('reports.listen', 'Listen to Report')}
+            >
+              {isSpeaking ? (
+                <>
+                  <VolumeX className="w-4 h-4 text-white" />
+                  <span>{t('reports.stopListening', 'Stop Audio')}</span>
+                </>
+              ) : (
+                <>
+                  <Volume2 className="w-4 h-4 text-[#523D35]" />
+                  <span>{t('reports.listen', 'Listen to Report')}</span>
+                </>
+              )}
+            </button>
+          )}
+
           <button
             type="button"
-            id="report-voice-button"
-            onClick={handleToggleVoice}
-            className={`flex items-center space-x-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-xs cursor-pointer ${
-              isSpeaking
-                ? 'bg-[#BA1A1A] text-white animate-pulse ring-2 ring-red-400'
-                : 'bg-[#EFEFE9] text-[#223030] hover:bg-[#E8D9CD] border border-[#BBA58F]/40'
-            }`}
-            title={isSpeaking ? 'Stop speech playback immediately' : 'Read summary aloud in selected language'}
+            id="report-download-pdf-button"
+            onClick={handleDownloadPdf}
+            disabled={isGeneratingPdf}
+            className="flex items-center space-x-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-[#223030] text-white hover:bg-[#223030]/90 disabled:opacity-60 transition-all shadow-xs cursor-pointer"
           >
-            {isSpeaking ? (
-              <>
-                <VolumeX className="w-4 h-4 text-white" />
-                <span>🔇 {t('reports.stopListening', 'Stop Audio')}</span>
-              </>
+            {isGeneratingPdf ? (
+              <Loader2 className="w-4 h-4 animate-spin text-[#E8D9CD]" />
             ) : (
-              <>
-                <Volume2 className="w-4 h-4 text-[#523D35]" />
-                <span>🔊 {t('reports.listen', 'Listen to Report')}</span>
-              </>
+              <Download className="w-4 h-4 text-[#E8D9CD]" />
             )}
+            <span>{t('pdf.download', 'Download PDF')}</span>
           </button>
+
+          <button
+            type="button"
+            id="report-share-pdf-button"
+            onClick={handleSharePdf}
+            disabled={isGeneratingPdf}
+            className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#EFEFE9] text-[#223030] hover:bg-[#E8D9CD] border border-[#BBA58F]/40 disabled:opacity-60 transition-all shadow-xs cursor-pointer"
+          >
+            <Share2 className="w-4 h-4 text-[#523D35]" />
+            <span>{t('pdf.share', 'Share')}</span>
+          </button>
+
+          {pdfOpenUrl ? (
+            <a
+              id="report-open-pdf-link"
+              href={pdfOpenUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              download={undefined}
+              className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#E8D9CD] text-[#223030] hover:bg-[#D8C5B4] border border-[#BBA58F]/50 transition-all shadow-xs"
+            >
+              <ExternalLink className="w-4 h-4 text-[#523D35]" />
+              <span>{t('pdf.openNewTab', 'Open in New Tab')}</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              id="report-prepare-open-button"
+              onClick={preparePdf}
+              disabled={isGeneratingPdf}
+              className="flex items-center space-x-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#EFEFE9] text-[#223030] hover:bg-[#E8D9CD] border border-[#BBA58F]/40 disabled:opacity-60 transition-all shadow-xs cursor-pointer"
+            >
+              <ExternalLink className="w-4 h-4 text-[#523D35]" />
+              <span>{t('pdf.openNewTab', 'Open in New Tab')}</span>
+            </button>
+          )}
 
           <button
             type="button"
             id="report-print-button"
             onClick={handlePrint}
-            className="flex items-center space-x-2 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-[#223030] text-white hover:bg-[#223030]/90 transition-all shadow-xs cursor-pointer"
-            title="Print or export as PDF"
+            className="flex items-center space-x-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold bg-white text-[#523D35] hover:bg-[#EFEFE9] border border-[#BBA58F]/40 transition-all cursor-pointer"
+            title={t('reports.print', 'Print')}
           >
-            <Printer className="w-4 h-4 text-[#E8D9CD]" />
-            <span>{t('reports.print', 'Print / Save Report')}</span>
+            <Printer className="w-4 h-4" />
           </button>
         </div>
       </div>
+
+      {pdfNotice && (
+        <div
+          role="status"
+          className={`rounded-xl px-4 py-2.5 text-xs font-semibold border flex items-center justify-between gap-3 print:hidden ${
+            pdfNotice.kind === 'error'
+              ? 'bg-rose-50 border-rose-300 text-rose-900'
+              : 'bg-emerald-50 border-emerald-300 text-emerald-900'
+          }`}
+        >
+          <span>{pdfNotice.text}</span>
+          {pdfOpenUrl && pdfNotice.kind === 'ok' && (
+            <a
+              href={pdfOpenUrl}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="underline font-bold shrink-0"
+              title={pdfOpenFilename}
+            >
+              {t('pdf.openNewTab', 'Open in New Tab')}
+            </a>
+          )}
+        </div>
+      )}
 
       {/* 2. Medical Disclaimer & Source Notice Banner */}
       <div className="bg-[#E8D9CD]/35 border border-[#BBA58F]/50 rounded-xl p-3.5 flex items-start gap-3 text-xs text-[#523D35]">
@@ -617,14 +836,14 @@ export const UserReportsView: React.FC<UserReportsViewProps> = ({ onNavigateTab 
           <div className="bg-[#EFEFE9]/60 p-3 rounded-xl border border-[#BBA58F]/20">
             <span className="text-[11px] text-[#959D90] uppercase font-bold tracking-wider block">{t('reports.dietPreference', 'Diet Preference')}</span>
             <span className="text-sm font-bold text-[#223030] block mt-0.5 capitalize">
-              {userProfile.dietPreference || t('common.veg', 'Vegetarian')}
+              {userProfile.dietPreference || '—'}
             </span>
           </div>
 
           <div className="bg-[#EFEFE9]/60 p-3 rounded-xl border border-[#BBA58F]/20">
             <span className="text-[11px] text-[#959D90] uppercase font-bold tracking-wider block">{t('reports.location', 'Profile Location')}</span>
-            <span className="text-xs font-semibold text-[#223030] block mt-0.5 truncate" title={locationString || 'Karnataka, India'}>
-              {locationString || 'Karnataka, India'}
+            <span className="text-xs font-semibold text-[#223030] block mt-0.5 truncate" title={locationString || '—'}>
+              {locationString || '—'}
             </span>
           </div>
         </div>

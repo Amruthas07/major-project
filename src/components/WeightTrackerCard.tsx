@@ -164,6 +164,26 @@ export const WeightTrackerCard: React.FC<{ compact?: boolean }> = ({ compact = f
     [preWeight, assessment.guideline, entries]
   );
 
+  const monthlySummary = useMemo(() => {
+    if (entries.length < 2) return null;
+    const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date) || a.week - b.week);
+    const latest = sorted[sorted.length - 1];
+    const cutoffMs = Date.parse(`${latest.date}T00:00:00Z`) - 31 * 86400000;
+    const inMonth = sorted.filter((e) => Date.parse(`${e.date}T00:00:00Z`) >= cutoffMs);
+    if (inMonth.length < 2) return null;
+    const first = inMonth[0];
+    const deltaKg = Number((latest.weightKg - first.weightKg).toFixed(1));
+    const recMin = Number((assessment.guideline.weeklyGainMinKg * 4).toFixed(1));
+    const recMax = Number((assessment.guideline.weeklyGainMaxKg * 4).toFixed(1));
+    return {
+      deltaKg,
+      recMin,
+      recMax,
+      fromDate: first.date,
+      toDate: latest.date
+    };
+  }, [entries, assessment.guideline.weeklyGainMinKg, assessment.guideline.weeklyGainMaxKg]);
+
   const toggleSymptom = (id: RedFlagSymptomId) => {
     setSelectedSymptoms((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
@@ -253,7 +273,9 @@ export const WeightTrackerCard: React.FC<{ compact?: boolean }> = ({ compact = f
             </h2>
             <p className="text-xs text-[#523D35]">
               {hasBaseline
-                ? `Pre-pregnancy BMI ${assessment.bmi} (${assessment.guideline.bmiLabel}) • Recommended total gain: ${assessment.guideline.totalGainMinKg}–${assessment.guideline.totalGainMaxKg} kg`
+                ? assessment.guideline.askYourDoctor
+                  ? `Pre-pregnancy BMI ${assessment.bmi} (${assessment.guideline.bmiLabel}) • ${t('weight.askYourDoctor', 'Ask your doctor')}`
+                  : `Pre-pregnancy BMI ${assessment.bmi} (${assessment.guideline.bmiLabel}) • Recommended total gain: ${assessment.guideline.totalGainMinKg}–${assessment.guideline.totalGainMaxKg} kg`
                 : t('weight.addBaselineHint', 'Add your pre-pregnancy weight and height in Profile for personalized gain bands.')}
             </p>
           </div>
@@ -339,7 +361,11 @@ export const WeightTrackerCard: React.FC<{ compact?: boolean }> = ({ compact = f
               {t('weight.expectedWeek', 'Expected')} (W{currentWeek})
             </span>
             <span className="text-lg font-black text-[#223030]">
-              {hasBaseline ? `${assessment.expectedForWeek.expectedMinKg}–${assessment.expectedForWeek.expectedMaxKg} kg` : '—'}
+              {hasBaseline
+                ? assessment.guideline.askYourDoctor
+                  ? t('weight.askYourDoctor', 'Ask your doctor')
+                  : `${assessment.expectedForWeek.expectedMinKg}–${assessment.expectedForWeek.expectedMaxKg} kg`
+                : '—'}
             </span>
           </div>
           <div className="bg-white rounded-2xl p-3.5 border border-[#959D90]/30">
@@ -347,9 +373,22 @@ export const WeightTrackerCard: React.FC<{ compact?: boolean }> = ({ compact = f
               {t('weight.weeklyTarget', 'Weekly target')}
             </span>
             <span className="text-lg font-black text-[#223030]">
-              {hasBaseline ? `${assessment.guideline.weeklyGainMinKg}–${assessment.guideline.weeklyGainMaxKg} kg` : '—'}
+              {hasBaseline
+                ? assessment.guideline.askYourDoctor
+                  ? t('weight.askYourDoctor', 'Ask your doctor')
+                  : `${assessment.guideline.weeklyGainMinKg}–${assessment.guideline.weeklyGainMaxKg} kg`
+                : '—'}
             </span>
           </div>
+        </div>
+      )}
+
+      {/* Monthly Summary from real logged entries only */}
+      {monthlySummary && (
+        <div className="p-3 rounded-2xl bg-[#FBF6EE] border border-[#BBA58F]/50 text-xs font-semibold text-[#223030]">
+          {assessment.guideline.askYourDoctor
+            ? `${t('weight.monthlyGainPrefix', 'This month you changed by')} ${monthlySummary.deltaKg >= 0 ? '+' : ''}${monthlySummary.deltaKg} kg. ${t('weight.recommendedPrefix', 'Recommended:')} ${t('weight.askYourDoctor', 'Ask your doctor')}.`
+            : `${t('weight.monthlyGainPrefix', 'This month you gained')} ${monthlySummary.deltaKg >= 0 ? '+' : ''}${monthlySummary.deltaKg} kg. ${t('weight.recommendedPrefix', 'Recommended:')} ${monthlySummary.recMin}–${monthlySummary.recMax} kg.`}
         </div>
       )}
 
@@ -478,7 +517,7 @@ export const WeightTrackerCard: React.FC<{ compact?: boolean }> = ({ compact = f
             </span>
           </div>
           <div className="h-56 w-full">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <ComposedChart data={chartSeries} margin={{ top: 8, right: 12, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E8D9CD" />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#523D35' }} />
@@ -491,16 +530,18 @@ export const WeightTrackerCard: React.FC<{ compact?: boolean }> = ({ compact = f
                     fontSize: '12px'
                   }}
                 />
-                <Area
-                  type="monotone"
-                  dataKey="recommendedBandRange"
-                  fill="#0D9488"
-                  fillOpacity={0.14}
-                  stroke="#0D9488"
-                  strokeOpacity={0.45}
-                  strokeWidth={1}
-                  name="Recommended range (kg)"
-                />
+                {!assessment.guideline.askYourDoctor && (
+                  <Area
+                    type="monotone"
+                    dataKey="recommendedBandRange"
+                    fill="#0D9488"
+                    fillOpacity={0.14}
+                    stroke="#0D9488"
+                    strokeOpacity={0.45}
+                    strokeWidth={1}
+                    name="Recommended range (kg)"
+                  />
+                )}
                 <Line
                   type="monotone"
                   dataKey="actualWeightKg"

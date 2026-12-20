@@ -24,6 +24,7 @@ import { voiceService } from '../services/voice_service';
 import { Maternal3DArt } from './Maternal3DArt';
 import { AiNutritionInsightsCard } from './charts';
 import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { evaluateChatSafetyGuardrail, GuardrailFlagType } from '../utils/ai_safety_guardrails';
 
 
 interface ChatMessage {
@@ -31,6 +32,7 @@ interface ChatMessage {
   sender: 'user' | 'assistant';
   text: string;
   timestamp: string;
+  flaggedType?: GuardrailFlagType;
 }
 
 export const AiAssistantChatbot: React.FC = () => {
@@ -289,6 +291,22 @@ export const AiAssistantChatbot: React.FC = () => {
 
     setMessages((prev) => [...prev, userMessage]);
     setInputText('');
+
+    // Client-side immediate safety guardrail (instant offline protection for danger signs, dosages, diagnosis)
+    const localGuardrail = evaluateChatSafetyGuardrail(textToSend, currentLanguageCode);
+    if (localGuardrail.flagged && localGuardrail.responseText) {
+      const safetyMessage: ChatMessage = {
+        id: `assistant-${Date.now()}`,
+        sender: 'assistant',
+        text: localGuardrail.responseText,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        flaggedType: localGuardrail.flagType
+      };
+      setMessages((prev) => [...prev, safetyMessage]);
+      if (isVoiceActive) speakResponse(safetyMessage.text, safetyMessage.id);
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -328,8 +346,9 @@ export const AiAssistantChatbot: React.FC = () => {
       const assistantMessage: ChatMessage = {
         id: `assistant-${Date.now()}`,
         sender: 'assistant',
-        text: data.text || 'I am currently prioritizing clinical accuracy. Please consult your healthcare provider.',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        text: data.text || t('ai.fallbackDoctor', 'Please consult your healthcare provider for personalized medical guidance.'),
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        flaggedType: data.flaggedType || 'none'
       };
 
       setMessages((prev) => [...prev, assistantMessage]);
@@ -395,31 +414,24 @@ export const AiAssistantChatbot: React.FC = () => {
 
   return (
     <>
-      {/* 1. Floating AI Assistant Action Button */}
+      {/* 1. Compact Floating AI Assistant Launcher (clear of card content via main pb-24) */}
       {!isOpen && (
         <button
           type="button"
+          id="floating-ai-button"
           onClick={() => {
             setIsOpen(true);
             setIsMinimized(false);
           }}
-          aria-label="Open AI Assistant"
-          className="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-40 flex items-center gap-2 sm:gap-2.5 px-3 py-2 sm:px-4 sm:py-3 bg-[#223030] text-[#EFEFE9] hover:bg-[#523D35] rounded-full shadow-2xl border-2 border-[#BBA58F] transition-all transform hover:scale-105 active:scale-95 group cursor-pointer"
+          aria-label={t('ai.assistant', 'Open AI Assistant')}
+          className="fixed bottom-4 right-4 z-40 flex items-center gap-2 px-3.5 py-2.5 bg-[#223030] text-[#EFEFE9] hover:bg-[#523D35] rounded-full shadow-lg border border-[#BBA58F]/80 transition-all hover:scale-[1.03] active:scale-95 group cursor-pointer"
         >
-          <div className="relative">
-            <div className="w-8 h-8 rounded-full bg-[#523D35] flex items-center justify-center border border-[#BBA58F]/50">
-              <Bot className="w-4 h-4 text-[#BBA58F] group-hover:rotate-12 transition-transform" />
-            </div>
-            <span className="absolute -top-1 -right-1 w-3 h-3 bg-emerald-500 rounded-full border-2 border-[#223030] animate-pulse" />
-          </div>
-          <div className="text-left pr-1">
-            <span className="text-xs font-black tracking-wide block text-[#EFEFE9]">
-              🤖 {t('ai.assistant', 'AI Assistant')}
-            </span>
-            <span className="text-[9px] text-[#BBA58F] font-semibold block">
-              {trimester} • {localizedState}
-            </span>
-          </div>
+          <span className="w-7 h-7 rounded-full bg-[#523D35] flex items-center justify-center border border-[#BBA58F]/50 shrink-0">
+            <Bot className="w-3.5 h-3.5 text-[#BBA58F]" />
+          </span>
+          <span className="text-xs font-extrabold tracking-wide text-[#EFEFE9] hidden sm:inline">
+            {t('ai.assistant', 'AI Helper')}
+          </span>
         </button>
       )}
 
@@ -582,10 +594,25 @@ export const AiAssistantChatbot: React.FC = () => {
                         className={`rounded-2xl p-3 text-xs leading-relaxed shadow-2xs ${
                           isUser
                             ? 'bg-[#223030] text-[#EFEFE9] rounded-tr-xs'
+                            : msg.flaggedType === 'emergency'
+                            ? 'bg-rose-50 border border-rose-300 text-rose-950 rounded-tl-xs'
                             : 'bg-[#E8D9CD] border border-[#959D90]/40 text-[#223030] rounded-tl-xs'
                         }`}
                       >
                         <p className="whitespace-pre-line">{msg.text}</p>
+                        {!isUser && msg.flaggedType === 'emergency' && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setIsOpen(false);
+                              setIsSosModalOpen(true);
+                            }}
+                            className="mt-2 px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <ShieldAlert className="w-3.5 h-3.5" />
+                            <span>{t('sos.openEmergency', 'Open Emergency SOS (108 / 112)')}</span>
+                          </button>
+                        )}
 
                         <div className="flex items-center justify-between mt-1.5 pt-1 border-t border-[#959D90]/20 text-[9px] font-medium text-[#523D35]">
                           <span>{msg.timestamp}</span>

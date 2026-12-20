@@ -163,13 +163,13 @@ export const StageAlertBanner: React.FC<StageAlertBannerProps> = ({
                     }`}
                   >
                     • {stage.gestationalAgeShort} ({stage.overdueDays}{' '}
-                    {stage.overdueDays === 1 ? 'day' : 'days'} {t('stage.past_due', 'past due date')})
+                    {stage.overdueDays === 1 ? t('common.daySingular', 'day') : t('common.dayPlural', 'days')} {t('stage.past_due', 'past due date')})
                   </span>
                 </div>
                 <h3 className="text-sm sm:text-base font-bold text-[#223030] mt-1">
                   {stage.isUrgentPostTerm
                     ? t('stage.post_term_urgent_title', 'Please contact your doctor/hospital today for a check-up.')
-                    : `${stage.overdueDays} ${stage.overdueDays === 1 ? 'day' : 'days'} past due date – stay in touch with your doctor.`}
+                    : `${stage.overdueDays} ${stage.overdueDays === 1 ? t('common.daySingular', 'day') : t('common.dayPlural', 'days')} ${t('stage.past_due', 'past due date')} – ${t('stage.pastDueStayInTouch', 'stay in touch with your doctor.')}`}
                 </h3>
                 <p className="text-xs text-[#523D35] mt-1">
                   {stage.isUrgentPostTerm

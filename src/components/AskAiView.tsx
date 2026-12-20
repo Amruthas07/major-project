@@ -20,6 +20,7 @@ import { Maternal3DArt } from './Maternal3DArt';
 import { useAppContext } from '../context/AppContext';
 import { AiNutritionInsightsCard } from './charts';
 import { usePregnancyStage } from '../hooks/usePregnancyStage';
+import { evaluateChatSafetyGuardrail } from '../utils/ai_safety_guardrails';
 
 
 interface AskAiViewProps {
@@ -182,10 +183,10 @@ export const AskAiView: React.FC<AskAiViewProps> = ({ profile, globalLocation })
     if (q.includes('saffron') || q.includes('kesar')) {
       return `🌿 **Pure Saffron (Kesar) Safety in Pregnancy:**
 
-• **Safe Period:** Safe **only after the 5th month (20+ weeks)** in small culinary amounts.
-• **Recommended Dosage:** 1 to 2 fine strands infused in a cup of warm milk before bedtime.
-• **Benefits:** Safranal and crocin antioxidants help relax pelvic muscles, improve mood, and aid restful maternal sleep.
-• **Warning:** Strict warning against consuming large medicinal doses (more than 5-10 strands) or consuming in the 1st trimester, as excess saffron stimulates uterine tone.`;
+• **General Culinary Guidance:** Commonly used only in tiny culinary amounts (for flavour/aroma in warm milk) later in pregnancy.
+• **Safety Note:** Avoid medicinal or concentrated amounts. Confirm with your obstetrician whether saffron is suitable for your pregnancy, especially in the 1st trimester.
+
+*(General guidance only — does not replace your doctor.)*`;
     }
 
     if (q.includes('iron') || q.includes('hemoglobin') || q.includes('anemia')) {
@@ -230,7 +231,7 @@ Folate (Vitamin B9) is vital for neural tube defect prevention and red blood cel
         return `📋 **Maternal Healthcare & Welfare Schemes for Karnataka Mothers:**
 
 1. **Mathru Poorna Yojana (Karnataka State):**
-   • Provides one full hot cooked nutritious meal daily at local Anganwadi centres (Rice, Dal/Sambar, Green Vegetables, 200ml Milk, Boiled Egg/Sprouted Gram, and IFA tablets).
+   • Provides one full hot cooked nutritious meal daily at local Anganwadi centres (Rice, Dal/Sambar, Green Vegetables, 200ml Milk, Boiled Egg/Sprouted Gram; ask your healthcare worker about prescribed supplements).
 
 2. **Gruha Lakshmi Scheme (Karnataka State):**
    • Direct monthly financial benefit transfer of **₹2,000/month** into the Aadhaar-seeded bank account of the woman head of the family.
@@ -294,6 +295,23 @@ Would you like specific recipe ideas or food safety checks for any particular di
 
     setMessages((prev) => [...prev, userMessage]);
     setInputText('');
+
+    // Client-side safety guardrail check BEFORE calling backend (works offline too)
+    const guardrail = evaluateChatSafetyGuardrail(query, currentLanguageCode);
+    if (guardrail.flagged && guardrail.responseText) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `ai-guard-${Date.now()}`,
+          sender: 'assistant',
+          text: guardrail.responseText,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          flaggedType: guardrail.flagType,
+        } as ChatMessage & { flaggedType?: string },
+      ]);
+      return;
+    }
+
     setIsLoading(true);
 
     try {
@@ -333,11 +351,12 @@ Would you like specific recipe ideas or food safety checks for any particular di
       if (response.ok) {
         const data = await response.json();
         if (data.text) {
-          const aiMessage: ChatMessage = {
+          const aiMessage: ChatMessage & { flaggedType?: string } = {
             id: `ai-${Date.now()}`,
             sender: 'assistant',
             text: data.text,
-            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            flaggedType: data.flaggedType || 'none',
           };
           setMessages((prev) => [...prev, aiMessage]);
           setIsLoading(false);
@@ -436,6 +455,8 @@ Would you like specific recipe ideas or food safety checks for any particular di
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#EFEFE9]">
           {messages.map((msg) => {
             const isUser = msg.sender === 'user';
+            const flaggedType = (msg as ChatMessage & { flaggedType?: string }).flaggedType;
+            const isEmergency = !isUser && flaggedType === 'emergency';
             return (
               <div
                 key={msg.id}
@@ -448,10 +469,12 @@ Would you like specific recipe ideas or food safety checks for any particular di
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shrink-0 ${
                     isUser
                       ? 'bg-[#223030] text-[#EFEFE9] shadow-2xs'
+                      : isEmergency
+                      ? 'bg-rose-700 text-white shadow-2xs'
                       : 'bg-[#523D35] text-[#E8D9CD] shadow-2xs'
                   }`}
                 >
-                  {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4 text-[#BBA58F]" />}
+                  {isUser ? <User className="w-4 h-4" /> : isEmergency ? <AlertTriangle className="w-4 h-4" /> : <Bot className="w-4 h-4 text-[#BBA58F]" />}
                 </div>
 
                 {/* Message Bubble */}
@@ -459,10 +482,21 @@ Would you like specific recipe ideas or food safety checks for any particular di
                   className={`rounded-2xl px-4 py-3 text-xs sm:text-sm leading-relaxed ${
                     isUser
                       ? 'bg-[#223030] text-[#EFEFE9] rounded-tr-xs'
+                      : isEmergency
+                      ? 'bg-rose-50 border-2 border-rose-300 text-rose-950 rounded-tl-xs shadow-2xs'
                       : 'bg-[#E8D9CD] border border-[#959D90]/40 text-[#223030] rounded-tl-xs shadow-2xs'
                   }`}
                 >
                   <div className="whitespace-pre-line">{msg.text}</div>
+                  {isEmergency && (
+                    <a
+                      href="tel:108"
+                      className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold transition"
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5" />
+                      <span>{t('ai.callEmergency', 'Emergency: Call 108 / 112')}</span>
+                    </a>
+                  )}
                   <div className="flex items-center justify-between mt-2 pt-1 border-t border-[#959D90]/20 text-[10px]">
                     <span className={isUser ? 'text-[#959D90]' : 'text-[#523D35]'}>
                       {msg.timestamp}

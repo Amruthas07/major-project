@@ -12,10 +12,10 @@
 import { LoggedMealRecord } from '../types';
 import { getLocalDateStr, DEFAULT_TIMEZONE } from './timezone_date';
 
-export interface MigratedMealRecord extends LoggedMealRecord {
+export interface MigratedMealRecord extends Omit<LoggedMealRecord, 'source'> {
   local_date?: string;
   timezone?: string;
-  source?: string;
+  source?: LoggedMealRecord['source'] | string;
   hiddenFromHistory?: boolean;
   migratedAt?: string;
   editedAt?: string;

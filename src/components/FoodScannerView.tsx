@@ -971,7 +971,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                     />
                     <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-xs text-white text-xs px-3 py-1.5 rounded-full font-medium flex items-center gap-1.5">
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Image Ready</span>
+                      <span>{t('scanner.imageReady', 'Image Ready')}</span>
                     </div>
                   </>
                 ) : (
@@ -980,8 +980,8 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                       <Camera className="w-8 h-8 text-emerald-400" />
                     </div>
                     <div>
-                      <p className="text-sm font-semibold text-slate-200">Point your camera at your plate or thali</p>
-                      <p className="text-xs text-slate-400 mt-1">Supports Indian dishes, millets, rotis, curries, snacks, fruits &amp; drinks</p>
+                      <p className="text-sm font-semibold text-slate-200">{t('scanner.pointCamera', 'Point your camera at your plate or thali')}</p>
+                      <p className="text-xs text-slate-400 mt-1">{t('scanner.supportsDishes', 'Supports Indian dishes, millets, rotis, curries, snacks, fruits & drinks')}</p>
                     </div>
                   </div>
                 )}
@@ -995,7 +995,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                   className="py-4 px-6 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold shadow-md shadow-emerald-200 flex items-center justify-center gap-3 transition text-sm"
                 >
                   <Camera className="w-5 h-5" />
-                  <span>📷 Take Food Photo</span>
+                  <span>📷 {t('scanner.takePhoto', 'Take Food Photo')}</span>
                 </button>
 
                 <button
@@ -1004,7 +1004,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                   className="py-4 px-6 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-2xl font-bold border border-slate-200 flex items-center justify-center gap-3 transition text-sm"
                 >
                   <Upload className="w-5 h-5 text-slate-500" />
-                  <span>🖼️ Upload From Gallery</span>
+                  <span>🖼️ {t('scanner.uploadGallery', 'Upload From Gallery')}</span>
                 </button>
 
                 <input 
@@ -1025,7 +1025,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                     className="w-full py-4 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-2xl shadow-lg flex items-center justify-center gap-2 text-base transition"
                   >
                     <Sparkles className="w-5 h-5 text-emerald-400" />
-                    <span>Analyze Food</span>
+                    <span>{t('scanner.analyzeFood', 'Analyze Food')}</span>
                   </button>
 
                   <div className="flex justify-center gap-4 text-xs font-semibold">
@@ -1034,7 +1034,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                       onClick={startCamera}
                       className="text-emerald-700 hover:underline flex items-center gap-1"
                     >
-                      <RefreshCw className="w-3.5 h-3.5" /> Retake Photo
+                      <RefreshCw className="w-3.5 h-3.5" /> {t('scanner.retakePhoto', 'Retake Photo')}
                     </button>
                     <span className="text-slate-300">•</span>
                     <button
@@ -1042,7 +1042,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                       onClick={() => fileInputRef.current?.click()}
                       className="text-slate-600 hover:underline flex items-center gap-1"
                     >
-                      <Upload className="w-3.5 h-3.5" /> Choose Another Image
+                      <Upload className="w-3.5 h-3.5" /> {t('scanner.chooseAnother', 'Choose Another Image')}
                     </button>
                   </div>
                 </div>
@@ -1056,7 +1056,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                   className="text-xs font-bold text-slate-600 hover:text-emerald-700 flex items-center justify-center gap-1.5 mx-auto transition"
                 >
                   <Search className="w-4 h-4 text-slate-400" />
-                  <span>Enter Food Manually / Search Database</span>
+                  <span>{t('scanner.enterManuallyLink', 'Enter Food Manually / Search Database')}</span>
                 </button>
               </div>
             </div>
@@ -1074,9 +1074,9 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                 </div>
               </div>
               <div className="space-y-2">
-                <h3 className="text-lg font-bold text-slate-900">Recognizing Food with AI...</h3>
+                <h3 className="text-lg font-bold text-slate-900">{t('scanner.recognizingFood', 'Recognizing Food with AI...')}</h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Scanning plate dishes and mapping ingredients against authoritative ICMR-NIN Indian Food Composition Tables.
+                  {t('scanner.recognizingDesc', 'Scanning plate dishes and mapping ingredients against authoritative ICMR-NIN Indian Food Composition Tables.')}
                 </p>
               </div>
             </div>
@@ -1469,8 +1469,8 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                 <div className="flex items-center gap-2.5">
                   <Clock className="w-4 h-4 text-[#523D35]" />
                   <div>
-                    <span className="text-xs font-bold text-[#223030] block">Assigned Daily Meal Category</span>
-                    <span className="text-[11px] text-[#523D35]">Automatically matched to your schedule. Change if needed:</span>
+                    <span className="text-xs font-bold text-[#223030] block">{t('scanner.assignedMealCategory', 'Assigned Daily Meal Category')}</span>
+                    <span className="text-[11px] text-[#523D35]">{t('scanner.autoMatchedSchedule', 'Automatically matched to your schedule. Change if needed:')}</span>
                   </div>
                 </div>
                 <select
@@ -1478,12 +1478,12 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                   onChange={(e: any) => setSelectedMealType(e.target.value)}
                   className="px-3.5 py-2 rounded-xl bg-[#FAF8F5] border border-[#BBA58F]/50 text-xs font-bold text-[#223030] focus:ring-2 focus:ring-[#523D35] cursor-pointer"
                 >
-                  <option value="Breakfast">Breakfast (Morning)</option>
-                  <option value="Morning Snack">Mid-Morning Snack</option>
-                  <option value="Lunch">Lunch (Afternoon)</option>
-                  <option value="Evening Snack">Evening Snack</option>
-                  <option value="Dinner">Dinner (Night)</option>
-                  <option value="Snacks">Other Snack</option>
+                  <option value="Breakfast">{t('calendar.breakfast', 'Breakfast')}</option>
+                  <option value="Morning Snack">{t('calendar.morningSnack', 'Mid-Morning Snack')}</option>
+                  <option value="Lunch">{t('calendar.lunch', 'Lunch')}</option>
+                  <option value="Evening Snack">{t('calendar.eveningSnack', 'Evening Snack')}</option>
+                  <option value="Dinner">{t('calendar.dinner', 'Dinner')}</option>
+                  <option value="Snacks">{t('scanner.otherSnack', 'Other Snack')}</option>
                 </select>
               </div>
 
@@ -1508,15 +1508,15 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
             <div className="space-y-6 max-w-2xl mx-auto">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900">Enter Food Manually</h3>
-                  <p className="text-xs text-slate-500">Search from authoritative Indian food composition database.</p>
+                  <h3 className="text-base font-bold text-slate-900">{t('scanner.enterManuallyTitle', 'Enter Food Manually')}</h3>
+                  <p className="text-xs text-slate-500">{t('scanner.enterManuallyDesc', 'Search from authoritative Indian food composition database.')}</p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setStep('capture')}
                   className="text-xs text-slate-500 hover:text-slate-800 font-semibold"
                 >
-                  Cancel
+                  {t('action.cancel', 'Cancel')}
                 </button>
               </div>
 
@@ -1632,31 +1632,33 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                   <Receipt className="w-8 h-8" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900">Upload Grocery Bill / Supermarket Receipt</h3>
+                  <h3 className="text-sm font-bold text-slate-900">{t('scanner.uploadReceiptTitle', 'Upload Grocery Bill / Supermarket Receipt')}</h3>
                   <p className="text-xs text-slate-500 mt-1 max-w-sm">
-                    Supports supermarket slips (D-Mart, Reliance Fresh, More, Nature's Basket), local kirana bills, and instant grocery delivery invoices.
+                    {t('scanner.uploadReceiptDesc', "Supports supermarket slips (D-Mart, Reliance Fresh, More, Nature's Basket), local kirana bills, and instant grocery delivery invoices.")}
                   </p>
                 </div>
                 <button
                   type="button"
                   className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs shadow-md transition flex items-center gap-2"
                 >
-                  <Upload className="w-4 h-4" /> Select Bill Image
+                  <Upload className="w-4 h-4" /> {t('scanner.selectBillImage', 'Select Bill Image')}
                 </button>
               </div>
 
-              {/* Sample Quick Demo Receipt */}
-              <div className="pt-2">
-                <p className="text-xs font-semibold text-slate-400 mb-3">Or try an instant sample Indian grocery basket:</p>
-                <button
-                  type="button"
-                  onClick={() => analyzeReceiptImage('sample_data')}
-                  className="px-4 py-2 bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 rounded-xl text-xs font-semibold transition border border-slate-200 flex items-center gap-2 mx-auto"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
-                  <span>Analyze Sample Indian Pregnancy Grocery Basket (Ragi, Dal, Palak, Curd, Bananas)</span>
-                </button>
-              </div>
+              {/* Sample Quick Demo Receipt hidden so fake data never enters real user records */}
+              {false && (
+                <div className="pt-2">
+                  <p className="text-xs font-semibold text-slate-400 mb-3">Or try an instant sample Indian grocery basket:</p>
+                  <button
+                    type="button"
+                    onClick={() => analyzeReceiptImage('sample_data')}
+                    className="px-4 py-2 bg-slate-100 hover:bg-emerald-100 text-slate-700 hover:text-emerald-800 rounded-xl text-xs font-semibold transition border border-slate-200 flex items-center gap-2 mx-auto"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+                    <span>Analyze Sample Indian Pregnancy Grocery Basket (Ragi, Dal, Palak, Curd, Bananas)</span>
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -1667,9 +1669,9 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                 <div className="w-16 h-16 rounded-full border-4 border-emerald-200 border-t-emerald-600 animate-spin" />
                 <Receipt className="w-6 h-6 text-emerald-600 absolute inset-0 m-auto" />
               </div>
-              <h3 className="text-base font-bold text-slate-900">Analyzing Grocery Receipt...</h3>
+              <h3 className="text-base font-bold text-slate-900">{t('scanner.analyzingReceipt', 'Analyzing Grocery Receipt...')}</h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Extracting item names, filtering out non-food items, computing maternal nutrient densities, and mapping recipes to ICMR-NIN recommendations.
+                {t('scanner.analyzingReceiptDesc', 'Extracting item names, filtering out non-food items, computing maternal nutrient densities, and mapping recipes to ICMR-NIN recommendations.')}
               </p>
             </div>
           )}
@@ -1681,14 +1683,14 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
               <div className="bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200/80 rounded-2xl p-5 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">Receipt Insights</span>
+                    <span className="text-xs font-bold text-emerald-800 uppercase tracking-wider">{t('scanner.receiptInsights', 'Receipt Insights')}</span>
                     <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-                      <span>🏪 {receiptData.storeName || 'Supermarket Grocery Bill'}</span>
+                      <span>🏪 {receiptData.storeName || t('scanner.supermarketBill', 'Supermarket Grocery Bill')}</span>
                       <span className="text-xs font-semibold text-slate-500">• {receiptData.receiptDate}</span>
                     </h3>
                   </div>
                   <span className="inline-flex items-center px-3 py-1 rounded-full bg-emerald-600 text-white text-xs font-bold">
-                    {receiptData.extractedFoods?.length || 0} Foods Recognized
+                    {receiptData.extractedFoods?.length || 0} {t('scanner.foodsRecognized', 'Foods Recognized')}
                   </span>
                 </div>
                 <p className="text-xs text-slate-700 leading-relaxed font-medium">
@@ -1698,7 +1700,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
                   <div className="p-3 bg-white/80 rounded-xl border border-emerald-200 text-xs text-emerald-900 flex items-start gap-2">
                     <Sparkles className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                     <div>
-                      <span className="font-bold">Maternal Doctor Tip: </span>
+                      <span className="font-bold">{t('scanner.maternalTipLabel', 'Maternal Doctor Tip:')} </span>
                       <span>{receiptData.missingNutritionTip}</span>
                     </div>
                   </div>
@@ -1709,7 +1711,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
               <div className="space-y-3">
                 <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
                   <ShoppingBag className="w-4 h-4 text-emerald-600" />
-                  <span>Purchased Foods &amp; Maternal Health Benefits</span>
+                  <span>{t('scanner.purchasedFoodsTitle', 'Purchased Foods & Maternal Health Benefits')}</span>
                 </h4>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                   {receiptData.extractedFoods?.map((food: any, idx: number) => (
@@ -1838,41 +1840,41 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
             <div>
               <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
                 <span>📊</span>
-                <span>7-Day Nutrition Summary</span>
+                <span>{t('nutritionSummary', '7-Day Nutrition Summary')}</span>
               </h2>
-              <p className="text-xs text-slate-500 mt-1">Average daily intake across logged meals compared against ICMR-NIN 2020 Maternal RDA.</p>
+              <p className="text-xs text-slate-500 mt-1">{t('scanner.weeklyAvgDesc', 'Average daily intake across logged meals compared against ICMR-NIN 2020 Maternal RDA.')}</p>
             </div>
 
             {/* Averages Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-3.5">
               <div className="p-4 bg-amber-50 border border-amber-200 rounded-2xl text-center">
-                <p className="text-[10px] uppercase font-bold text-amber-700">Avg Calories</p>
+                <p className="text-[10px] uppercase font-bold text-amber-700">{t('scanner.avgCalories', 'Avg Calories')}</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{avgCalories}</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Target: {targets.targets.calories.target} kcal</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">{t('common.target', 'Target')}: {targets.targets.calories.target} kcal</p>
               </div>
 
               <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-2xl text-center">
-                <p className="text-[10px] uppercase font-bold text-indigo-700">Avg Protein</p>
+                <p className="text-[10px] uppercase font-bold text-indigo-700">{t('scanner.avgProtein', 'Avg Protein')}</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{avgProtein}g</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Target: {targets.targets.protein.target}g</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">{t('common.target', 'Target')}: {targets.targets.protein.target}g</p>
               </div>
 
               <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-2xl text-center">
-                <p className="text-[10px] uppercase font-bold text-emerald-700">Avg Fibre</p>
+                <p className="text-[10px] uppercase font-bold text-emerald-700">{t('scanner.avgFibre', 'Avg Fibre')}</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{avgFiber}g</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Target: {targets.targets.fiber.target}g</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">{t('common.target', 'Target')}: {targets.targets.fiber.target}g</p>
               </div>
 
               <div className="p-4 bg-rose-50 border border-rose-200 rounded-2xl text-center">
-                <p className="text-[10px] uppercase font-bold text-rose-700">Avg Iron</p>
+                <p className="text-[10px] uppercase font-bold text-rose-700">{t('scanner.avgIron', 'Avg Iron')}</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{avgIron}mg</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Target: {targets.targets.iron.target}mg</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">{t('common.target', 'Target')}: {targets.targets.iron.target}mg</p>
               </div>
 
               <div className="p-4 bg-cyan-50 border border-cyan-200 rounded-2xl text-center col-span-2 sm:col-span-1">
-                <p className="text-[10px] uppercase font-bold text-cyan-700">Avg Calcium</p>
+                <p className="text-[10px] uppercase font-bold text-cyan-700">{t('scanner.avgCalcium', 'Avg Calcium')}</p>
                 <p className="text-2xl font-black text-slate-900 mt-1">{avgCalcium}mg</p>
-                <p className="text-[10px] text-slate-500 mt-0.5">Target: {targets.targets.calcium.target}mg</p>
+                <p className="text-[10px] text-slate-500 mt-0.5">{t('common.target', 'Target')}: {targets.targets.calcium.target}mg</p>
               </div>
             </div>
 
@@ -1881,20 +1883,20 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
               <div className="p-5 bg-emerald-50/70 border border-emerald-200 rounded-2xl space-y-2">
                 <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>Best Nutrition Day</span>
+                  <span>{t('scanner.bestDay', 'Best Nutrition Day')}</span>
                 </div>
                 <p className="text-xs text-emerald-800 leading-relaxed font-medium">
-                  {distinctDays.length > 0 ? `${distinctDays[0]} — Consistently met your daily calcium &amp; fiber goals with traditional millets.` : 'Log your daily meals to see your highest scoring nutrition days.'}
+                  {distinctDays.length > 0 ? `${distinctDays[0]} — ${t('scanner.bestDayNote', 'Consistently met your daily calcium & fiber goals with traditional millets.')}` : t('scanner.bestDayEmpty', 'Log your daily meals to see your highest scoring nutrition days.')}
                 </p>
               </div>
 
               <div className="p-5 bg-amber-50/70 border border-amber-200 rounded-2xl space-y-2">
                 <div className="flex items-center gap-2 text-amber-900 font-bold text-xs">
                   <AlertTriangle className="w-4 h-4 text-amber-600" />
-                  <span>Areas Needing Attention</span>
+                  <span>{t('scanner.areasAttention', 'Areas Needing Attention')}</span>
                 </div>
                 <p className="text-xs text-amber-800 leading-relaxed font-medium">
-                  Your logged intake is slightly below the selected reference target for iron. Consider pairing spinach or dal with Vitamin C (fresh lemon juice) for enhanced absorption.
+                  {t('scanner.areasAttentionDesc', 'Your logged intake is slightly below the selected reference target for iron. Consider pairing spinach or dal with Vitamin C (fresh lemon juice) for enhanced absorption.')}
                 </p>
               </div>
             </div>
@@ -1933,7 +1935,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
 
             <div className="p-6 space-y-6 overflow-y-auto">
               <div>
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Foods in this Meal</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">{t('foodLog.foodsInMeal', 'Foods in this meal')}</h4>
                 <div className="space-y-1.5">
                   {selectedMealForDetail.items?.map((item, idx) => (
                     <div key={idx} className="p-2.5 bg-slate-50 rounded-xl flex items-center justify-between text-xs font-semibold text-slate-700">
@@ -1948,7 +1950,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
 
               {/* All 13 Vitamins & 11 Minerals */}
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Vitamins (13)</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">{t('nutrients.vitamins', 'Vitamins')} (13)</h4>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {[
                     { name: 'Vitamin A', val: selectedMealForDetail.nutrients?.vitaminA, unit: 'mcg' },
@@ -1972,7 +1974,7 @@ export const FoodScannerView: React.FC<FoodScannerViewProps> = ({
               </div>
 
               <div className="space-y-3">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">Minerals (11)</h4>
+                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">{t('nutrients.minerals', 'Minerals')} (11)</h4>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                   {[
                     { name: 'Calcium', val: selectedMealForDetail.nutrients?.calcium, unit: 'mg' },

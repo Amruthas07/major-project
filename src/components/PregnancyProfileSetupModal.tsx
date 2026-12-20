@@ -25,7 +25,7 @@ import {
   Info
 } from 'lucide-react';
 import { UserProfile, GlobalLocationState, PregnancyTrimester, IndianRegion } from '../types';
-import { GlobalLocationService } from '../services/global_location_service';
+import { GlobalLocationService, validateStateDistrictTaluk } from '../services/global_location_service';
 import { StateData, DistrictData, TalukData, VillageTownData } from '../data/india_geographic_hierarchy';
 import { useLanguage } from '../services/language_service';
 import { normalizeDietPreference } from '../utils/diet_preference';
@@ -62,11 +62,14 @@ const PREVIOUS_COMPLICATIONS_LIST = [
   'Miscarriage / Pregnancy loss',
   'Pre-eclampsia / High Blood Pressure',
   'Gestational Diabetes',
+  'Bleeding during pregnancy',
   'Preterm Birth (before 37 weeks)',
   'Low Birth Weight (< 2.5 kg)',
   'Hyperemesis Gravidarum (Severe Nausea)',
   'Postpartum Hemorrhage'
 ];
+
+const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 
 const MEDICAL_CONDITIONS_LIST = [
   { id: 'Gestational Diabetes', label: 'Gestational Diabetes / Pre-existing Diabetes' },
@@ -100,13 +103,14 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
   // 5-Step Wizard indicator
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4 | 5>(1);
 
-  // STEP 1: Basic Information & Physical Vitals
+  // STEP 1: Basic Information & Physical Vitals (NO default pre-fills)
   const [fullName, setFullName] = useState(initialName || initialProfile?.name || '');
-  const [age, setAge] = useState<number>(initialProfile?.age || 26);
+  const [age, setAge] = useState<string>(initialProfile?.age ? String(initialProfile.age) : '');
   const [mobileOrEmail, setMobileOrEmail] = useState(initialProfile?.mobileNumber || initialProfile?.email || initialEmailOrPhone || '');
-  const [heightCm, setHeightCm] = useState<number>(initialProfile?.heightCm || 160);
-  const [currentWeightKg, setCurrentWeightKg] = useState<number>(initialProfile?.currentWeightKg || 58.0);
-  const [prePregnancyWeightKg, setPrePregnancyWeightKg] = useState<number>(initialProfile?.prePregnancyWeightKg || 52.0);
+  const [heightCm, setHeightCm] = useState<string>(initialProfile?.heightCm ? String(initialProfile.heightCm) : '');
+  const [currentWeightKg, setCurrentWeightKg] = useState<string>(initialProfile?.currentWeightKg ? String(initialProfile.currentWeightKg) : '');
+  const [prePregnancyWeightKg, setPrePregnancyWeightKg] = useState<string>(initialProfile?.prePregnancyWeightKg ? String(initialProfile.prePregnancyWeightKg) : '');
+  const [bloodGroup, setBloodGroup] = useState<string>(initialProfile?.bloodGroup || '');
   const [lmpDate, setLmpDate] = useState<string>(initialProfile?.lmpDate || '');
   const [dueDate, setDueDate] = useState<string>(initialProfile?.dueDate || '');
   const [revisedDueDate, setRevisedDueDate] = useState<string>(initialProfile?.revisedDueDate || '');
@@ -116,30 +120,31 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     initialProfile?.weeksPregnant && initialProfile.weeksPregnant > 0 ? initialProfile.weeksPregnant : 0
   );
   const [stagePromptNotice, setStagePromptNotice] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
-  // STEP 1 LOCATION (Cascading)
+  // STEP 1 LOCATION (Strict cascading, starts empty)
   const allStates: StateData[] = GlobalLocationService.getInstance().getAllStates();
-  const [selectedState, setSelectedState] = useState<string>(initialProfile?.state || 'Karnataka');
+  const [selectedState, setSelectedState] = useState<string>(initialProfile?.state || '');
   const [districtsList, setDistrictsList] = useState<DistrictData[]>([]);
-  const [selectedDistrict, setSelectedDistrict] = useState<string>(initialProfile?.district || 'Mysuru');
+  const [selectedDistrict, setSelectedDistrict] = useState<string>(initialProfile?.district || '');
   const [taluksList, setTaluksList] = useState<TalukData[]>([]);
-  const [selectedTaluk, setSelectedTaluk] = useState<string>(initialProfile?.taluk || 'Nanjangud');
+  const [selectedTaluk, setSelectedTaluk] = useState<string>(initialProfile?.taluk || '');
   const [villagesList, setVillagesList] = useState<VillageTownData[]>([]);
-  const [selectedVillageOrTown, setSelectedVillageOrTown] = useState<string>(initialProfile?.village || 'Hullahalli');
+  const [selectedVillageOrTown, setSelectedVillageOrTown] = useState<string>(initialProfile?.village || '');
   const [customVillageInput, setCustomVillageInput] = useState<string>('');
   const [isUsingCustomVillage, setIsUsingCustomVillage] = useState<boolean>(false);
-  const [pincode, setPincode] = useState<string>(initialProfile?.pincode || '571301');
+  const [pincode, setPincode] = useState<string>(initialProfile?.pincode || '');
   const [isDetectingGps, setIsDetectingGps] = useState(false);
   const [gpsSuccessNotice, setGpsSuccessNotice] = useState<string | null>(null);
 
   // STEP 2: Pregnancy Information & History
-  const [isFirstPregnancy, setIsFirstPregnancy] = useState<boolean>(
-    initialProfile?.isFirstPregnancy ?? true
+  const [isFirstPregnancy, setIsFirstPregnancy] = useState<boolean | null>(
+    initialProfile?.isFirstPregnancy !== undefined && initialProfile?.state ? initialProfile.isFirstPregnancy : null
   );
-  const [gravida, setGravida] = useState<number>(initialProfile?.gravida || 1);
-  const [para, setPara] = useState<number>(initialProfile?.para || 0);
-  const [miscarriages, setMiscarriages] = useState<number>(initialProfile?.miscarriages || 0);
-  const [livingChildren, setLivingChildren] = useState<number>(initialProfile?.livingChildren || 0);
+  const [gravida, setGravida] = useState<string>(initialProfile?.gravida ? String(initialProfile.gravida) : '');
+  const [para, setPara] = useState<string>(initialProfile?.para !== undefined && initialProfile?.state ? String(initialProfile.para) : '');
+  const [miscarriages, setMiscarriages] = useState<string>(initialProfile?.miscarriages !== undefined && initialProfile?.state ? String(initialProfile.miscarriages) : '');
+  const [livingChildren, setLivingChildren] = useState<string>(initialProfile?.livingChildren !== undefined && initialProfile?.state ? String(initialProfile.livingChildren) : '');
   const [previousPregnanciesCount, setPreviousPregnanciesCount] = useState<number>(
     initialProfile?.previousPregnanciesCount || 0
   );
@@ -149,9 +154,10 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
   const [isFirstBaby, setIsFirstBaby] = useState<boolean>(
     initialProfile?.isFirstBaby ?? true
   );
-  const [previousDeliveryMethod, setPreviousDeliveryMethod] = useState<'Normal / Vaginal delivery' | 'Caesarean / C-section' | 'Assisted delivery' | 'None'>(
+  const [previousDeliveryMethod, setPreviousDeliveryMethod] = useState<'Normal / Vaginal delivery' | 'Caesarean / C-section' | 'Preterm delivery' | 'Assisted delivery' | 'None'>(
     (initialProfile?.previousDeliveryMethod === 'Normal / Vaginal delivery' ||
     initialProfile?.previousDeliveryMethod === 'Caesarean / C-section' ||
+    initialProfile?.previousDeliveryMethod === 'Preterm delivery' ||
     initialProfile?.previousDeliveryMethod === 'Assisted delivery'
       ? initialProfile.previousDeliveryMethod
       : 'None')
@@ -159,12 +165,14 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
   const [previousComplications, setPreviousComplications] = useState<string[]>(
     Array.isArray(initialProfile?.previousComplications) ? initialProfile.previousComplications : []
   );
-  const [pregnancyType, setPregnancyType] = useState<'Single pregnancy' | 'Twins' | 'Triplets or more'>(
+  const [pregnancyType, setPregnancyType] = useState<'Single pregnancy' | 'Twins' | 'Triplets or more' | ''>(
     initialProfile?.pregnancyType === 'Twins' || initialProfile?.pregnancyType === 'twins'
       ? 'Twins'
       : initialProfile?.pregnancyType === 'Triplets or more' || initialProfile?.pregnancyType === 'multiple'
       ? 'Triplets or more'
-      : 'Single pregnancy'
+      : initialProfile?.pregnancyType === 'Single pregnancy'
+      ? 'Single pregnancy'
+      : ''
   );
 
   // STEP 3: Medical and Health Information
@@ -174,31 +182,33 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
   const [otherMedicalConditionsDescription, setOtherMedicalConditionsDescription] = useState<string>(
     initialProfile?.otherMedicalConditionsDescription || ''
   );
-  const [hasNoKnownConditions, setHasNoKnownConditions] = useState<boolean>(
-    (initialProfile?.medicalConditions || []).length === 0
-  );
+  const [hasNoKnownConditions, setHasNoKnownConditions] = useState<boolean>(false);
 
-  // STEP 4: Fertility and Special Treatments (Sensitive & Optional)
+  // STEP 4: Fertility, Supplements & Care Team (Optional)
   const [ivfTreatmentStatus, setIvfTreatmentStatus] = useState<
     'Natural conception' | 'IVF (In Vitro Fertilization)' | 'IUI (Intrauterine Insemination)' | 'Ovulation induction / fertility medications' | 'Other assisted reproductive technology' | 'Prefer not to say'
-  >(initialProfile?.ivfTreatmentStatus || 'Natural conception');
+  >(initialProfile?.ivfTreatmentStatus || 'Prefer not to say');
   const [fertilityTreatmentDetails, setFertilityTreatmentDetails] = useState<string>(
     initialProfile?.fertilityTreatmentDetails || ''
   );
   const [prescribedSupplements, setPrescribedSupplements] = useState<string[]>(
-    initialProfile?.prescribedSupplements || ['Folic Acid (B9)', 'Iron (IFA) Tablets', 'Calcium + Vitamin D3']
+    initialProfile?.prescribedSupplements || []
   );
+  const [doctorName, setDoctorName] = useState<string>(initialProfile?.doctorDetails?.name || '');
+  const [hospitalName, setHospitalName] = useState<string>(initialProfile?.doctorDetails?.hospital || '');
+  const [emergencyContactName, setEmergencyContactName] = useState<string>(initialProfile?.emergencyContactName || '');
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState<string>(initialProfile?.emergencyContactPhone || initialProfile?.emergencyContact || '');
 
   // STEP 5: Dietary Preferences, Allergies & Privacy Consent
-  const [dietPreference, setDietPreference] = useState<'Vegetarian' | 'Eggetarian' | 'Non-Vegetarian'>(() => {
+  const [dietPreference, setDietPreference] = useState<'Vegetarian' | 'Eggetarian' | 'Non-Vegetarian' | ''>(() => {
     if (initialProfile?.dietPreference === 'Eggetarian') return 'Eggetarian';
     if (initialProfile?.dietPreference) {
       return normalizeDietPreference(initialProfile.dietPreference) === 'non-vegetarian' ? 'Non-Vegetarian' : 'Vegetarian';
     }
-    return 'Vegetarian';
+    return '';
   });
   const [regionalCuisinePreference, setRegionalCuisinePreference] = useState<string>(
-    initialProfile?.regionalCuisinePreference || initialProfile?.state || 'Karnataka'
+    initialProfile?.regionalCuisinePreference || initialProfile?.state || ''
   );
   const [selectedAllergies, setSelectedAllergies] = useState<string[]>(
     initialProfile?.allergies || []
@@ -212,14 +222,15 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     initialProfile?.consentToHealthDataStorage ?? false
   );
 
-  // Synchronize initial data
+  // Synchronize initial data only when an existing completed profile has values
   useEffect(() => {
     if (isOpen && initialProfile) {
       if (initialProfile.name) setFullName(initialProfile.name);
-      if (initialProfile.age) setAge(initialProfile.age);
-      if (initialProfile.heightCm) setHeightCm(initialProfile.heightCm);
-      if (initialProfile.currentWeightKg) setCurrentWeightKg(initialProfile.currentWeightKg);
-      if (initialProfile.prePregnancyWeightKg) setPrePregnancyWeightKg(initialProfile.prePregnancyWeightKg);
+      if (initialProfile.age > 0) setAge(String(initialProfile.age));
+      if (initialProfile.heightCm > 0) setHeightCm(String(initialProfile.heightCm));
+      if (initialProfile.currentWeightKg > 0) setCurrentWeightKg(String(initialProfile.currentWeightKg));
+      if (initialProfile.prePregnancyWeightKg > 0) setPrePregnancyWeightKg(String(initialProfile.prePregnancyWeightKg));
+      if (initialProfile.bloodGroup) setBloodGroup(initialProfile.bloodGroup);
       if (initialProfile.lmpDate !== undefined) setLmpDate(initialProfile.lmpDate || '');
       if (initialProfile.dueDate !== undefined) setDueDate(initialProfile.dueDate || '');
       if (initialProfile.revisedDueDate !== undefined) setRevisedDueDate(initialProfile.revisedDueDate || '');
@@ -231,35 +242,26 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       if (initialProfile.taluk) setSelectedTaluk(initialProfile.taluk);
       if (initialProfile.village) setSelectedVillageOrTown(initialProfile.village);
       if (initialProfile.pincode) setPincode(initialProfile.pincode);
-      if (initialProfile.isFirstPregnancy !== undefined) setIsFirstPregnancy(initialProfile.isFirstPregnancy);
       if (initialProfile.previousPregnanciesCount) setPreviousPregnanciesCount(initialProfile.previousPregnanciesCount);
       if (initialProfile.previousDeliveriesCount) setPreviousDeliveriesCount(initialProfile.previousDeliveriesCount);
       if (initialProfile.isFirstBaby !== undefined) setIsFirstBaby(initialProfile.isFirstBaby);
-      if (initialProfile.previousDeliveryMethod &&
-        (initialProfile.previousDeliveryMethod === 'Normal / Vaginal delivery' ||
-          initialProfile.previousDeliveryMethod === 'Caesarean / C-section' ||
-          initialProfile.previousDeliveryMethod === 'Assisted delivery' ||
-          initialProfile.previousDeliveryMethod === 'None')) {
-        setPreviousDeliveryMethod(initialProfile.previousDeliveryMethod);
-      }
       if (Array.isArray(initialProfile.previousComplications)) setPreviousComplications(initialProfile.previousComplications);
-      if (initialProfile.pregnancyType) {
-        setPregnancyType(
-          initialProfile.pregnancyType === 'Twins' || initialProfile.pregnancyType === 'twins'
-            ? 'Twins'
-            : initialProfile.pregnancyType === 'Triplets or more' || initialProfile.pregnancyType === 'multiple'
-            ? 'Triplets or more'
-            : 'Single pregnancy'
-        );
-      }
       if (initialProfile.medicalConditions) {
         setSelectedMedicalConditions(initialProfile.medicalConditions);
-        setHasNoKnownConditions(initialProfile.medicalConditions.length === 0);
+        if (initialProfile.medicalConditions.length === 0 && initialProfile.state) {
+          setHasNoKnownConditions(true);
+        }
       }
       if (initialProfile.otherMedicalConditionsDescription) setOtherMedicalConditionsDescription(initialProfile.otherMedicalConditionsDescription);
       if (initialProfile.ivfTreatmentStatus) setIvfTreatmentStatus(initialProfile.ivfTreatmentStatus);
       if (initialProfile.fertilityTreatmentDetails) setFertilityTreatmentDetails(initialProfile.fertilityTreatmentDetails);
       if (initialProfile.prescribedSupplements) setPrescribedSupplements(initialProfile.prescribedSupplements);
+      if (initialProfile.doctorDetails?.name) setDoctorName(initialProfile.doctorDetails.name);
+      if (initialProfile.doctorDetails?.hospital) setHospitalName(initialProfile.doctorDetails.hospital);
+      if (initialProfile.emergencyContactName) setEmergencyContactName(initialProfile.emergencyContactName);
+      if (initialProfile.emergencyContactPhone || initialProfile.emergencyContact) {
+        setEmergencyContactPhone(initialProfile.emergencyContactPhone || initialProfile.emergencyContact || '');
+      }
       if (initialProfile.allergies) setSelectedAllergies(initialProfile.allergies);
       if (initialProfile.doctorAdvisedFoodsToAvoid) setDoctorAdvisedFoodsToAvoid(initialProfile.doctorAdvisedFoodsToAvoid);
       if (initialProfile.regionalCuisinePreference) setRegionalCuisinePreference(initialProfile.regionalCuisinePreference);
@@ -267,13 +269,23 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     }
   }, [isOpen, initialProfile]);
 
-  // Update cascading districts
+  // Update cascading districts (do NOT auto-pick Karnataka/Mysuru)
   useEffect(() => {
+    if (!selectedState) {
+      setDistrictsList([]);
+      setSelectedDistrict('');
+      setTaluksList([]);
+      setSelectedTaluk('');
+      setVillagesList([]);
+      return;
+    }
     const dists = GlobalLocationService.getInstance().getDistrictsForState(selectedState);
     setDistrictsList(dists);
-    if (dists.length > 0) {
-      const match = dists.find((d) => d.name.toLowerCase() === selectedDistrict.toLowerCase());
-      setSelectedDistrict(match ? match.name : dists[0].name);
+    const match = dists.find((d) => d.name.toLowerCase() === selectedDistrict.toLowerCase());
+    if (!match) {
+      setSelectedDistrict('');
+      setSelectedTaluk('');
+      setSelectedVillageOrTown('');
     }
   }, [selectedState]);
 
@@ -282,11 +294,14 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     if (selectedState && selectedDistrict) {
       const taluks = GlobalLocationService.getInstance().getTaluksForDistrict(selectedState, selectedDistrict);
       setTaluksList(taluks);
-      if (taluks.length > 0) {
-        setSelectedTaluk(taluks[0].name);
-      } else {
+      const match = taluks.find((tl) => tl.name.toLowerCase() === selectedTaluk.toLowerCase());
+      if (!match) {
         setSelectedTaluk('');
+        setSelectedVillageOrTown('');
       }
+    } else {
+      setTaluksList([]);
+      setSelectedTaluk('');
     }
   }, [selectedState, selectedDistrict]);
 
@@ -295,10 +310,8 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     if (selectedState && selectedDistrict && selectedTaluk) {
       const vills = GlobalLocationService.getInstance().getVillagesForTaluk(selectedState, selectedDistrict, selectedTaluk);
       setVillagesList(vills);
-      if (vills.length > 0) {
-        setSelectedVillageOrTown(vills[0].name);
-        if (vills[0].pincode) setPincode(vills[0].pincode);
-      }
+    } else {
+      setVillagesList([]);
     }
   }, [selectedState, selectedDistrict, selectedTaluk]);
 
@@ -359,8 +372,8 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                 pos.coords.longitude
               );
               if (detected) {
-                setSelectedState(detected.state || 'Karnataka');
-                setSelectedDistrict(detected.district || 'Mysuru');
+                if (detected.state) setSelectedState(detected.state);
+                if (detected.district) setSelectedDistrict(detected.district);
                 if (detected.taluk) setSelectedTaluk(detected.taluk);
                 if (detected.village) {
                   setSelectedVillageOrTown(detected.village);
@@ -455,13 +468,91 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
     }
   };
 
-  // Final Form Submission
+  // Final Form Submission with strict clinical validation (no default fallbacks)
   const handleSaveComplete = (e: React.FormEvent) => {
     e.preventDefault();
+    setValidationError(null);
 
+    const parsedAge = Number(age);
+    const parsedHeight = Number(heightCm);
+    const parsedCurrWt = Number(currentWeightKg);
+    const parsedPreWt = Number(prePregnancyWeightKg);
+    const todayIso = getTodayLocalIsoDate();
+
+    if (!fullName.trim()) {
+      setValidationError(t('onboarding.errRequired', 'Please fill in all required fields marked with *.'));
+      setCurrentStep(1);
+      return;
+    }
+    if (!age || Number.isNaN(parsedAge) || parsedAge < 15 || parsedAge > 55) {
+      setValidationError(t('onboarding.errAgeRange', 'Please enter a realistic age between 15 and 55 years.'));
+      setCurrentStep(1);
+      return;
+    }
+    if (!heightCm || Number.isNaN(parsedHeight) || parsedHeight < 120 || parsedHeight > 210) {
+      setValidationError(t('onboarding.errHeightRange', 'Please enter a realistic height between 120 and 210 cm.'));
+      setCurrentStep(1);
+      return;
+    }
+    if (!currentWeightKg || Number.isNaN(parsedCurrWt) || parsedCurrWt < 30 || parsedCurrWt > 200) {
+      setValidationError(t('onboarding.errWeightRange', 'Please enter a realistic weight between 30 and 200 kg.'));
+      setCurrentStep(1);
+      return;
+    }
+    if (!prePregnancyWeightKg || Number.isNaN(parsedPreWt) || parsedPreWt < 30 || parsedPreWt > 200) {
+      setValidationError(t('onboarding.errWeightRange', 'Please enter a realistic weight between 30 and 200 kg.'));
+      setCurrentStep(1);
+      return;
+    }
+    if (!lmpDate && !dueDate && !revisedDueDate) {
+      setValidationError(t('onboarding.errDatesRequired', 'Please enter your LMP date or Expected Due Date.'));
+      setCurrentStep(1);
+      return;
+    }
+    if (lmpDate && lmpDate > todayIso) {
+      setValidationError(t('onboarding.errFutureLmp', 'Last Menstrual Period (LMP) cannot be a future date.'));
+      setCurrentStep(1);
+      return;
+    }
+    if (lmpDate && dueDate) {
+      const lmpMs = Date.parse(`${lmpDate}T00:00:00Z`);
+      const eddMs = Date.parse(`${dueDate}T00:00:00Z`);
+      const diffDays = Math.round((eddMs - lmpMs) / 86400000);
+      if (Number.isNaN(diffDays) || diffDays < 260 || diffDays > 300) {
+        setValidationError(t('onboarding.errDueDateWindow', 'Due date must be within about 260 to 300 days after the LMP date.'));
+        setCurrentStep(1);
+        return;
+      }
+    }
     const activeVillage = isUsingCustomVillage
-      ? customVillageInput.trim() || selectedVillageOrTown
-      : selectedVillageOrTown;
+      ? customVillageInput.trim()
+      : selectedVillageOrTown.trim();
+    if (!selectedState || !selectedDistrict || !selectedTaluk || !activeVillage) {
+      setValidationError(t('onboarding.errRequired', 'Please fill in all required fields marked with *.'));
+      setCurrentStep(1);
+      return;
+    }
+    const locCheck = validateStateDistrictTaluk(selectedState, selectedDistrict, selectedTaluk);
+    if (!locCheck.valid) {
+      setValidationError(t('onboarding.errLocationMismatch', 'The selected state, district, and taluk do not match. Please pick a valid combination.'));
+      setCurrentStep(1);
+      return;
+    }
+    if (isFirstPregnancy === null || !pregnancyType) {
+      setValidationError(t('onboarding.errRequired', 'Please fill in all required fields marked with *.'));
+      setCurrentStep(2);
+      return;
+    }
+    if (!dietPreference) {
+      setValidationError(t('onboarding.errRequired', 'Please fill in all required fields marked with *.'));
+      setCurrentStep(5);
+      return;
+    }
+    if (!consentToHealthDataStorage) {
+      setValidationError(t('onboarding.errConsentRequired', 'Please tick the consent box to save your health profile.'));
+      setCurrentStep(5);
+      return;
+    }
 
     const locationState: GlobalLocationState = {
       country: 'India',
@@ -469,16 +560,16 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       district: selectedDistrict,
       taluk: selectedTaluk,
       village: activeVillage,
-      city: selectedDistrict || activeVillage,
-      pincode: pincode,
-      latitude: 12.0167,
-      longitude: 76.6833,
+      city: selectedDistrict,
+      pincode: pincode.trim(),
+      latitude: 0,
+      longitude: 0,
       region: (['Karnataka', 'Tamil Nadu', 'Kerala', 'Andhra Pradesh', 'Telangana', 'Puducherry'].includes(selectedState))
         ? 'South India'
         : 'National',
       cuisineRegion: regionalCuisinePreference || selectedState,
       locationType: 'village',
-      formattedAddress: `${activeVillage}, ${selectedTaluk ? `${selectedTaluk} Taluk, ` : ''}${selectedDistrict}, ${selectedState} - ${pincode}`
+      formattedAddress: [activeVillage, selectedTaluk, selectedDistrict, selectedState].filter(Boolean).join(', ')
     };
 
     const computed = calculatePregnancyStage({
@@ -492,8 +583,8 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
 
     const finalProfile: UserProfile = {
       ...initialProfile,
-      name: fullName.trim() || initialName || 'Mother',
-      age: Number(age) || 26,
+      name: fullName.trim(),
+      age: parsedAge,
       lmpDate: computed.effectiveLmpDate || lmpDate || '',
       dueDate: computed.effectiveDueDate || dueDate || '',
       revisedDueDate: revisedDueDate || '',
@@ -501,17 +592,17 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       pregnancyStatus: initialProfile?.pregnancyStatus || 'active',
       weeksPregnant: computed.week ?? 0,
       pregnancyMonth: computed.pregnancyMonth ?? undefined,
-      heightCm: Number(heightCm) || 160,
-      currentWeightKg: Number(currentWeightKg) || 58.0,
-      prePregnancyWeightKg: Number(prePregnancyWeightKg) || 52.0,
-      bloodGroup: initialProfile?.bloodGroup || 'B Positive (B+)',
+      heightCm: parsedHeight,
+      currentWeightKg: parsedCurrWt,
+      prePregnancyWeightKg: parsedPreWt,
+      bloodGroup: bloodGroup.trim(),
       dietPreference,
       state: selectedState,
-      city: selectedDistrict || activeVillage,
+      city: selectedDistrict,
       district: selectedDistrict,
       taluk: selectedTaluk,
       village: activeVillage,
-      pincode,
+      pincode: pincode.trim(),
       email: mobileOrEmail.includes('@') ? mobileOrEmail : initialProfile?.email,
       mobileNumber: !mobileOrEmail.includes('@') ? mobileOrEmail : initialProfile?.mobileNumber,
       allergies: selectedAllergies,
@@ -522,20 +613,32 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
       para: isFirstPregnancy ? 0 : Math.max(0, Number(para) || 0),
       miscarriages: isFirstPregnancy ? 0 : Math.max(0, Number(miscarriages) || 0),
       livingChildren: isFirstPregnancy ? 0 : Math.max(0, Number(livingChildren) || 0),
-      previousPregnanciesCount: isFirstPregnancy ? 0 : Number(previousPregnanciesCount) || 0,
-      previousDeliveriesCount: isFirstPregnancy ? 0 : Number(previousDeliveriesCount) || 0,
-      isFirstBaby,
-      previousDeliveryMethod: isFirstPregnancy ? 'None' : previousDeliveryMethod,
-      previousComplications: isFirstPregnancy ? [] : previousComplications,
+      previousPregnanciesCount: isFirstPregnancy ? 0 : Math.max(0, Number(gravida) - 1 || previousPregnanciesCount || 0),
+      previousDeliveriesCount: isFirstPregnancy ? 0 : Math.max(0, Number(para) || previousDeliveriesCount || 0),
+      isFirstBaby: isFirstPregnancy ? true : (Number(para) || 0) === 0,
+      previousDeliveryMethod: isFirstPregnancy ? 'None' : (previousDeliveryMethod === 'Preterm delivery' ? 'Assisted delivery' : previousDeliveryMethod),
+      previousComplications: isFirstPregnancy ? [] : (
+        previousDeliveryMethod === 'Preterm delivery' && !previousComplications.includes('Preterm Birth (before 37 weeks)')
+          ? [...previousComplications, 'Preterm Birth (before 37 weeks)']
+          : previousComplications
+      ),
       pregnancyType,
       ivfTreatmentStatus,
       fertilityTreatmentDetails: fertilityTreatmentDetails.trim(),
       prescribedSupplements,
-      regionalCuisinePreference,
+      doctorDetails: (doctorName.trim() || hospitalName.trim()) ? {
+        ...initialProfile?.doctorDetails,
+        name: doctorName.trim(),
+        hospital: hospitalName.trim()
+      } : initialProfile?.doctorDetails,
+      emergencyContactName: emergencyContactName.trim(),
+      emergencyContactPhone: emergencyContactPhone.trim(),
+      emergencyContact: emergencyContactPhone.trim(),
+      regionalCuisinePreference: regionalCuisinePreference || selectedState,
       doctorAdvisedFoodsToAvoid,
       consentToHealthDataStorage,
-      consentAcceptedAt: consentToHealthDataStorage ? new Date().toISOString() : undefined,
-      consentVersion: consentToHealthDataStorage ? '2026-12-v1' : undefined,
+      consentAcceptedAt: new Date().toISOString(),
+      consentVersion: '2026-12-v1',
       waterIntakeGoalMl: initialProfile?.waterIntakeGoalMl || 2500,
       waterReminderSettings: initialProfile?.waterReminderSettings || {
         enabled: true,
@@ -544,12 +647,7 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
         customMinutes: 45,
         soundEnabled: true
       },
-      healthChecklist: initialProfile?.healthChecklist || [
-        { id: 'chk-1', text: 'Daily Prenatal Folic Acid & Iron supplement', completed: true },
-        { id: 'chk-2', text: 'Drink 2.5 Liters of pure water', completed: false },
-        { id: 'chk-3', text: '30-minute gentle maternal walk', completed: false },
-        { id: 'chk-4', text: 'Calcium rich snack (Curd / Ragi / Paneer)', completed: false }
-      ]
+      healthChecklist: initialProfile?.healthChecklist || []
     };
 
     onSaveProfile(finalProfile, locationState);
@@ -622,6 +720,12 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
 
         {/* Form Body */}
         <form onSubmit={handleSaveComplete} className="p-5 sm:p-7 overflow-y-auto overscroll-contain flex-1 space-y-6">
+          {validationError && (
+            <div role="alert" className="p-3.5 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs font-bold flex items-start gap-2.5">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{validationError}</span>
+            </div>
+          )}
 
           {/* STEP 1: Basic Information & Physical Vitals */}
           {currentStep === 1 && (
@@ -629,76 +733,94 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
               <div className="bg-[#E8D9CD] p-3.5 rounded-2xl border border-[#959D90]/50 flex items-start gap-2.5">
                 <Info className="w-4 h-4 text-[#523D35] shrink-0 mt-0.5" />
                 <p className="text-xs text-[#523D35] leading-relaxed">
-                  Basic physical metrics determine your individualized pre-pregnancy BMI, gestational calorie targets, and recommended weight progression envelope under ICMR-NIN &amp; FOGSI clinical guidelines.
+                  {t('onboarding.requiredNote', 'Fields marked * are required. Nothing is pre-filled.')}
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-xs font-bold text-[#523D35] block mb-1">Full Name</label>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">{t('profile.name', 'Full Name')} <span className="text-rose-600">*</span></label>
                   <input
                     type="text"
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Enter mother's full name"
+                    placeholder={t('auth.namePlaceholder', 'Enter your full name')}
                     className="w-full px-3.5 py-2.5 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none focus:ring-2 focus:ring-[#523D35]"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-[#523D35] block mb-1">Mother's Age (Years)</label>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">{t('profile.age', 'Age (Years)')} <span className="text-rose-600">*</span></label>
                   <input
                     type="number"
-                    min="16"
+                    min="15"
                     max="55"
                     required
+                    placeholder="e.g. 26"
                     value={age}
-                    onChange={(e) => setAge(Number(e.target.value))}
+                    onChange={(e) => setAge(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none focus:ring-2 focus:ring-[#523D35]"
                   />
+                </div>
+
+                <div>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">{t('onboarding.bloodGroupOptional', 'Blood Group (Optional)')}</label>
+                  <select
+                    value={bloodGroup}
+                    onChange={(e) => setBloodGroup(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] outline-none focus:ring-2 focus:ring-[#523D35]"
+                  >
+                    <option value="">{t('onboarding.selectPlaceholder', 'Select...')}</option>
+                    {BLOOD_GROUPS.map((bg) => (
+                      <option key={bg} value={bg}>{bg}</option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
               {/* Physical Vitals (Height & Weight) */}
               <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="text-xs font-bold text-[#523D35] block mb-1">Height (cm)</label>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">{t('profile.height', 'Height (cm)')} <span className="text-rose-600">*</span></label>
                   <input
                     type="number"
                     min="120"
                     max="210"
                     required
+                    placeholder="cm"
                     value={heightCm}
-                    onChange={(e) => setHeightCm(Number(e.target.value))}
+                    onChange={(e) => setHeightCm(e.target.value)}
                     className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-[#523D35] block mb-1">Current Weight (kg)</label>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">{t('profile.currentWeight', 'Current Weight (kg)')} <span className="text-rose-600">*</span></label>
                   <input
                     type="number"
                     step="0.1"
                     min="30"
-                    max="180"
+                    max="200"
                     required
+                    placeholder="kg"
                     value={currentWeightKg}
-                    onChange={(e) => setCurrentWeightKg(Number(e.target.value))}
+                    onChange={(e) => setCurrentWeightKg(e.target.value)}
                     className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030] outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="text-xs font-bold text-[#523D35] block mb-1">Pre-Pregnancy (kg)</label>
+                  <label className="text-xs font-bold text-[#523D35] block mb-1">{t('profile.prePregnancyWeight', 'Pre-Pregnancy (kg)')} <span className="text-rose-600">*</span></label>
                   <input
                     type="number"
                     step="0.1"
                     min="30"
-                    max="180"
+                    max="200"
                     required
+                    placeholder="kg"
                     value={prePregnancyWeightKg}
-                    onChange={(e) => setPrePregnancyWeightKg(Number(e.target.value))}
+                    onChange={(e) => setPrePregnancyWeightKg(e.target.value)}
                     className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030] outline-none"
                   />
                 </div>
@@ -707,7 +829,8 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
               {/* Live Pre-Pregnancy BMI Preview */}
               {(() => {
                 const hM = (Number(heightCm) || 0) / 100;
-                const bmiVal = hM > 0 && prePregnancyWeightKg > 0 ? Number((prePregnancyWeightKg / (hM * hM)).toFixed(1)) : null;
+                const preWt = Number(prePregnancyWeightKg) || 0;
+                const bmiVal = hM > 0 && preWt > 0 ? Number((preWt / (hM * hM)).toFixed(1)) : null;
                 if (!bmiVal) return null;
                 const cat = bmiVal < 18.5 ? 'Underweight' : bmiVal < 25 ? 'Normal weight' : bmiVal < 30 ? 'Overweight' : 'Obese';
                 return (
@@ -866,12 +989,16 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                   <div>
-                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">State</label>
+                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">{t('profile.state', 'State')} <span className="text-rose-600">*</span></label>
                     <select
                       value={selectedState}
-                      onChange={(e) => setSelectedState(e.target.value)}
+                      onChange={(e) => {
+                        setSelectedState(e.target.value);
+                        setValidationError(null);
+                      }}
                       className="w-full p-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
                     >
+                      <option value="">{t('onboarding.selectPlaceholder', 'Select...')}</option>
                       {allStates.map((st) => (
                         <option key={st.state} value={st.state}>{st.state}</option>
                       ))}
@@ -879,12 +1006,17 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">District</label>
+                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">{t('profile.district', 'District')} <span className="text-rose-600">*</span></label>
                     <select
                       value={selectedDistrict}
-                      onChange={(e) => setSelectedDistrict(e.target.value)}
-                      className="w-full p-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
+                      disabled={!selectedState}
+                      onChange={(e) => {
+                        setSelectedDistrict(e.target.value);
+                        setValidationError(null);
+                      }}
+                      className="w-full p-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] disabled:opacity-50"
                     >
+                      <option value="">{t('onboarding.selectPlaceholder', 'Select...')}</option>
                       {districtsList.map((d) => (
                         <option key={d.name} value={d.name}>{d.name}</option>
                       ))}
@@ -892,29 +1024,43 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">Taluk</label>
+                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">{t('profile.taluk', 'Taluk')} <span className="text-rose-600">*</span></label>
                     <select
                       value={selectedTaluk}
-                      onChange={(e) => setSelectedTaluk(e.target.value)}
-                      className="w-full p-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
+                      disabled={!selectedDistrict}
+                      onChange={(e) => {
+                        setSelectedTaluk(e.target.value);
+                        setValidationError(null);
+                      }}
+                      className="w-full p-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030] disabled:opacity-50"
                     >
-                      {taluksList.map((t) => (
-                        <option key={t.name} value={t.name}>{t.name}</option>
+                      <option value="">{t('onboarding.selectPlaceholder', 'Select...')}</option>
+                      {taluksList.map((tk) => (
+                        <option key={tk.name} value={tk.name}>{tk.name}</option>
                       ))}
                     </select>
                   </div>
 
                   <div>
-                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">Village / Town</label>
+                    <label className="text-[10px] font-bold text-[#523D35] block mb-1">{t('profile.village', 'Village / Town')} <span className="text-rose-600">*</span></label>
                     <input
                       type="text"
+                      list="onboarding-villages-list"
+                      placeholder={t('profile.enterVillagePlaceholder', 'Enter Village or Town')}
                       value={isUsingCustomVillage ? customVillageInput : selectedVillageOrTown}
                       onChange={(e) => {
                         setIsUsingCustomVillage(true);
                         setCustomVillageInput(e.target.value);
+                        const found = villagesList.find((v) => v.name.toLowerCase() === e.target.value.toLowerCase());
+                        if (found?.pincode) setPincode(found.pincode);
                       }}
                       className="w-full p-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
                     />
+                    <datalist id="onboarding-villages-list">
+                      {villagesList.map((v) => (
+                        <option key={v.name} value={v.name} />
+                      ))}
+                    </datalist>
                   </div>
                 </div>
               </div>
@@ -963,20 +1109,19 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
               </div>
 
               {/* Previous History (if not first pregnancy) */}
-              {!isFirstPregnancy && (
+              {isFirstPregnancy === false && (
                 <div className="p-4 rounded-2xl bg-white border border-[#959D90]/40 space-y-4 animate-in fade-in">
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div>
-                      <label className="text-[11px] font-bold text-[#523D35] block mb-1">Gravida (total pregnancies)</label>
+                      <label className="text-[11px] font-bold text-[#523D35] block mb-1">Previous pregnancies</label>
                       <input
                         type="number"
                         min="1"
                         max="15"
                         value={gravida}
                         onChange={(e) => {
-                          const g = Number(e.target.value);
-                          setGravida(g);
-                          setPreviousPregnanciesCount(Math.max(0, g - 1));
+                          setGravida(e.target.value);
+                          setPreviousPregnanciesCount(Math.max(0, Number(e.target.value) || 0));
                         }}
                         className="w-full p-2 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
                       />
@@ -989,8 +1134,8 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                         max="15"
                         value={para}
                         onChange={(e) => {
-                          const p = Number(e.target.value);
-                          setPara(p);
+                          setPara(e.target.value);
+                          const p = Number(e.target.value) || 0;
                           setPreviousDeliveriesCount(p);
                           setIsFirstBaby(p === 0);
                         }}
@@ -1004,7 +1149,7 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                         min="0"
                         max="15"
                         value={miscarriages}
-                        onChange={(e) => setMiscarriages(Number(e.target.value))}
+                        onChange={(e) => setMiscarriages(e.target.value)}
                         className="w-full p-2 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
                       />
                     </div>
@@ -1015,7 +1160,7 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                         min="0"
                         max="15"
                         value={livingChildren}
-                        onChange={(e) => setLivingChildren(Number(e.target.value))}
+                        onChange={(e) => setLivingChildren(e.target.value)}
                         className="w-full p-2 bg-[#EFEFE9] border border-[#959D90]/50 rounded-xl text-xs font-bold text-[#223030]"
                       />
                     </div>
@@ -1026,10 +1171,11 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                     <label className="text-xs font-bold text-[#523D35] block mb-1.5">
                       If you had a previous delivery, what was the delivery method?
                     </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {[
                         'Normal / Vaginal delivery',
                         'Caesarean / C-section',
+                        'Preterm delivery',
                         'Assisted delivery'
                       ].map((m) => (
                         <button
@@ -1237,6 +1383,54 @@ export const PregnancyProfileSetupModal: React.FC<PregnancyProfileSetupModalProp
                       </button>
                     );
                   })}
+                </div>
+              </div>
+              {/* Doctor / Hospital & Emergency Contact (Optional) */}
+              <div className="space-y-3 pt-2 border-t border-[#959D90]/30">
+                <label className="text-xs font-extrabold text-[#223030] block">
+                  {t('profile.emergencyTitle', 'Doctor Visit & Emergency Contacts')}
+                </label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[11px] font-bold text-[#523D35] block mb-1">{t('onboarding.doctorName', 'Doctor Name')}</label>
+                    <input
+                      type="text"
+                      value={doctorName}
+                      onChange={(e) => setDoctorName(e.target.value)}
+                      placeholder={t('profile.enterDoctorNamePlaceholder', "Enter doctor's full name")}
+                      className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-[#523D35] block mb-1">{t('onboarding.hospitalName', 'Hospital / Clinic')}</label>
+                    <input
+                      type="text"
+                      value={hospitalName}
+                      onChange={(e) => setHospitalName(e.target.value)}
+                      placeholder={t('profile.enterHospitalPlaceholder', 'Enter hospital or clinic name')}
+                      className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-[#523D35] block mb-1">{t('onboarding.emergencyName', 'Emergency Contact Name')}</label>
+                    <input
+                      type="text"
+                      value={emergencyContactName}
+                      onChange={(e) => setEmergencyContactName(e.target.value)}
+                      placeholder={t('profile.enterContactNamePlaceholder', 'Enter contact name')}
+                      className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-[#523D35] block mb-1">{t('onboarding.emergencyPhone', 'Emergency Contact Phone')}</label>
+                    <input
+                      type="tel"
+                      value={emergencyContactPhone}
+                      onChange={(e) => setEmergencyContactPhone(e.target.value)}
+                      placeholder={t('profile.enterContactPhonePlaceholder', 'Enter emergency contact phone')}
+                      className="w-full px-3 py-2 bg-white border border-[#959D90]/50 rounded-xl text-xs font-semibold text-[#223030]"
+                    />
+                  </div>
                 </div>
               </div>
             </div>

@@ -92,6 +92,8 @@ export const MealPlannerView: React.FC = () => {
   const [confirmPhoto, setConfirmPhoto] = useState<string | undefined>(undefined);
   const [confirmPhotoProgress, setConfirmPhotoProgress] = useState<number | null>(null);
   const [confirmPhotoError, setConfirmPhotoError] = useState<string | null>(null);
+  const [dietAlertMsg, setDietAlertMsg] = useState<string | null>(null);
+  const [pendingClearDayConfirm, setPendingClearDayConfirm] = useState<boolean>(false);
 
   const openIAteThisModal = (meal: PlannedMeal, dateStr: string, isLate: boolean) => {
     const now = new Date();
@@ -301,11 +303,12 @@ export const MealPlannerView: React.FC = () => {
       userDietPref
     );
     if (!dietCheck.allowed) {
-      alert(
-        `⚠️ DIET PREFERENCE NOTICE:\n\n${dietCheck.reason}\n\nYour profile is set to Vegetarian. Please select a vegetarian food or switch your diet preference in your Profile.`
+      setDietAlertMsg(
+        `${dietCheck.reason} — Your profile is set to Vegetarian. Select a vegetarian food or update your diet preference in Profile.`
       );
       return;
     }
+    setDietAlertMsg(null);
 
     addFoodToPlan({
       food: {
@@ -530,24 +533,56 @@ export const MealPlannerView: React.FC = () => {
               <BarChart3 className="w-3.5 h-3.5" />
               <span>{t('planner.sevenDayTrends', '7-Day Trends')}</span>
             </button>
-            {dayNutrition.totalMealCount > 0 && (
+            {dayNutrition.totalMealCount > 0 && !pendingClearDayConfirm && (
               <button
                 type="button"
-                onClick={() => {
-                  if (confirm(`${t('planner.clearDayMeals', 'Clear')} ${dayNutrition.totalMealCount} (${formatLocalizedWeekday(selectedDay, currentLanguageCode, false)})?`)) {
-                    clearDayMeals(selectedDay);
-                  }
-                }}
+                onClick={() => setPendingClearDayConfirm(true)}
                 className="text-[11px] font-bold text-[#BBA58F] hover:text-[#E8D9CD] hover:underline px-2 py-1 cursor-pointer"
               >
                 {t('planner.clearDayMeals', 'Clear Day Meals')}
               </button>
+            )}
+            {dayNutrition.totalMealCount > 0 && pendingClearDayConfirm && (
+              <div className="flex items-center gap-1.5 bg-rose-950/80 border border-rose-400/50 rounded-full px-2.5 py-0.5 text-[11px]">
+                <span className="text-rose-100 font-semibold">
+                  {t('planner.clearDayMeals', 'Clear')} ({formatLocalizedWeekday(selectedDay, currentLanguageCode, false)})?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearDayMeals(selectedDay);
+                    setPendingClearDayConfirm(false);
+                  }}
+                  className="text-rose-200 hover:text-white font-bold underline cursor-pointer"
+                >
+                  {t('common.yes', 'Yes')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPendingClearDayConfirm(false)}
+                  className="text-[#E8D9CD] hover:text-white cursor-pointer"
+                >
+                  {t('common.cancel', 'Cancel')}
+                </button>
+              </div>
             )}
             <span className="text-xs px-3 py-1 rounded-full bg-[#523D35] text-[#E8D9CD] border border-[#BBA58F]/30 font-extrabold">
               {dayNutrition.completedMealCount} {t('planner.of', 'of')} {dayNutrition.totalMealCount} {t('planner.eaten', 'Eaten')}
             </span>
           </div>
         </div>
+        {dietAlertMsg && (
+          <div role="alert" className="rounded-xl bg-amber-950/90 border border-amber-400/50 px-3.5 py-2 text-xs text-amber-100 flex items-center justify-between gap-2">
+            <span>{dietAlertMsg}</span>
+            <button
+              type="button"
+              onClick={() => setDietAlertMsg(null)}
+              className="text-amber-200 font-bold underline shrink-0 cursor-pointer"
+            >
+              {t('action.close', 'Close')}
+            </button>
+          </div>
+        )}
 
         {/* 5 Core Nutrient Gauges */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">

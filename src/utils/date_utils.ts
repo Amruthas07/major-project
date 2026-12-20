@@ -44,9 +44,9 @@ export function getIndiaDate(dateInput?: Date | string | number): {
     month: 'numeric',
     day: 'numeric',
     weekday: 'long',
-    hour: 'numeric',
+    hour: '2-digit',
     minute: '2-digit',
-    hour12: true,
+    hour12: false,
     hourCycle: 'h23'
   });
 
@@ -58,7 +58,8 @@ export function getIndiaDate(dateInput?: Date | string | number): {
   const month = parseInt(map.month, 10);
   const day = parseInt(map.day, 10);
   const dayOfWeek = (map.weekday as DayOfWeek) || 'Monday';
-  const hour = parseInt(map.hour, 10) || 0;
+  const rawHour = parseInt(map.hour, 10);
+  const hour = Number.isFinite(rawHour) ? rawHour % 24 : 0;
   const minute = parseInt(map.minute, 10) || 0;
   const dateStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
   const timeStr = `${hour % 12 || 12}:${String(minute).padStart(2, '0')} ${hour >= 12 ? 'PM' : 'AM'}`;

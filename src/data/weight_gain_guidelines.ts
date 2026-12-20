@@ -23,6 +23,10 @@ export interface WeightGainGuideline {
   /** Weekly gain rate from Week 14 to Week 40 (2nd & 3rd trimester) in kg/week */
   weeklyGainMinKg: number;
   weeklyGainMaxKg: number;
+  /** Mean weekly gain (IOM 2009) in kg/week when published */
+  weeklyGainMeanKg?: number;
+  /** True when the original IOM 2009 guideline does not publish a numeric range */
+  askYourDoctor?: boolean;
   /** Total recommended pregnancy weight gain at 40 weeks in kg */
   totalGainMinKg: number;
   totalGainMaxKg: number;
@@ -45,10 +49,11 @@ export const WEIGHT_GAIN_GUIDELINES: WeightGainGuideline[] = [
     firstTrimesterMaxKg: 2.0,
     weeklyGainMinKg: 0.44,
     weeklyGainMaxKg: 0.58,
+    weeklyGainMeanKg: 0.51,
     totalGainMinKg: 12.5,
     totalGainMaxKg: 18.0,
-    clinicalNote: 'Focus on calorie-dense, nutrient-rich home meals (dal, ragi, milk, nuts, eggs/fish if non-veg) and regular prenatal follow-up.',
-    sourceName: 'IOM / National Academies of Medicine (2009); ICMR-NIN (2020)',
+    clinicalNote: 'Focus on calorie-dense, nutrient-rich home meals (dal, ragi, milk, nuts, eggs/fish if non-veg) and regular prenatal follow-up. Your doctor’s advice overrides the app.',
+    sourceName: 'IOM / National Academies of Medicine (2009)',
     sourceUrl: 'https://www.ncbi.nlm.nih.gov/books/NBK32813/'
   },
   {
@@ -63,10 +68,11 @@ export const WEIGHT_GAIN_GUIDELINES: WeightGainGuideline[] = [
     firstTrimesterMaxKg: 2.0,
     weeklyGainMinKg: 0.35,
     weeklyGainMaxKg: 0.50,
+    weeklyGainMeanKg: 0.42,
     totalGainMinKg: 11.5,
     totalGainMaxKg: 16.0,
-    clinicalNote: 'Steady, gradual gain supports healthy fetal growth. Balance whole grains, dals, vegetables, dairy/protein, and daily gentle movement.',
-    sourceName: 'IOM / National Academies of Medicine (2009); ICMR-NIN (2020)',
+    clinicalNote: 'Steady, gradual gain supports healthy fetal growth. Balance whole grains, dals, vegetables, dairy/protein, and daily gentle movement. Your doctor’s advice overrides the app.',
+    sourceName: 'IOM / National Academies of Medicine (2009)',
     sourceUrl: 'https://www.ncbi.nlm.nih.gov/books/NBK32813/'
   },
   {
@@ -81,10 +87,11 @@ export const WEIGHT_GAIN_GUIDELINES: WeightGainGuideline[] = [
     firstTrimesterMaxKg: 2.0,
     weeklyGainMinKg: 0.23,
     weeklyGainMaxKg: 0.33,
+    weeklyGainMeanKg: 0.28,
     totalGainMinKg: 7.0,
     totalGainMaxKg: 11.5,
     clinicalNote: 'Never diet for weight loss in pregnancy. Prioritise fibre, protein, vegetables, and steady blood-sugar meals as advised by your doctor.',
-    sourceName: 'IOM / National Academies of Medicine (2009); ICMR-NIN (2020)',
+    sourceName: 'IOM / National Academies of Medicine (2009)',
     sourceUrl: 'https://www.ncbi.nlm.nih.gov/books/NBK32813/'
   },
   {
@@ -99,10 +106,11 @@ export const WEIGHT_GAIN_GUIDELINES: WeightGainGuideline[] = [
     firstTrimesterMaxKg: 2.0,
     weeklyGainMinKg: 0.17,
     weeklyGainMaxKg: 0.27,
+    weeklyGainMeanKg: 0.22,
     totalGainMinKg: 5.0,
     totalGainMaxKg: 9.0,
     clinicalNote: 'Do not restrict essential nutrients or skip meals. Work closely with your obstetrician for personalised weight and blood-sugar targets.',
-    sourceName: 'IOM / National Academies of Medicine (2009); ICMR-NIN (2020)',
+    sourceName: 'IOM / National Academies of Medicine (2009)',
     sourceUrl: 'https://www.ncbi.nlm.nih.gov/books/NBK32813/'
   },
   {
@@ -113,14 +121,15 @@ export const WEIGHT_GAIN_GUIDELINES: WeightGainGuideline[] = [
     minBmi: 0,
     maxBmi: 18.5,
     plurality: 'twins',
-    firstTrimesterMinKg: 1.5,
-    firstTrimesterMaxKg: 3.0,
-    weeklyGainMinKg: 0.65,
-    weeklyGainMaxKg: 0.85,
-    totalGainMinKg: 22.0,
-    totalGainMaxKg: 28.0,
-    clinicalNote: 'Twin pregnancies require closer specialist monitoring and higher protein/calorie intake. Confirm exact targets with your obstetrician.',
-    sourceName: 'IOM / National Academies of Medicine (2009) Provisional Twin Guidance',
+    firstTrimesterMinKg: 0,
+    firstTrimesterMaxKg: 0,
+    weeklyGainMinKg: 0,
+    weeklyGainMaxKg: 0,
+    totalGainMinKg: 0,
+    totalGainMaxKg: 0,
+    askYourDoctor: true,
+    clinicalNote: 'Ask your doctor: IOM 2009 does not publish a numeric weight-gain range for underweight twin pregnancies. Follow your obstetrician’s personalised target.',
+    sourceName: 'IOM / National Academies of Medicine (2009) — insufficient data for underweight twins',
     sourceUrl: 'https://www.ncbi.nlm.nih.gov/books/NBK32813/'
   },
   {

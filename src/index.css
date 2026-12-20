@@ -28,9 +28,76 @@
   --ivory: #EFEFE9;
 }
 
+@font-face {
+  font-family: 'Noto Sans Kannada';
+  src: url('/fonts/NotoSansKannada-Regular.ttf') format('truetype');
+  font-weight: 400 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Noto Sans Kannada';
+  src: url('/fonts/NotoSansKannada-Bold.ttf') format('truetype');
+  font-weight: 600 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 @layer base {
   * {
-    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', 'Noto Sans Kannada', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Malayalam', 'Noto Sans Bengali', 'Noto Sans Gujarati', 'Noto Sans Gurmukhi', 'Noto Sans Oriya', 'Noto Sans Arabic', 'Noto Sans Ol Chiki', 'Noto Sans Meetei Mayek', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    font-family:
+      'Noto Sans Kannada',
+      'Noto Sans Devanagari',
+      'Noto Sans Tamil',
+      'Noto Sans Telugu',
+      'Noto Sans Malayalam',
+      'Noto Sans Bengali',
+      'Noto Sans Gujarati',
+      'Noto Sans Gurmukhi',
+      'Noto Sans Oriya',
+      'Noto Sans Arabic',
+      'Noto Sans Ol Chiki',
+      'Noto Sans Meetei Mayek',
+      'Plus Jakarta Sans',
+      'Inter',
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
+      Helvetica,
+      Arial,
+      sans-serif;
+  }
+
+  html[lang]:not([lang="en"]),
+  html[lang]:not([lang="en"]) body,
+  html[lang]:not([lang="en"]) button,
+  html[lang]:not([lang="en"]) input,
+  html[lang]:not([lang="en"]) select,
+  html[lang]:not([lang="en"]) textarea {
+    line-height: 1.55;
+  }
+
+  html[lang]:not([lang="en"]) button,
+  html[lang]:not([lang="en"]) span,
+  html[lang]:not([lang="en"]) p,
+  html[lang]:not([lang="en"]) h1,
+  html[lang]:not([lang="en"]) h2,
+  html[lang]:not([lang="en"]) h3,
+  html[lang]:not([lang="en"]) li,
+  html[lang]:not([lang="en"]) label {
+    overflow-wrap: break-word;
+  }
+
+  html[lang="kn"],
+  html[lang="kn"] body,
+  html[lang="kn"] button,
+  html[lang="kn"] input,
+  html[lang="kn"] select,
+  html[lang="kn"] textarea {
+    font-family: 'Noto Sans Kannada', 'Plus Jakarta Sans', sans-serif;
+    line-height: 1.55;
   }
 
   body {

@@ -4,15 +4,33 @@
     "name": "Ragi Mudde",
     "localName": "ರಾಗಿ ಮುದ್ದೆ",
     "language": "kn",
-    "states": ["Karnataka", "Andhra Pradesh", "Tamil Nadu"],
-    "districts": ["Mysuru", "Mandya", "Bengaluru Rural", "Ramanagara", "Tumakuru", "Hassan"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Andhra Pradesh",
+      "Tamil Nadu"
+    ],
+    "districts": [
+      "Mysuru",
+      "Mandya",
+      "Bengaluru Rural",
+      "Ramanagara",
+      "Tumakuru",
+      "Hassan"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "2 medium balls (250g cooked)",
     "calories": 248,
     "protein": 5.5,
-    "carbs": 52.0,
-    "fat": 2.0,
+    "carbs": 52,
+    "fat": 2,
     "fiber": 8.4,
     "iron": 2.9,
     "calcium": 248,
@@ -31,17 +49,33 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/ragi_mudde.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "ifct_direct"
   },
   {
     "id": "ka_ragi_roti",
     "name": "Ragi Roti",
     "localName": "ರಾಗಿ ರೊಟ್ಟಿ",
     "language": "kn",
-    "states": ["Karnataka"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Mandya", "Chikkamagaluru", "Shivamogga"],
-    "meal_slots": ["Breakfast", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Mandya",
+      "Chikkamagaluru",
+      "Shivamogga"
+    ],
+    "meal_slots": [
+      "Breakfast",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "2 flatbreads (160g)",
     "calories": 262,
     "protein": 6.4,
@@ -64,28 +98,47 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/ragi_roti.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_chitranna",
     "name": "Chitranna (Lemon Rice)",
     "localName": "ಚಿತ್ರಾನ್ನ",
     "language": "kn",
-    "states": ["Karnataka", "Tamil Nadu", "Andhra Pradesh"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Hassan", "Mandya"],
-    "meal_slots": ["Breakfast", "Lunch"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Tamil Nadu",
+      "Andhra Pradesh"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Hassan",
+      "Mandya"
+    ],
+    "meal_slots": [
+      "Breakfast",
+      "Lunch"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 plate (200g)",
     "calories": 292,
     "protein": 5.6,
-    "carbs": 49.0,
+    "carbs": 49,
     "fat": 8.2,
     "fiber": 2.4,
     "iron": 1.6,
     "calcium": 32,
     "folate": 28,
     "diet": "Vegetarian",
-    "allergens": ["Peanuts"],
+    "allergens": [
+      "Peanuts"
+    ],
     "safety": "Safe",
     "safetyReason": "Vitamin C from fresh lemon aids iron absorption; contains peanuts — skip peanuts if allergic.",
     "recipe": [
@@ -97,28 +150,49 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/chitranna.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_mosaru_anna",
     "name": "Mosaru Anna (Curd Rice)",
     "localName": "ಮೊಸರು ಅನ್ನ",
     "language": "kn",
-    "states": ["Karnataka", "Tamil Nadu", "Andhra Pradesh", "Telangana"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Mandya", "Udupi"],
-    "meal_slots": ["Lunch", "Evening Snack", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Tamil Nadu",
+      "Andhra Pradesh",
+      "Telangana"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Mandya",
+      "Udupi"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Evening Snack",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (220g)",
     "calories": 224,
     "protein": 6.8,
-    "carbs": 36.0,
+    "carbs": 36,
     "fat": 5.8,
     "fiber": 1.2,
     "iron": 0.6,
     "calcium": 190,
     "folate": 22,
     "diet": "Vegetarian",
-    "allergens": ["Dairy"],
+    "allergens": [
+      "Dairy"
+    ],
     "safety": "Safe",
     "safetyReason": "Soothing probiotic meal helpful for morning nausea and acidity; use fresh pasteurised curd.",
     "recipe": [
@@ -130,21 +204,38 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/mosaru_anna.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_green_palak_dosa",
     "name": "Palak Dosa (Spinach Crepe)",
     "localName": "ಪಾಲಕ್ ದೋಸೆ",
     "language": "kn",
-    "states": ["Karnataka", "Tamil Nadu", "Kerala"],
-    "districts": ["Mysuru", "Udupi", "Dakshina Kannada", "Bengaluru Urban"],
-    "meal_slots": ["Breakfast", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Tamil Nadu",
+      "Kerala"
+    ],
+    "districts": [
+      "Mysuru",
+      "Udupi",
+      "Dakshina Kannada",
+      "Bengaluru Urban"
+    ],
+    "meal_slots": [
+      "Breakfast",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "2 medium dosas (180g)",
     "calories": 236,
     "protein": 7.8,
-    "carbs": 38.0,
+    "carbs": 38,
     "fat": 5.9,
     "fiber": 3.8,
     "iron": 3.4,
@@ -163,17 +254,31 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/green_palak_dosa.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_rava_idli",
     "name": "Rava Idli",
     "localName": "ರವಾ ಇಡ್ಲಿ",
     "language": "kn",
-    "states": ["Karnataka"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Tumakuru", "Hassan"],
-    "meal_slots": ["Breakfast"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Tumakuru",
+      "Hassan"
+    ],
+    "meal_slots": [
+      "Breakfast"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "3 steamed idlis (180g)",
     "calories": 245,
     "protein": 7.2,
@@ -184,7 +289,11 @@
     "calcium": 92,
     "folate": 26,
     "diet": "Vegetarian",
-    "allergens": ["Gluten", "Dairy", "Tree Nuts"],
+    "allergens": [
+      "Gluten",
+      "Dairy",
+      "Tree Nuts"
+    ],
     "safety": "Safe",
     "safetyReason": "Light, steamed, easy-to-digest breakfast ideal during nausea; skip cashews if nut-allergic.",
     "recipe": [
@@ -196,21 +305,40 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/rava_idli.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_idli_vada",
     "name": "Steamed Idli with Sambar",
     "localName": "ಇಡ್ಲಿ ಸಾಂಬಾರ್",
     "language": "kn",
-    "states": ["Karnataka", "Tamil Nadu", "Kerala", "Andhra Pradesh", "Telangana"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Chennai", "Coimbatore", "Kochi"],
-    "meal_slots": ["Breakfast"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Tamil Nadu",
+      "Kerala",
+      "Andhra Pradesh",
+      "Telangana"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Chennai",
+      "Coimbatore",
+      "Kochi"
+    ],
+    "meal_slots": [
+      "Breakfast"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "3 idlis + 1 small bowl sambar (250g)",
     "calories": 258,
     "protein": 9.4,
-    "carbs": 47.0,
+    "carbs": 47,
     "fat": 3.6,
     "fiber": 4.2,
     "iron": 2.4,
@@ -229,21 +357,38 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/idli_vada.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_masala_dosa",
     "name": "Masala Dosa (Home Style)",
     "localName": "ಮಸಾಲೆ ದೋಸೆ",
     "language": "kn",
-    "states": ["Karnataka", "Tamil Nadu", "Kerala"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Udupi", "Dakshina Kannada"],
-    "meal_slots": ["Breakfast", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Tamil Nadu",
+      "Kerala"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Udupi",
+      "Dakshina Kannada"
+    ],
+    "meal_slots": [
+      "Breakfast",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 dosa with potato palya (220g)",
     "calories": 318,
     "protein": 7.4,
-    "carbs": 51.0,
+    "carbs": 51,
     "fat": 9.4,
     "fiber": 3.6,
     "iron": 2.1,
@@ -262,21 +407,38 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/masala_dosa.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_palav",
     "name": "Vegetable Palav",
     "localName": "ತರಕಾರಿ ಪಲಾವ್",
     "language": "kn",
-    "states": ["Karnataka", "Tamil Nadu", "Maharashtra"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Hassan", "Belagavi"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Tamil Nadu",
+      "Maharashtra"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Hassan",
+      "Belagavi"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 plate (240g)",
     "calories": 316,
-    "protein": 7.0,
-    "carbs": 52.0,
+    "protein": 7,
+    "carbs": 52,
     "fat": 8.9,
     "fiber": 4.5,
     "iron": 2.2,
@@ -295,28 +457,46 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/palav.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_mangalore_buns",
     "name": "Mangalore Buns (Banana Poori)",
     "localName": "ಮಂಗಳೂರು ಬನ್ಸ್",
     "language": "kn",
-    "states": ["Karnataka"],
-    "districts": ["Dakshina Kannada", "Udupi", "Uttara Kannada", "Mysuru"],
-    "meal_slots": ["Breakfast", "Evening Snack"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka"
+    ],
+    "districts": [
+      "Dakshina Kannada",
+      "Udupi",
+      "Uttara Kannada",
+      "Mysuru"
+    ],
+    "meal_slots": [
+      "Breakfast",
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "2 small buns (120g)",
     "calories": 334,
     "protein": 5.8,
-    "carbs": 50.0,
+    "carbs": 50,
     "fat": 12.3,
     "fiber": 2.4,
     "iron": 1.3,
     "calcium": 38,
     "folate": 24,
     "diet": "Vegetarian",
-    "allergens": ["Gluten", "Dairy"],
+    "allergens": [
+      "Gluten",
+      "Dairy"
+    ],
     "safety": "Safe in Moderation",
     "safetyReason": "Energy-dense coastal breakfast made with ripe banana and curd; enjoy occasionally due to deep frying.",
     "recipe": [
@@ -328,17 +508,32 @@
     "sourceUrl": "https://www.nin.res.in/dietaryguidelines/pdfjs/locale/DGI07052024P.pdf",
     "image": "/food-dataset/mangalore_buns.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_chicken_sukka",
     "name": "Kundapura Chicken Sukka (Well-Cooked)",
     "localName": "ಚಿಕನ್ ಸುಕ್ಕ",
     "language": "kn",
-    "states": ["Karnataka"],
-    "districts": ["Udupi", "Dakshina Kannada", "Mysuru", "Bengaluru Urban"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka"
+    ],
+    "districts": [
+      "Udupi",
+      "Dakshina Kannada",
+      "Mysuru",
+      "Bengaluru Urban"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (150g)",
     "calories": 265,
     "protein": 24.5,
@@ -361,21 +556,39 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/chicken_sukka.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ap_pesarattu",
     "name": "Pesarattu (Whole Green Gram Dosa)",
     "localName": "పెసరట్టు",
     "language": "te",
-    "states": ["Andhra Pradesh", "Telangana", "Karnataka"],
-    "districts": ["Vijayawada", "Visakhapatnam", "Guntur", "Hyderabad", "Mysuru"],
-    "meal_slots": ["Breakfast", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Andhra Pradesh",
+      "Telangana",
+      "Karnataka"
+    ],
+    "districts": [
+      "Vijayawada",
+      "Visakhapatnam",
+      "Guntur",
+      "Hyderabad",
+      "Mysuru"
+    ],
+    "meal_slots": [
+      "Breakfast",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "2 medium crepes (180g)",
     "calories": 248,
     "protein": 13.8,
-    "carbs": 35.0,
+    "carbs": 35,
     "fat": 5.8,
     "fiber": 7.6,
     "iron": 3.4,
@@ -394,22 +607,42 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/pesarattu.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_black_chickpea_salad",
     "name": "Black Chickpea Salad (Kala Chana Sundal)",
     "localName": "ಕಡಲೆಕಾಳು ಸಲಾಡ್ / சுண்டல்",
     "language": "kn",
-    "states": ["Karnataka", "Tamil Nadu", "Maharashtra", "Delhi", "Pan-India"],
-    "districts": ["Mysuru", "Chennai", "Pune", "Mumbai", "Bengaluru Urban"],
-    "meal_slots": ["Mid-Morning Snack", "Evening Snack"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Tamil Nadu",
+      "Maharashtra",
+      "Delhi",
+      "Pan-India"
+    ],
+    "districts": [
+      "Mysuru",
+      "Chennai",
+      "Pune",
+      "Mumbai",
+      "Bengaluru Urban"
+    ],
+    "meal_slots": [
+      "Mid-Morning Snack",
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (140g)",
     "calories": 196,
     "protein": 10.6,
     "carbs": 29.5,
-    "fat": 4.0,
+    "fat": 4,
     "fiber": 7.8,
     "iron": 3.6,
     "calcium": 74,
@@ -427,17 +660,42 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/black_chickpea_salad.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_daal",
     "name": "Moong & Toor Dal Tadka",
     "localName": "ಬೇಳೆ ಸಾರು / दाल तड़का",
     "language": "hi",
-    "states": ["Pan-India", "Karnataka", "Maharashtra", "Uttar Pradesh", "Gujarat", "Tamil Nadu", "Kerala", "Andhra Pradesh", "Telangana"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Mumbai", "Pune", "Hyderabad", "Chennai"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Pan-India",
+      "Karnataka",
+      "Maharashtra",
+      "Uttar Pradesh",
+      "Gujarat",
+      "Tamil Nadu",
+      "Kerala",
+      "Andhra Pradesh",
+      "Telangana"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Mumbai",
+      "Pune",
+      "Hyderabad",
+      "Chennai"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 medium bowl (180g)",
     "calories": 176,
     "protein": 9.8,
@@ -460,17 +718,38 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/daal.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_thick_poha",
     "name": "Vegetable Poha (Avalakki)",
     "localName": "ಅವಲಕ್ಕಿ / पोहा",
     "language": "kn",
-    "states": ["Maharashtra", "Karnataka", "Madhya Pradesh", "Gujarat", "Pan-India"],
-    "districts": ["Pune", "Mumbai", "Mysuru", "Belagavi", "Indore", "Nagpur"],
-    "meal_slots": ["Breakfast", "Evening Snack"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Maharashtra",
+      "Karnataka",
+      "Madhya Pradesh",
+      "Gujarat",
+      "Pan-India"
+    ],
+    "districts": [
+      "Pune",
+      "Mumbai",
+      "Mysuru",
+      "Belagavi",
+      "Indore",
+      "Nagpur"
+    ],
+    "meal_slots": [
+      "Breakfast",
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 plate (180g)",
     "calories": 252,
     "protein": 5.2,
@@ -481,7 +760,9 @@
     "calcium": 36,
     "folate": 38,
     "diet": "Vegetarian",
-    "allergens": ["Peanuts"],
+    "allergens": [
+      "Peanuts"
+    ],
     "safety": "Safe",
     "safetyReason": "Beaten rice retains iron well; adding green peas and lemon juice supports iron uptake. Skip peanuts if allergic.",
     "recipe": [
@@ -493,28 +774,51 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/thick_poha.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_kadai_paneer",
     "name": "Kadai Paneer (Home Style)",
     "localName": "ಪನೀರ್ ಕಡಾಯಿ / कड़ाही पनीर",
     "language": "hi",
-    "states": ["Pan-India", "Punjab", "Delhi", "Maharashtra", "Karnataka", "Uttar Pradesh"],
-    "districts": ["Delhi", "Chandigarh", "Mumbai", "Bengaluru Urban", "Mysuru"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Pan-India",
+      "Punjab",
+      "Delhi",
+      "Maharashtra",
+      "Karnataka",
+      "Uttar Pradesh"
+    ],
+    "districts": [
+      "Delhi",
+      "Chandigarh",
+      "Mumbai",
+      "Bengaluru Urban",
+      "Mysuru"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (160g)",
     "calories": 292,
     "protein": 15.6,
-    "carbs": 12.0,
+    "carbs": 12,
     "fat": 20.2,
     "fiber": 2.4,
     "iron": 1.1,
     "calcium": 310,
     "folate": 32,
     "diet": "Vegetarian",
-    "allergens": ["Dairy"],
+    "allergens": [
+      "Dairy"
+    ],
     "safety": "Safe",
     "safetyReason": "Excellent calcium and protein source; always make with freshly boiled/pasteurised milk paneer and cook thoroughly.",
     "recipe": [
@@ -526,17 +830,38 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/kadai_paneer.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_egg_gravy",
     "name": "Well-Cooked Egg Curry (Anda Gravy)",
     "localName": "ಮೊಟ್ಟೆ ಸಾರು / अंडा करी",
     "language": "kn",
-    "states": ["Pan-India", "Karnataka", "Kerala", "Tamil Nadu", "Maharashtra", "West Bengal"],
-    "districts": ["Mysuru", "Kochi", "Chennai", "Mumbai", "Kolkata"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Pan-India",
+      "Karnataka",
+      "Kerala",
+      "Tamil Nadu",
+      "Maharashtra",
+      "West Bengal"
+    ],
+    "districts": [
+      "Mysuru",
+      "Kochi",
+      "Chennai",
+      "Mumbai",
+      "Kolkata"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "2 hard-boiled eggs with gravy (200g)",
     "calories": 268,
     "protein": 14.8,
@@ -547,7 +872,9 @@
     "calcium": 72,
     "folate": 52,
     "diet": "Eggetarian",
-    "allergens": ["Eggs"],
+    "allergens": [
+      "Eggs"
+    ],
     "safety": "Safe",
     "safetyReason": "Rich in choline, protein, and vitamin B12 for fetal brain growth; eggs must be hard-boiled (solid yolk & white).",
     "recipe": [
@@ -559,28 +886,52 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/egg_gravy.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_fish_curry",
     "name": "Low-Mercury Fish Curry (Rohu / Sardine)",
     "localName": "ಮೀನಿನ ಸಾರು / മീൻ കറി",
     "language": "ml",
-    "states": ["Kerala", "Karnataka", "Tamil Nadu", "West Bengal", "Goa", "Maharashtra"],
-    "districts": ["Kochi", "Thiruvananthapuram", "Mangaluru", "Udupi", "Kolkata", "Mumbai"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Kerala",
+      "Karnataka",
+      "Tamil Nadu",
+      "West Bengal",
+      "Goa",
+      "Maharashtra"
+    ],
+    "districts": [
+      "Kochi",
+      "Thiruvananthapuram",
+      "Mangaluru",
+      "Udupi",
+      "Kolkata",
+      "Mumbai"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (150g cooked)",
     "calories": 218,
-    "protein": 21.0,
+    "protein": 21,
     "carbs": 6.5,
-    "fat": 12.0,
+    "fat": 12,
     "fiber": 1.4,
     "iron": 1.8,
     "calcium": 165,
     "folate": 18,
     "diet": "Non-Vegetarian",
-    "allergens": ["Fish"],
+    "allergens": [
+      "Fish"
+    ],
     "safety": "Safe",
     "safetyReason": "Choose low-mercury local fish (sardine, rohu, pomfret, mackerel), well-cooked, up to 2–3 servings/week for DHA.",
     "recipe": [
@@ -592,22 +943,43 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/fish_curry.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_saag",
     "name": "Leafy Greens Saag (Spinach & Methi)",
     "localName": "ಸೊಪ್ಪು ಪಲ್ಯ / साग",
     "language": "hi",
-    "states": ["Pan-India", "Punjab", "Karnataka", "Maharashtra", "Uttar Pradesh", "Tamil Nadu"],
-    "districts": ["Mysuru", "Amritsar", "Ludhiana", "Delhi", "Pune"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Pan-India",
+      "Punjab",
+      "Karnataka",
+      "Maharashtra",
+      "Uttar Pradesh",
+      "Tamil Nadu"
+    ],
+    "districts": [
+      "Mysuru",
+      "Amritsar",
+      "Ludhiana",
+      "Delhi",
+      "Pune"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (150g)",
     "calories": 128,
     "protein": 4.8,
     "carbs": 11.5,
-    "fat": 7.0,
+    "fat": 7,
     "fiber": 4.6,
     "iron": 4.2,
     "calcium": 185,
@@ -625,17 +997,40 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/saag.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_sliced_fruits",
     "name": "Seasonal Fresh Fruit Bowl (Apple, Banana, Orange)",
     "localName": "ಹಣ್ಣುಗಳ ಬಟ್ಟಲು / फलों का कटोरा",
     "language": "hi",
-    "states": ["Pan-India", "Karnataka", "Tamil Nadu", "Kerala", "Maharashtra", "Andhra Pradesh", "Telangana"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Mumbai", "Hyderabad", "Chennai", "Kochi"],
-    "meal_slots": ["Mid-Morning Snack", "Evening Snack"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Pan-India",
+      "Karnataka",
+      "Tamil Nadu",
+      "Kerala",
+      "Maharashtra",
+      "Andhra Pradesh",
+      "Telangana"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Mumbai",
+      "Hyderabad",
+      "Chennai",
+      "Kochi"
+    ],
+    "meal_slots": [
+      "Mid-Morning Snack",
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (160g)",
     "calories": 106,
     "protein": 1.4,
@@ -658,28 +1053,49 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/sliced_fruits.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "ifct_direct"
   },
   {
     "id": "in_soy_chunk_pulao",
     "name": "Soya Chunk Vegetable Pulao",
     "localName": "ಸೋಯಾ ಪಲಾವ್ / सोया पुलाव",
     "language": "hi",
-    "states": ["Pan-India", "Karnataka", "Maharashtra", "Uttar Pradesh", "Punjab"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Pune", "Lucknow"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Pan-India",
+      "Karnataka",
+      "Maharashtra",
+      "Uttar Pradesh",
+      "Punjab"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Pune",
+      "Lucknow"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 plate (230g)",
     "calories": 308,
     "protein": 17.5,
-    "carbs": 45.0,
+    "carbs": 45,
     "fat": 6.4,
     "fiber": 5.2,
     "iron": 3.8,
     "calcium": 96,
     "folate": 62,
     "diet": "Vegetarian",
-    "allergens": ["Soy"],
+    "allergens": [
+      "Soy"
+    ],
     "safety": "Safe",
     "safetyReason": "High-protein vegetarian meal; boil soya chunks thoroughly and space 2–3 hours apart from thyroid tablets if taking levothyroxine.",
     "recipe": [
@@ -691,17 +1107,36 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/soy_chunk_pulao.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_mango_chia_pudding",
     "name": "Ripe Mango & Chia Curd Bowl",
     "localName": "ಮಾವಿನ ಹಣ್ಣು ಚಿಯಾ ಬೌಲ್",
     "language": "kn",
-    "states": ["Pan-India", "Karnataka", "Maharashtra", "Andhra Pradesh", "Kerala"],
-    "districts": ["Mysuru", "Ratnagiri", "Bengaluru Urban", "Mumbai"],
-    "meal_slots": ["Mid-Morning Snack", "Evening Snack"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Pan-India",
+      "Karnataka",
+      "Maharashtra",
+      "Andhra Pradesh",
+      "Kerala"
+    ],
+    "districts": [
+      "Mysuru",
+      "Ratnagiri",
+      "Bengaluru Urban",
+      "Mumbai"
+    ],
+    "meal_slots": [
+      "Mid-Morning Snack",
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (180g)",
     "calories": 196,
     "protein": 6.4,
@@ -712,7 +1147,9 @@
     "calcium": 175,
     "folate": 48,
     "diet": "Vegetarian",
-    "allergens": ["Dairy"],
+    "allergens": [
+      "Dairy"
+    ],
     "safety": "Safe in Moderation",
     "safetyReason": "Good omega-3, calcium, and fibre; monitor ripe mango portion if you have gestational diabetes.",
     "recipe": [
@@ -723,21 +1160,39 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/mango_chia_pudding.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_veg_tikkis",
     "name": "Pan-Seared Vegetable & Dal Tikki",
     "localName": "ತರಕಾರಿ ಟಿಕ್ಕಿ / वेज टिक्की",
     "language": "hi",
-    "states": ["Pan-India", "Delhi", "Punjab", "Maharashtra", "Karnataka"],
-    "districts": ["Delhi", "Pune", "Mumbai", "Mysuru"],
-    "meal_slots": ["Evening Snack"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Pan-India",
+      "Delhi",
+      "Punjab",
+      "Maharashtra",
+      "Karnataka"
+    ],
+    "districts": [
+      "Delhi",
+      "Pune",
+      "Mumbai",
+      "Mysuru"
+    ],
+    "meal_slots": [
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "2 medium tikkis (130g)",
     "calories": 212,
     "protein": 6.8,
-    "carbs": 29.0,
+    "carbs": 29,
     "fat": 7.6,
     "fiber": 4.5,
     "iron": 2.1,
@@ -756,28 +1211,48 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/veg_tikkis.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_carrot_halwa",
     "name": "Carrot Halwa (Low Sugar, Milk Based)",
     "localName": "ಗಜ್ಜರಿ ಹಲ್ವಾ / गाजर का हलवा",
     "language": "hi",
-    "states": ["Pan-India", "Punjab", "Delhi", "Karnataka", "Maharashtra"],
-    "districts": ["Delhi", "Chandigarh", "Mysuru", "Mumbai"],
-    "meal_slots": ["Evening Snack"],
-    "trimester_suitability": [2, 3],
+    "states": [
+      "Pan-India",
+      "Punjab",
+      "Delhi",
+      "Karnataka",
+      "Maharashtra"
+    ],
+    "districts": [
+      "Delhi",
+      "Chandigarh",
+      "Mysuru",
+      "Mumbai"
+    ],
+    "meal_slots": [
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      2,
+      3
+    ],
     "servingSize": "1 small bowl (100g)",
     "calories": 208,
     "protein": 4.6,
-    "carbs": 28.0,
+    "carbs": 28,
     "fat": 8.6,
     "fiber": 2.1,
     "iron": 0.9,
     "calcium": 122,
     "folate": 18,
     "diet": "Vegetarian",
-    "allergens": ["Dairy", "Tree Nuts"],
+    "allergens": [
+      "Dairy",
+      "Tree Nuts"
+    ],
     "safety": "Safe in Moderation",
     "safetyReason": "Good vitamin A and calcium treat; limit portion and sugar, especially if managing blood sugar/GDM.",
     "recipe": [
@@ -788,17 +1263,37 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/carrot_halwa.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_toasted_sandwich",
     "name": "Whole Wheat Vegetable & Paneer Sandwich",
     "localName": "ತರಕಾರಿ ಸ್ಯಾಂಡ್‌ವಿಚ್",
     "language": "en",
-    "states": ["Pan-India", "Karnataka", "Maharashtra", "Delhi", "Tamil Nadu"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Mumbai", "Delhi", "Chennai"],
-    "meal_slots": ["Breakfast", "Evening Snack"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Pan-India",
+      "Karnataka",
+      "Maharashtra",
+      "Delhi",
+      "Tamil Nadu"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Mumbai",
+      "Delhi",
+      "Chennai"
+    ],
+    "meal_slots": [
+      "Breakfast",
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "2 toasted slices (150g)",
     "calories": 276,
     "protein": 11.4,
@@ -809,7 +1304,10 @@
     "calcium": 162,
     "folate": 42,
     "diet": "Vegetarian",
-    "allergens": ["Gluten", "Dairy"],
+    "allergens": [
+      "Gluten",
+      "Dairy"
+    ],
     "safety": "Safe",
     "safetyReason": "Quick balanced snack with whole wheat bread, washed vegetables, and fresh pasteurised paneer.",
     "recipe": [
@@ -820,23 +1318,41 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/toasted_sandwich.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "in_brinjal_chutney",
     "name": "Roasted Brinjal Chutney (Badanekayi Gojju)",
     "localName": "ಬದನೆಕಾಯಿ ಚಟ್ನಿ",
     "language": "kn",
-    "states": ["Karnataka", "Andhra Pradesh", "Telangana", "Maharashtra"],
-    "districts": ["Mysuru", "Dharwad", "Hyderabad", "Pune"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Andhra Pradesh",
+      "Telangana",
+      "Maharashtra"
+    ],
+    "districts": [
+      "Mysuru",
+      "Dharwad",
+      "Hyderabad",
+      "Pune"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 small katori (80g)",
     "calories": 82,
     "protein": 1.8,
     "carbs": 8.5,
     "fat": 4.5,
-    "fiber": 3.0,
+    "fiber": 3,
     "iron": 0.9,
     "calcium": 24,
     "folate": 22,
@@ -852,22 +1368,38 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": "/food-dataset/brinjal_chutney.jpg",
     "imageAttribution": "PregNutri Local Verified Dataset – Real dish photograph",
-    "imageLicense": "Project Verified Real Photo"
+    "imageLicense": "Project Verified Real Photo",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_akki_rotti",
     "name": "Akki Rotti (Rice Flatbread with Greens)",
     "localName": "ಅಕ್ಕಿ ರೊಟ್ಟಿ",
     "language": "kn",
-    "states": ["Karnataka"],
-    "districts": ["Mysuru", "Kodagu", "Hassan", "Mandya", "Bengaluru Rural"],
-    "meal_slots": ["Breakfast", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka"
+    ],
+    "districts": [
+      "Mysuru",
+      "Kodagu",
+      "Hassan",
+      "Mandya",
+      "Bengaluru Rural"
+    ],
+    "meal_slots": [
+      "Breakfast",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "2 medium rottis (160g)",
     "calories": 286,
     "protein": 4.8,
-    "carbs": 51.0,
-    "fat": 7.0,
+    "carbs": 51,
+    "fat": 7,
     "fiber": 3.2,
     "iron": 1.4,
     "calcium": 48,
@@ -884,28 +1416,46 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": null,
     "imageAttribution": "Placeholder – verified local photo not yet uploaded",
-    "imageLicense": "N/A"
+    "imageLicense": "N/A",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_bisibele_bath",
     "name": "Bisibele Bath (Lentil, Rice & Veg Stew)",
     "localName": "ಬಿಸಿಬೇಳೆ ಬಾತ್",
     "language": "kn",
-    "states": ["Karnataka"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Mandya", "Tumakuru"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Mandya",
+      "Tumakuru"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (250g)",
     "calories": 318,
     "protein": 10.6,
-    "carbs": 50.0,
+    "carbs": 50,
     "fat": 8.4,
     "fiber": 6.8,
     "iron": 3.2,
     "calcium": 76,
     "folate": 86,
     "diet": "Vegetarian",
-    "allergens": ["Peanuts", "Tree Nuts"],
+    "allergens": [
+      "Peanuts",
+      "Tree Nuts"
+    ],
     "safety": "Safe",
     "safetyReason": "Complete one-bowl protein, fibre, and vegetable meal; keep spice mild if you have heartburn. Skip nuts if allergic.",
     "recipe": [
@@ -917,17 +1467,35 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": null,
     "imageAttribution": "Placeholder – verified local photo not yet uploaded",
-    "imageLicense": "N/A"
+    "imageLicense": "N/A",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_hesaru_kaalu_usli",
     "name": "Hesaru Kaalu Usli (Sprouted Moong Stir-Fry)",
     "localName": "ಹೆಸರುಕಾಳು ಉಸ್ಲಿ",
     "language": "kn",
-    "states": ["Karnataka", "Maharashtra", "Tamil Nadu"],
-    "districts": ["Mysuru", "Mandya", "Hassan", "Dharwad"],
-    "meal_slots": ["Mid-Morning Snack", "Evening Snack", "Breakfast"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Maharashtra",
+      "Tamil Nadu"
+    ],
+    "districts": [
+      "Mysuru",
+      "Mandya",
+      "Hassan",
+      "Dharwad"
+    ],
+    "meal_slots": [
+      "Mid-Morning Snack",
+      "Evening Snack",
+      "Breakfast"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (130g)",
     "calories": 168,
     "protein": 10.4,
@@ -950,21 +1518,36 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": null,
     "imageAttribution": "Placeholder – verified local photo not yet uploaded",
-    "imageLicense": "N/A"
+    "imageLicense": "N/A",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_nuchinunde",
     "name": "Nuchinunde (Steamed Lentil & Herb Dumplings)",
     "localName": "ನುಚ್ಚಿನುಂಡೆ",
     "language": "kn",
-    "states": ["Karnataka"],
-    "districts": ["Mysuru", "Bengaluru Urban", "Mandya", "Chikkamagaluru"],
-    "meal_slots": ["Breakfast", "Evening Snack"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka"
+    ],
+    "districts": [
+      "Mysuru",
+      "Bengaluru Urban",
+      "Mandya",
+      "Chikkamagaluru"
+    ],
+    "meal_slots": [
+      "Breakfast",
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "3 steamed dumplings (150g)",
     "calories": 218,
     "protein": 11.2,
-    "carbs": 31.0,
+    "carbs": 31,
     "fat": 5.4,
     "fiber": 5.8,
     "iron": 2.8,
@@ -983,28 +1566,50 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": null,
     "imageAttribution": "Placeholder – verified local photo not yet uploaded",
-    "imageLicense": "N/A"
+    "imageLicense": "N/A",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_ragi_malt",
     "name": "Ragi Malt (Ambli with Milk)",
     "localName": "ರಾಗಿ ಅಂಬಲಿ / ಮಾಲ್ಟ್",
     "language": "kn",
-    "states": ["Karnataka", "Tamil Nadu", "Andhra Pradesh", "Telangana"],
-    "districts": ["Mysuru", "Mandya", "Bengaluru Rural", "Coimbatore", "Salem"],
-    "meal_slots": ["Mid-Morning Snack", "Evening Snack", "Breakfast"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Tamil Nadu",
+      "Andhra Pradesh",
+      "Telangana"
+    ],
+    "districts": [
+      "Mysuru",
+      "Mandya",
+      "Bengaluru Rural",
+      "Coimbatore",
+      "Salem"
+    ],
+    "meal_slots": [
+      "Mid-Morning Snack",
+      "Evening Snack",
+      "Breakfast"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 tall glass (250ml)",
     "calories": 172,
     "protein": 6.4,
     "carbs": 27.5,
-    "fat": 4.0,
+    "fat": 4,
     "fiber": 2.8,
     "iron": 1.4,
     "calcium": 248,
     "folate": 18,
     "diet": "Vegetarian",
-    "allergens": ["Dairy"],
+    "allergens": [
+      "Dairy"
+    ],
     "safety": "Safe",
     "safetyReason": "Cooling, calcium-rich beverage ideal for hydration and bone support; use minimal jaggery if watching blood sugar.",
     "recipe": [
@@ -1016,21 +1621,39 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": null,
     "imageAttribution": "Placeholder – verified local photo not yet uploaded",
-    "imageLicense": "N/A"
+    "imageLicense": "N/A",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "ka_jolada_rotti",
     "name": "Jolada Rotti (Sorghum Flatbread with Dal)",
     "localName": "ಜೋಳದ ರೊಟ್ಟಿ",
     "language": "kn",
-    "states": ["Karnataka", "Maharashtra", "Telangana"],
-    "districts": ["Hubballi-Dharwad", "Belagavi", "Kalaburagi", "Vijayapura", "Mysuru"],
-    "meal_slots": ["Lunch", "Dinner"],
-    "trimester_suitability": [1, 2, 3],
+    "states": [
+      "Karnataka",
+      "Maharashtra",
+      "Telangana"
+    ],
+    "districts": [
+      "Hubballi-Dharwad",
+      "Belagavi",
+      "Kalaburagi",
+      "Vijayapura",
+      "Mysuru"
+    ],
+    "meal_slots": [
+      "Lunch",
+      "Dinner"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "2 rottis (140g)",
     "calories": 236,
     "protein": 6.8,
-    "carbs": 47.0,
+    "carbs": 47,
     "fat": 2.3,
     "fiber": 6.8,
     "iron": 2.7,
@@ -1048,28 +1671,40 @@
     "sourceUrl": "https://www.nin.res.in/ebooks/IFCT2017.pdf",
     "image": null,
     "imageAttribution": "Placeholder – verified local photo not yet uploaded",
-    "imageLicense": "N/A"
+    "imageLicense": "N/A",
+    "method": "calculated_from_ingredients"
   },
   {
     "id": "avoid_unpasteurised_milk",
     "name": "Unpasteurised / Raw Milk & Soft Raw Cheese",
     "localName": "ಕುದಿಸದ ಹಸಿ ಹಾಲು",
     "language": "en",
-    "states": ["Pan-India"],
+    "states": [
+      "Pan-India"
+    ],
     "districts": [],
-    "meal_slots": ["Breakfast", "Evening Snack"],
-    "trimester_suitability": [1, 2, 3],
+    "meal_slots": [
+      "Breakfast",
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 glass (200ml)",
     "calories": 124,
     "protein": 6.4,
     "carbs": 9.8,
     "fat": 6.6,
-    "fiber": 0.0,
+    "fiber": 0,
     "iron": 0.1,
     "calcium": 240,
     "folate": 10,
     "diet": "Vegetarian",
-    "allergens": ["Dairy"],
+    "allergens": [
+      "Dairy"
+    ],
     "safety": "Avoid",
     "safetyReason": "Raw/unpasteurised milk and cheese may carry Listeria, Salmonella, or E. coli. Always boil milk thoroughly before drinking.",
     "recipe": [
@@ -1079,17 +1714,27 @@
     "sourceUrl": "https://www.nin.res.in/dietaryguidelines/pdfjs/locale/DGI07052024P.pdf",
     "image": null,
     "imageAttribution": "Avoid item – no food image displayed",
-    "imageLicense": "N/A"
+    "imageLicense": "N/A",
+    "method": "ifct_direct"
   },
   {
     "id": "avoid_raw_papaya",
     "name": "Raw / Unripe Papaya",
     "localName": "ಕಾಯಿ ಪಪ್ಪಾಯಿ",
     "language": "kn",
-    "states": ["Pan-India"],
+    "states": [
+      "Pan-India"
+    ],
     "districts": [],
-    "meal_slots": ["Mid-Morning Snack", "Lunch"],
-    "trimester_suitability": [1, 2, 3],
+    "meal_slots": [
+      "Mid-Morning Snack",
+      "Lunch"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "100g",
     "calories": 32,
     "protein": 0.5,
@@ -1110,21 +1755,31 @@
     "sourceUrl": "https://www.nin.res.in/dietaryguidelines/pdfjs/locale/DGI07052024P.pdf",
     "image": null,
     "imageAttribution": "Avoid item – no food image displayed",
-    "imageLicense": "N/A"
+    "imageLicense": "N/A",
+    "method": "ifct_direct"
   },
   {
     "id": "avoid_raw_sprouts",
     "name": "Raw Uncooked Sprouts",
     "localName": "ಬೇಯಿಸದ ಮೊಳಕೆ ಕಾಳು",
     "language": "kn",
-    "states": ["Pan-India"],
+    "states": [
+      "Pan-India"
+    ],
     "districts": [],
-    "meal_slots": ["Mid-Morning Snack", "Evening Snack"],
-    "trimester_suitability": [1, 2, 3],
+    "meal_slots": [
+      "Mid-Morning Snack",
+      "Evening Snack"
+    ],
+    "trimester_suitability": [
+      1,
+      2,
+      3
+    ],
     "servingSize": "1 bowl (100g)",
     "calories": 82,
     "protein": 6.4,
-    "carbs": 13.0,
+    "carbs": 13,
     "fat": 0.5,
     "fiber": 3.4,
     "iron": 1.6,
@@ -1141,6 +1796,7 @@
     "sourceUrl": "https://www.who.int/health-topics/food-safety",
     "image": null,
     "imageAttribution": "Avoid item – no food image displayed",
-    "imageLicense": "N/A"
+    "imageLicense": "N/A",
+    "method": "ifct_direct"
   }
 ]

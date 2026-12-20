@@ -67,10 +67,10 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
     const num = getTrimesterNumber(currentTrimester);
     if (num === 1) return t('charts.trimester1', '1st Trimester (Weeks 1–13)');
     if (num === 2) return t('charts.trimester2', '2nd Trimester (Weeks 14–27)');
-    if (isUrgent) return '3rd Trimester • Contact doctor today';
-    if (isPastDue) return '3rd Trimester • Past due date';
-    if (termStatus === 'due_today') return '3rd Trimester • Due today';
-    if (termStatus === 'full_term') return '3rd Trimester • Full term';
+    if (isUrgent) return `${t('trimester.3rd', '3rd Trimester')} • ${t('charts.contactDoctorToday', 'Contact doctor today')}`;
+    if (isPastDue) return `${t('trimester.3rd', '3rd Trimester')} • ${t('stage.past_due_calm_badge', 'Past Due Date')}`;
+    if (termStatus === 'due_today') return `${t('trimester.3rd', '3rd Trimester')} • ${t('stage.dueToday', 'Due today')}`;
+    if (termStatus === 'full_term') return `${t('trimester.3rd', '3rd Trimester')} • ${t('stage.fullTerm', 'Full term')}`;
     return t('charts.trimester3', '3rd Trimester (Weeks 28–40)');
   }, [currentTrimester, isPregnancyEnded, pregnancyStatus, isUrgent, isPastDue, termStatus, t]);
 
@@ -105,23 +105,25 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
   const statusBadgeText = useMemo(() => {
     if (isPregnancyEnded) return t('stage.stopped', 'Tracking ended');
     if (!hasWeek) return t('stage.pendingSetup', 'Dates Needed');
-    if (termStatus === 'due_today') return 'Due today';
-    if (termStatus === 'full_term') return 'Full term';
-    if (isUrgent) return 'Contact doctor today';
-    if (isPastDue) return `${overdueDays}d past due`;
+    if (termStatus === 'due_today') return t('stage.dueToday', 'Due today');
+    if (termStatus === 'full_term') return t('stage.fullTerm', 'Full term');
+    if (isUrgent) return t('charts.contactDoctorToday', 'Contact doctor today');
+    if (isPastDue) return `${overdueDays} ${t('common.dayPlural', 'days')} ${t('charts.pastDueShort', 'past due')}`;
     return `${progressPct}% ${t('common.complete', 'Complete')}`;
   }, [isPregnancyEnded, hasWeek, termStatus, isUrgent, isPastDue, overdueDays, progressPct, t]);
 
   const centerSubLabel = useMemo(() => {
     if (isPregnancyEnded) return t('stage.stopped', 'Tracking ended');
     if (!hasWeek) return t('stage.addDates', 'Add LMP / EDD');
-    if (termStatus === 'due_today') return 'Due today';
+    if (termStatus === 'due_today') return t('stage.dueToday', 'Due today');
     if (termStatus === 'full_term' && typeof daysToDelivery === 'number') {
-      return `${daysToDelivery}d to due date`;
+      return `${daysToDelivery} ${daysToDelivery === 1 ? t('common.daySingular', 'day') : t('common.dayPlural', 'days')} ${t('notif.toDueDate', 'to due date')}`;
     }
-    if (isUrgent) return 'Call doctor today';
-    if (isPastDue) return `${overdueDays}d past due`;
-    if (typeof daysToDelivery === 'number') return `${daysToDelivery}d to due date`;
+    if (isUrgent) return t('charts.contactDoctorToday', 'Call doctor today');
+    if (isPastDue) return `${overdueDays} ${t('common.dayPlural', 'days')} ${t('charts.pastDueShort', 'past due')}`;
+    if (typeof daysToDelivery === 'number') {
+      return `${daysToDelivery} ${daysToDelivery === 1 ? t('common.daySingular', 'day') : t('common.dayPlural', 'days')} ${t('notif.toDueDate', 'to due date')}`;
+    }
     return `${remainingWeeks} ${t('charts.remainingWeeks', 'weeks left')}`;
   }, [isPregnancyEnded, hasWeek, termStatus, daysToDelivery, isUrgent, isPastDue, overdueDays, remainingWeeks, t]);
 
@@ -248,14 +250,14 @@ export const PregnancyDonutChart: React.FC<PregnancyDonutChartProps> = ({
               {!hasWeek
                 ? '--'
                 : termStatus === 'due_today'
-                ? 'Due today'
+                ? t('stage.dueToday', 'Due today')
                 : isUrgent
-                ? 'Contact doctor today'
+                ? t('charts.contactDoctorToday', 'Contact doctor today')
                 : isPastDue
-                ? `${overdueDays}d past due`
+                ? `${overdueDays} ${overdueDays === 1 ? t('common.daySingular', 'day') : t('common.dayPlural', 'days')} ${t('charts.pastDueShort', 'past due')}`
                 : typeof daysToDelivery === 'number'
-                ? `${daysToDelivery} ${daysToDelivery === 1 ? 'day' : 'days'} to due date`
-                : termStatusLabel || `${remainingWeeks}w left`}
+                ? `${daysToDelivery} ${daysToDelivery === 1 ? t('common.daySingular', 'day') : t('common.dayPlural', 'days')} ${t('notif.toDueDate', 'to due date')}`
+                : termStatusLabel || `${remainingWeeks} ${t('charts.remainingWeeks', 'weeks left')}`}
             </span>
           </div>
 

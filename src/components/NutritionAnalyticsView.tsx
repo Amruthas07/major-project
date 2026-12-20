@@ -284,7 +284,7 @@ export const NutritionAnalyticsView: React.FC<NutritionAnalyticsViewProps> = ({
 
         {/* Weight Curve Chart */}
         <div className="h-72 w-full pt-2">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <AreaChart data={weightCurveData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
               <defs>
                 <linearGradient id="weightBand" x1="0" y1="0" x2="0" y2="1">
@@ -356,7 +356,7 @@ export const NutritionAnalyticsView: React.FC<NutritionAnalyticsViewProps> = ({
           </div>
 
           <div className="h-64 w-full pt-4">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <BarChart data={sevenDaysData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
                 <XAxis dataKey="dayName" tickLine={false} stroke="#94A3B8" fontSize={11} />
@@ -383,7 +383,7 @@ export const NutritionAnalyticsView: React.FC<NutritionAnalyticsViewProps> = ({
           </div>
 
           <div className="h-64 w-full pt-4">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <LineChart data={sevenDaysData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
                 <XAxis dataKey="dayName" tickLine={false} stroke="#94A3B8" fontSize={11} />
@@ -410,7 +410,7 @@ export const NutritionAnalyticsView: React.FC<NutritionAnalyticsViewProps> = ({
           </div>
 
           <div className="h-64 w-full pt-4">
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0}>
               <BarChart data={sevenDaysData} margin={{ top: 10, right: 10, left: -10, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#F1F5F9" />
                 <XAxis dataKey="dayName" tickLine={false} stroke="#94A3B8" fontSize={11} />

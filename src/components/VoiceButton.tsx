@@ -379,29 +379,37 @@ export const VoiceSchemeButton: React.FC<VoiceSchemeButtonProps> = ({
   };
 
   const labels = VOICE_LABELS[currentLanguageCode] || VOICE_LABELS.en;
-  const sizeClasses = size === 'sm' ? 'px-3 py-1.5 text-xs' : 'px-4 py-2 text-xs font-bold';
+  const sizeClasses = size === 'sm' ? 'px-3.5 py-2 text-xs font-bold' : 'px-4 py-2 text-xs font-bold';
+  const ariaText = isSpeaking
+    ? t('schemeIcon.stop', labels.stop)
+    : t('schemeIcon.listen', labels.listen);
 
   return (
     <div className="relative inline-flex items-center">
       <button
         type="button"
         onClick={handleClick}
-        className={`inline-flex items-center gap-1.5 rounded-full transition cursor-pointer shadow-xs ${
+        aria-label={ariaText}
+        className={`inline-flex items-center gap-2 rounded-full transition cursor-pointer shadow-xs ${
           isSpeaking
             ? 'bg-[#BA1A1A] text-white hover:bg-[#93000A] animate-pulse ring-2 ring-red-400'
             : 'bg-[#423329] hover:bg-[#2C211A] text-white'
         } ${sizeClasses} ${className}`}
-        title={isSpeaking ? t('voice.stop', 'Stop') : t('voice.listenScheme', 'Listen to Scheme')}
+        title={ariaText}
       >
         {isSpeaking ? (
           <>
-            <Square className="w-3.5 h-3.5 fill-current text-white" />
-            <span>🔇 {labels.stop}</span>
+            <span className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+              <Square className="w-4 h-4 fill-current text-white" aria-hidden="true" />
+            </span>
+            <span>{labels.stop}</span>
           </>
         ) : (
           <>
-            <Volume2 className="w-3.5 h-3.5 text-[#BBA58F]" />
-            <span>🔊 {labels.listen}</span>
+            <span className="w-7 h-7 rounded-full bg-amber-400 text-[#2C211A] flex items-center justify-center shrink-0 shadow-xs">
+              <Volume2 className="w-4 h-4" strokeWidth={2.5} aria-hidden="true" />
+            </span>
+            <span>{labels.listen}</span>
           </>
         )}
       </button>

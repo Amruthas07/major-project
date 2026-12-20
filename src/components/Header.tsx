@@ -67,7 +67,7 @@ export const Header: React.FC<HeaderProps> = ({
   const locLang = currentLanguage.code;
   const primaryLoc = localizeLocationName(profile.village || globalLocation.village || profile.taluk || globalLocation.taluk || profile.district || globalLocation.district || profile.city || globalLocation.city, locLang);
   const districtLoc = localizeLocationName(profile.district || globalLocation.district, locLang);
-  const stateLoc = localizeLocationName(profile.state || globalLocation.state || 'Karnataka', locLang);
+  const stateLoc = localizeLocationName(profile.state || globalLocation.state, locLang);
   const { setIsSosModalOpen, waterIntakeMl, trimesterRdaTargets, getSelectedDayNutrition, dailyMealCheckIns } = useAppContext();
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [langSearch, setLangSearch] = useState('');
@@ -117,6 +117,8 @@ export const Header: React.FC<HeaderProps> = ({
       (l) =>
         l.name.toLowerCase().includes(q) ||
         l.native.toLowerCase().includes(q) ||
+        l.code.toLowerCase().includes(q) ||
+        (l.script && l.script.toLowerCase().includes(q)) ||
         (l.region && l.region.toLowerCase().includes(q))
     );
   }, [langSearch]);
@@ -204,16 +206,14 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={onOpenProfile}
               className="flex items-center space-x-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#523D35]/70 hover:bg-[#523D35] text-[#EFEFE9] text-xs font-bold border border-[#BBA58F]/40 transition shadow-xs max-w-[180px] sm:max-w-[280px] cursor-pointer"
-              title={`Profile Location: ${profile.village || globalLocation.village ? `${profile.village || globalLocation.village}, ` : ''}${profile.taluk || globalLocation.taluk ? `${profile.taluk || globalLocation.taluk}, ` : ''}${profile.district || globalLocation.district || ''}, ${profile.state || globalLocation.state || 'Karnataka'}. Click to manage in Edit Profile.`}
+              title={`Profile Location: ${[profile.village || globalLocation.village, profile.taluk || globalLocation.taluk, profile.district || globalLocation.district, profile.state || globalLocation.state].filter(Boolean).join(', ') || t('header.setLocation', 'Set location')}. Click to manage in Edit Profile.`}
             >
               <MapPin className="w-3.5 h-3.5 text-[#BBA58F] shrink-0" />
               <span className="truncate hidden sm:inline text-[#EFEFE9]">
-                {primaryLoc}
-                {districtLoc && primaryLoc !== districtLoc ? `, ${districtLoc}` : ''}
-                {`, ${stateLoc}`}
+                {[primaryLoc, districtLoc && primaryLoc !== districtLoc ? districtLoc : '', stateLoc].filter(Boolean).join(', ') || t('header.setLocation', 'Set location')}
               </span>
               <span className="truncate sm:hidden text-[#EFEFE9]">
-                {primaryLoc || localizeLocationName('Mysuru', locLang)}
+                {primaryLoc || stateLoc || t('header.setLocation', 'Set location')}
               </span>
             </button>
 
@@ -252,7 +252,7 @@ export const Header: React.FC<HeaderProps> = ({
                         <span><DualText textKey="header.selectLanguage" fallback="Select Language" className="text-[#EFEFE9] font-bold" /></span>
                       </span>
                       <span className="text-[10px] text-[#223030] font-bold bg-[#BBA58F] px-2 py-0.5 rounded-full">
-                        {ALL_INDIAN_LANGUAGES.length} Languages
+                        {ALL_INDIAN_LANGUAGES.length} {t('header.languagesCount', 'Languages')}
                       </span>
                     </div>
                     <div className="relative">
@@ -261,7 +261,8 @@ export const Header: React.FC<HeaderProps> = ({
                         type="text"
                         value={langSearch}
                         onChange={(e) => setLangSearch(e.target.value)}
-                        placeholder="Search language / भाषा खोजें..."
+                        placeholder={t('header.searchLanguage', 'Search language...')}
+                        aria-label={t('header.searchLanguage', 'Search language...')}
                         className="w-full bg-[#523D35]/50 text-[#EFEFE9] text-xs pl-8 pr-7 py-1.5 rounded-xl border border-[#959D90]/50 focus:border-[#BBA58F] outline-none placeholder-[#959D90]"
                         autoFocus
                       />
@@ -305,11 +306,11 @@ export const Header: React.FC<HeaderProps> = ({
                         >
                           <div className="flex items-center gap-2 min-w-0 pr-2">
                             <div className="flex flex-col min-w-0">
-                              <span className={`text-xs truncate ${isSelected ? 'text-[#EFEFE9] font-bold' : 'text-[#E8D9CD]'}`}>
+                              <span className={`text-xs whitespace-normal break-words leading-snug ${isSelected ? 'text-[#EFEFE9] font-bold' : 'text-[#E8D9CD]'}`}>
                                 {lang.name} — {lang.native}
                               </span>
                               {lang.region && (
-                                <span className="text-[10px] text-[#BBA58F] truncate">
+                                <span className="text-[10px] text-[#BBA58F] whitespace-normal break-words leading-snug">
                                   {lang.region} • {lang.script}
                                 </span>
                               )}
@@ -468,7 +469,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               onClick={() => setShowConfirmReset(true)}
               className="p-2 rounded-lg bg-[#523D35]/60 hover:bg-[#523D35] text-[#E8D9CD] hover:text-[#EFEFE9] border border-[#523D35] transition cursor-pointer"
-              title={currentUser ? "Account & Reset Options" : "Reset Sample Data"}
+              title={currentUser ? t('header.accountAndReset', 'Account & Reset Options') : t('header.resetMyData', 'Reset my data')}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -484,9 +485,7 @@ export const Header: React.FC<HeaderProps> = ({
               {currentUser ? `User Session: ${currentUser.name}` : 'Reset Application State?'}
             </h3>
             <p className="text-xs text-[#E8D9CD] mb-5 leading-relaxed">
-              {currentUser
-                ? 'You can log out of your session, or reset sample data back to standard ICMR defaults.'
-                : 'This will restore all default ICMR nutrition targets, meal plans, clinical records, and weight logs back to factory defaults.'}
+              {t('header.resetMyDataDesc', 'This will clear all your logged meals, weights and reports')}
             </p>
             <div className="flex items-center justify-end space-x-2">
               <button

@@ -265,7 +265,7 @@ export const ClinicalReportView: React.FC<ClinicalReportViewProps> = ({
             </div>
 
             <div className="h-72 sm:h-80 w-full pt-4">
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <ComposedChart data={chartData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#959D90" strokeOpacity={0.3} />
                   <XAxis dataKey="week" stroke="#523D35" fontSize={12} tickLine={false} />

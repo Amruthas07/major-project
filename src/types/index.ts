@@ -375,9 +375,11 @@ export type FacilityTypeCategory =
 export interface HealthFacility {
   id: string;
   name: string;
+  name_kn?: string;
   category: FacilityTypeCategory;
   facilityType?: string; // e.g. "Govt Tertiary Maternity Hospital", "Primary Health Centre (PHC)"
   address: string;
+  address_kn?: string;
   city: string;
   district?: string;
   state?: string;

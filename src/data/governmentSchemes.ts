@@ -216,9 +216,9 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
       ta: "ஆதார் அட்டை, தாய் அட்டை (MCP), உள்ளூர் குடியிருப்பு சான்றிதழ்.",
       te: "ఆధಾರ್ కార్డు, తల్లి కార్డు (MCP), స్థానిక నివాస ధృవీకరణ పత్రం."
     },
-    officialPortalUrl: "https://yuvakanaja.in/healthfamily-welfare-dept-en/matru-poorna-scheme/",
-    website: "https://yuvakanaja.in/healthfamily-welfare-dept-en/matru-poorna-scheme/",
-    sourceUrl: "https://yuvakanaja.in/healthfamily-welfare-dept-en/matru-poorna-scheme/",
+    officialPortalUrl: "https://dwcd.karnataka.gov.in",
+    website: "https://dwcd.karnataka.gov.in",
+    sourceUrl: "https://dwcd.karnataka.gov.in",
     lastVerified: "2026-08-12",
     isActive: true
   },
@@ -268,9 +268,9 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
       ta: "ரேஷன் கார்டு, ஆதார் அட்டை, வங்கி கணக்கு புத்தகம், மொபைல் எண்.",
       te: "రేషన్ కార్డు, ఆధార్ కార్డు, బ్యాంక్ పాస్ బుక్, మొబైల్ సంఖ్య."
     },
-    officialPortalUrl: "https://sevasindhuservices.karnataka.gov.in",
-    website: "https://sevasindhuservices.karnataka.gov.in",
-    sourceUrl: "https://sevasindhuservices.karnataka.gov.in",
+    officialPortalUrl: "https://sevasindhugs.karnataka.gov.in",
+    website: "https://sevasindhugs.karnataka.gov.in",
+    sourceUrl: "https://sevasindhugs.karnataka.gov.in",
     lastVerified: "2026-08-12",
     isActive: true
   },
@@ -320,9 +320,9 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
       ta: "தாய் அட்டை (MCP), BPL அட்டை, அரசு மருத்துவமனை விடுப்பு சான்றிதழ், ஆதார் அட்டை.",
       te: "తల్లి కార్డు (MCP), బిపిఎల్ కార్డు, ఆసుపత్రి డిశ్చార్జ్ పత్రం, ఆధార్ కార్డు."
     },
-    officialPortalUrl: "https://karnataka.gov.in",
-    website: "https://karnataka.gov.in",
-    sourceUrl: "https://karnataka.gov.in",
+    officialPortalUrl: "https://karhfw.karnataka.gov.in",
+    website: "https://karhfw.karnataka.gov.in",
+    sourceUrl: "https://karhfw.karnataka.gov.in",
     lastVerified: "2026-08-12",
     isActive: true
   },
@@ -476,8 +476,8 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
       ta: "ஆதார் அட்டை, அரிசி அட்டை (BPL), ஆரோக்கியஸ்ரீ அடையாள அட்டை, வங்கி கணக்கு விவரம்.",
       te: "ఆధార్ కార్డు, రైస్ కార్డు, ఆరోగ్యశ్రీ కార్డు, బ్యాంక్ ఖాతా వివరాలు."
     },
-    officialPortalUrl: "https://gramawardsachivalayam.ap.gov.in",
-    website: "https://gramawardsachivalayam.ap.gov.in",
+    officialPortalUrl: "https://hmfw.ap.gov.in",
+    website: "https://hmfw.ap.gov.in",
     sourceUrl: "https://aarogyasri.ap.gov.in",
     lastVerified: "2026-08-12",
     isActive: true
@@ -528,9 +528,9 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
       ta: "ஆதார் அட்டை, வங்கி கணக்கு புத்தகம், தாய் பதிவு ஐடி, அரசு மருத்துவமனை பிரசவ சான்றிதழ்.",
       te: "ఆధಾರ್ కార్డు, బ్యాంక్ పాస్ బుక్, తల్లి రిజిస్ట్రేషన్ సంఖ్య, ప్రభుత్వ ఆసుపత్రి ప్రసవ ధృవీకరణ పత్రం."
     },
-    officialPortalUrl: "https://kcrkit.telangana.gov.in",
-    website: "https://kcrkit.telangana.gov.in",
-    sourceUrl: "https://kcrkit.telangana.gov.in",
+    officialPortalUrl: "https://chfw.telangana.gov.in",
+    website: "https://chfw.telangana.gov.in",
+    sourceUrl: "https://chfw.telangana.gov.in",
     lastVerified: "2026-08-12",
     isActive: true
   },

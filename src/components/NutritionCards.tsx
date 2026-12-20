@@ -1,6 +1,6 @@
 import React from 'react';
-import { useTranslation } from '../i18n/translations';
-import { Sparkles, ShieldCheck } from 'lucide-react';
+import { useLanguage } from '../services/language_service';
+import { ShieldCheck } from 'lucide-react';
 
 export interface NutritionData {
   calories: number;
@@ -26,13 +26,13 @@ export interface NutritionCardsProps {
   lang?: string;
 }
 
-export default function NutritionCards({ nutritionData, targets, lang = 'en' }: NutritionCardsProps) {
-  const { t } = useTranslation(lang);
+export default function NutritionCards({ nutritionData, targets }: NutritionCardsProps) {
+  const { t } = useLanguage();
 
   const cards = [
     {
       key: 'calories',
-      label: t('calories'),
+      label: t('nutrient.calories', 'Calories'),
       clinicalTag: t('tag.energy', 'Energy & Metabolic Fuel'),
       current: nutritionData.calories,
       target: targets?.calories || 2050,
@@ -41,7 +41,7 @@ export default function NutritionCards({ nutritionData, targets, lang = 'en' }: 
     },
     {
       key: 'protein',
-      label: t('protein'),
+      label: t('nutrient.protein', 'Protein'),
       clinicalTag: t('tag.protein', 'Tissue & Fetal Growth'),
       current: nutritionData.protein,
       target: targets?.protein || 80,
@@ -50,7 +50,7 @@ export default function NutritionCards({ nutritionData, targets, lang = 'en' }: 
     },
     {
       key: 'carbs',
-      label: t('carbs'),
+      label: t('nutrient.carbs', 'Carbs'),
       clinicalTag: t('tag.carbs', 'Whole Grains & Stamina'),
       current: nutritionData.carbs,
       target: targets?.carbs || 250,
@@ -59,7 +59,7 @@ export default function NutritionCards({ nutritionData, targets, lang = 'en' }: 
     },
     {
       key: 'fibre',
-      label: t('fibre'),
+      label: t('nutrient.fibre', 'Fibre'),
       clinicalTag: t('tag.fibre', 'Smooth Digestion & Colon'),
       current: nutritionData.fibre,
       target: targets?.fibre || 30,
@@ -68,7 +68,7 @@ export default function NutritionCards({ nutritionData, targets, lang = 'en' }: 
     },
     {
       key: 'iron',
-      label: t('iron'),
+      label: t('nutrient.iron', 'Iron'),
       clinicalTag: t('tag.iron', 'Hemoglobin & Oxygen Flow'),
       current: nutritionData.iron,
       target: targets?.iron || 27,
@@ -77,7 +77,7 @@ export default function NutritionCards({ nutritionData, targets, lang = 'en' }: 
     },
     {
       key: 'calcium',
-      label: t('calcium'),
+      label: t('nutrient.calcium', 'Calcium'),
       clinicalTag: t('tag.calcium', 'Fetal Skeletal Strength'),
       current: nutritionData.calcium,
       target: targets?.calcium || 1000,
@@ -90,12 +90,12 @@ export default function NutritionCards({ nutritionData, targets, lang = 'en' }: 
     <div className="bg-gradient-to-br from-white via-[#EFEFE9]/60 to-[#E8D9CD]/30 rounded-3xl p-6 sm:p-7 shadow-lg border border-[#BBA58F]/50">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-3 border-b border-[#959D90]/30 pb-4">
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h2 className="text-xl sm:text-2xl font-black text-[#223030] tracking-tight">
-              {t('todaysNutrition')}
+              {t('todaysNutrition', "Today's Nutrition")}
             </h2>
             <span className="text-[10px] px-2.5 py-0.5 bg-[#523D35] text-[#EFEFE9] rounded-full font-bold uppercase tracking-wider shadow-2xs">
-              {t('badge.3dDailyTarget', '3D Daily Target')}
+              {t('badge.3dDailyTarget', 'Daily Target')}
             </span>
           </div>
         </div>

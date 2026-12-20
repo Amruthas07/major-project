@@ -29,8 +29,8 @@ export const WelfareSchemesView: React.FC<WelfareSchemesViewProps> = ({ schemes,
   const { userProfile } = useAppContext();
   const { selectedLanguage, currentLanguageCode, t } = useLanguage();
   const activeLang = selectedLanguage || currentLanguageCode || 'en';
-  const activeState = userProfile?.state || globalLocation?.state || 'Karnataka';
-  const activeCity = userProfile?.district || globalLocation?.city || globalLocation?.district || 'Bengaluru';
+  const activeState = userProfile?.state || globalLocation?.state || '';
+  const activeCity = userProfile?.district || globalLocation?.city || globalLocation?.district || '';
 
   const STATE_NAMES_LOCALIZED: Record<string, Record<string, string>> = {
     'Karnataka': { kn: 'ಕರ್ನಾಟಕ', hi: 'कर्नाटक', ta: 'கர்நாடகா', te: 'కర్ణాటక', ml: 'കർണാടക' },
@@ -62,30 +62,16 @@ export const WelfareSchemesView: React.FC<WelfareSchemesViewProps> = ({ schemes,
   const localizedState = STATE_NAMES_LOCALIZED[activeState]?.[activeLang] || activeState;
   const localizedCity = CITY_NAMES_LOCALIZED[activeCity]?.[activeLang] || activeCity;
 
-  const [activeCategory, setActiveCategory] = useState<'all-applicable' | 'central' | 'my-state'>('all-applicable');
-
-  const categories = [
-    { id: 'all-applicable' as const, label: t('schemes.allApplicable', 'All Applicable Schemes') },
-    { id: 'central' as const, label: t('schemes.centralSchemes', '🇮🇳 Central Schemes') },
-    { id: 'my-state' as const, label: `📍 ${localizedState} ${t('schemes.stateSchemes', 'Schemes')}` }
-  ];
-
   // Strict state isolation check: only match when scheme.state matches user's active state
   const isForCurrentState = (s: WelfareScheme) => {
     if (s.category !== 'State Government') return false;
     return isMatchingState(s.state, activeState);
   };
 
-  const filteredSchemes = schemes.filter((s) => {
-    if (activeCategory === 'central') {
-      return s.category === 'Central Government';
-    }
-    if (activeCategory === 'my-state') {
-      return isForCurrentState(s);
-    }
-    // 'all-applicable': Central government schemes + Current state's schemes ONLY (strictly excludes other states)
-    return s.category === 'Central Government' || isForCurrentState(s);
-  });
+  // Show ONLY nationwide Central Government schemes + the user's saved state schemes
+  const filteredSchemes = schemes.filter(
+    (s) => s.category === 'Central Government' || isForCurrentState(s)
+  );
 
   return (
     <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-300">
@@ -100,7 +86,11 @@ export const WelfareSchemesView: React.FC<WelfareSchemesViewProps> = ({ schemes,
               </div>
               <div className="inline-flex items-center space-x-1 px-3 py-1 rounded-full bg-[#223030] text-[#EFEFE9] text-xs font-semibold">
                 <MapPin className="w-3 h-3 text-[#BBA58F]" />
-                <span>{t('common.state', 'State')}: {localizedState} ({localizedCity})</span>
+                <span>
+                  {activeState
+                    ? `${t('common.state', 'State')}: ${localizedState}${localizedCity ? ` (${localizedCity})` : ''}`
+                    : t('schemes.centralOnlyLabel', 'Central Schemes')}
+                </span>
               </div>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#223030] tracking-tight flex items-center gap-2">
@@ -108,25 +98,10 @@ export const WelfareSchemesView: React.FC<WelfareSchemesViewProps> = ({ schemes,
               <span>{t('schemes.title', 'Indian Maternal Government Welfare Schemes')}</span>
             </h1>
             <p className="text-sm text-[#523D35] mt-1 max-w-2xl">
-              {t('schemes.subtitle', `Official central and state financial compensation schemes, nutrition kits, and institutional delivery cash incentives tailored for expecting mothers in ${activeState} and across India.`)}
+              {activeState
+                ? t('schemes.subtitle', `Official central and state financial compensation schemes, nutrition kits, and institutional delivery cash incentives tailored for expecting mothers in ${activeState} and across India.`)
+                : t('schemes.centralSubtitle', 'Central government schemes for all pregnant women')}
             </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setActiveCategory(cat.id)}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                  activeCategory === cat.id
-                    ? 'bg-[#223030] text-[#EFEFE9] shadow-xs'
-                    : 'bg-[#EFEFE9] hover:bg-[#BBA58F]/30 text-[#523D35] border border-[#959D90]/40'
-                }`}
-              >
-                {cat.label}
-              </button>
-            ))}
           </div>
         </div>
       </div>

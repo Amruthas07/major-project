@@ -216,6 +216,11 @@ export function assessPregnancyWeight(params: {
     statusLabel = 'Needs doctor attention';
     guidanceTitle = 'Please contact your doctor or hospital';
     guidanceBody = redFlags[0];
+  } else if (guideline.askYourDoctor) {
+    status = 'on_track';
+    statusLabel = 'Ask your doctor';
+    guidanceTitle = 'Ask your doctor for your target range';
+    guidanceBody = guideline.clinicalNote;
   } else if (currentWeightKg < expectedForWeek.expectedMinKg - 2.0) {
     status = 'needs_doctor_attention';
     statusLabel = 'Needs doctor attention';

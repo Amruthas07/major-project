@@ -599,7 +599,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return sanitized;
   };
 
-  // 3. User Profile (Single Source of Truth per Authenticated User)
+  // 3. User Profile (Single Source of Truth per Authenticated User — never fall back to another account's cache)
   const [userProfile, setUserProfile] = useState<UserProfile>(() => {
     const active = authService.getActiveUser();
     if (active) {
@@ -623,13 +623,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         };
       }
     }
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_PROFILE);
-      if (saved) return sanitizeUserProfile(JSON.parse(saved));
-    } catch (e) {
-      console.warn('Failed to load profile', e);
-    }
-    return INITIAL_USER_PROFILE;
+    return { ...INITIAL_USER_PROFILE };
   });
 
   const updateUserProfile = (
@@ -673,7 +667,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       };
 
       try {
-        localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(updated));
         if (currentUser?.id) {
           localStorage.setItem(`profile_${currentUser.id}`, JSON.stringify(updated));
           authService.updateUserProfile(currentUser.id, updated);
@@ -699,17 +692,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       });
 
       const updatedLoc: GlobalLocationState = {
-        state: hierarchy.state || userProfile.state || 'Karnataka',
-        district: hierarchy.district || userProfile.district || 'Mysuru',
-        city: hierarchy.district || userProfile.city || userProfile.district || 'Mysuru',
-        taluk: hierarchy.taluk || userProfile.taluk,
-        village: hierarchy.village || userProfile.village,
-        townOrVillage: hierarchy.village || userProfile.village,
-        region: hierarchy.region || 'South India',
+        state: hierarchy.state || userProfile.state || '',
+        district: hierarchy.district || userProfile.district || '',
+        city: hierarchy.district || userProfile.city || userProfile.district || '',
+        taluk: hierarchy.taluk || userProfile.taluk || '',
+        village: hierarchy.village || userProfile.village || '',
+        townOrVillage: hierarchy.village || userProfile.village || '',
+        region: (hierarchy.region || 'National') as GlobalLocationState['region'],
         country: 'India',
-        latitude: hierarchy.latitude || 12.0621,
-        longitude: hierarchy.longitude || 76.5412,
-        pincode: userProfile.pincode || hierarchy.pincode,
+        latitude: hierarchy.latitude || 0,
+        longitude: hierarchy.longitude || 0,
+        pincode: userProfile.pincode || hierarchy.pincode || '',
         formattedAddress: [
           hierarchy.village || userProfile.village,
           hierarchy.taluk || userProfile.taluk,
@@ -851,10 +844,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     } catch (e) {}
   };
 
-  // 6. Central Planned Meals (across all 7 days)
+  // 6. Central Planned Meals (across all 7 days, strictly scoped by active account)
   const [meals, setMeals] = useState<PlannedMeal[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_MEALS);
+      const active = authService.getActiveUser();
+      if (!active?.id) return [];
+      const saved = localStorage.getItem(`meals_${active.id}`);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -864,8 +859,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     } catch (e) {
       console.warn('Failed to load meals from storage', e);
     }
+    const loc = GlobalLocationService.getLocation();
+    if (!loc.state || !userProfile.dietPreference) {
+      return [];
+    }
     return LocationNutritionEngine.generateLocationMealPlan(
-      GlobalLocationService.getLocation(),
+      loc,
       userProfile.dietPreference,
       pregnancyStage.trimester || '2nd Trimester',
       {
@@ -876,23 +875,22 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     );
   });
 
-  // Save meals to localStorage whenever updated
+  // Save meals to UID-scoped localStorage whenever updated
   const persistMeals = (updatedMeals: PlannedMeal[]) => {
     setMeals(updatedMeals);
     try {
-      localStorage.setItem(STORAGE_KEY_MEALS, JSON.stringify(updatedMeals));
       if (currentUser?.id) {
         localStorage.setItem(`meals_${currentUser.id}`, JSON.stringify(updatedMeals));
       }
     } catch (e) {}
   };
 
-  // Per-date meal check-ins map keyed by YYYY-MM-DD in user's timezone (auto-resets at 00:00 local time)
+  // Per-date meal check-ins map keyed by user ID + YYYY-MM-DD (never leaks across accounts)
   const [dailyMealCheckIns, setDailyMealCheckIns] = useState<DailyMealCheckInsMap>(() => {
     try {
       const active = authService.getActiveUser();
-      const key = active?.id ? `${STORAGE_KEY_DAILY_CHECKINS}_${active.id}` : STORAGE_KEY_DAILY_CHECKINS;
-      const saved = localStorage.getItem(key) || localStorage.getItem(STORAGE_KEY_DAILY_CHECKINS);
+      if (!active?.id) return {};
+      const saved = localStorage.getItem(`${STORAGE_KEY_DAILY_CHECKINS}_${active.id}`);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed && typeof parsed === 'object') return parsed;
@@ -1243,15 +1241,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   };
 
-  // 13. Water intake & Daily logs (Real local date-aware, starts at 0 for new days, preserves history)
+  // 13. Water intake & Daily logs (Strictly per-user keyed, starts at 0 for new accounts)
   const [dailyWaterLogs, setDailyWaterLogs] = useState<Record<string, number>>(() => {
     try {
       const active = authService.getActiveUser();
-      const userKey = active ? `daily_water_${active.id}` : STORAGE_KEY_DAILY_WATER_LOGS;
-      const saved = localStorage.getItem(userKey);
+      if (!active?.id) return {};
+      const saved = localStorage.getItem(`daily_water_${active.id}`);
       if (saved) return JSON.parse(saved);
-      const globalSaved = localStorage.getItem(STORAGE_KEY_DAILY_WATER_LOGS);
-      if (globalSaved) return JSON.parse(globalSaved);
     } catch (e) {}
     return {};
   });
@@ -1623,7 +1619,31 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
 
     setIsAuthModalOpen(false);
+    // Always clear previous account's in-memory records when switching accounts or onboarding a new user
+    const resetAccountState = () => {
+      setMeals([]);
+      setLoggedMeals([]);
+      setDailyWaterLogs({});
+      setDailyMealCheckIns({});
+      setWeightRecords([]);
+      setClinicalReports([]);
+      try {
+        localStorage.removeItem(STORAGE_KEY_PROFILE);
+        localStorage.removeItem(STORAGE_KEY_MEALS);
+        localStorage.removeItem(STORAGE_KEY_LOGGED_MEALS);
+        localStorage.removeItem(STORAGE_KEY_DAILY_CHECKINS);
+        localStorage.removeItem(STORAGE_KEY_DAILY_WATER_LOGS);
+        localStorage.removeItem(STORAGE_KEY_WATER);
+        localStorage.removeItem(STORAGE_KEY_WEIGHT);
+        localStorage.removeItem(STORAGE_KEY_REPORTS);
+        localStorage.removeItem('pregnutri_read_notifs_v1');
+      } catch {}
+    };
+
     if (needsProfileSetup) {
+      resetAccountState();
+      const clearedLoc = GlobalLocationService.getInstance().clearLocation();
+      setGlobalLocation(clearedLoc);
       const initialProfileForUser: UserProfile = {
         ...INITIAL_USER_PROFILE,
         name: user.name,
@@ -1635,10 +1655,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setUserProfile(initialProfileForUser);
       try {
         localStorage.setItem(`profile_${user.id}`, JSON.stringify(initialProfileForUser));
-        localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(initialProfileForUser));
       } catch (e) {}
       setIsProfileSetupModalOpen(true);
     } else {
+      resetAccountState();
+      // Hydrate only this user's UID-scoped records
+      try {
+        const uw = localStorage.getItem(`daily_water_${user.id}`);
+        if (uw) setDailyWaterLogs(JSON.parse(uw));
+        const uc = localStorage.getItem(`${STORAGE_KEY_DAILY_CHECKINS}_${user.id}`);
+        if (uc) setDailyMealCheckIns(JSON.parse(uc));
+        const uwt = localStorage.getItem(`${STORAGE_KEY_WEIGHT}_${user.id}`);
+        if (uwt) {
+          const pw = JSON.parse(uwt);
+          if (Array.isArray(pw)) setWeightRecords(pw);
+        }
+        const ur = localStorage.getItem(`${STORAGE_KEY_REPORTS}_${user.id}`);
+        if (ur) {
+          const pr = JSON.parse(ur);
+          if (Array.isArray(pr)) setClinicalReports(pr);
+        }
+      } catch {}
       setIsProfileSetupModalOpen(false);
       let loadedProfile: UserProfile | null = null;
       let loadedLocation: GlobalLocationState | null = null;
@@ -1698,7 +1735,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         try {
           localStorage.removeItem(STORAGE_KEY_LEGACY_TRIMESTER);
           localStorage.setItem(`profile_${user.id}`, JSON.stringify(normalizedProfile));
-          localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(normalizedProfile));
         } catch (e) {}
       } else {
         const fallbackProf: UserProfile = {
@@ -1771,7 +1807,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       try {
         localStorage.removeItem(STORAGE_KEY_LEGACY_TRIMESTER);
         localStorage.setItem(`profile_${currentUser.id}`, JSON.stringify(syncedProfile));
-        localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(syncedProfile));
         await firestoreService.setDoc('users', currentUser.id, {
           uid: currentUser.id,
           name: syncedProfile.name,
@@ -1806,11 +1841,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const logout = async () => {
-    if (currentUser?.id) {
-      try {
-        localStorage.removeItem(`profile_${currentUser.id}`);
-      } catch (e) {}
-    }
     try {
       await auth.signOut();
     } catch (e) {
@@ -1818,17 +1848,28 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
     authService.logout();
     setCurrentUser(null);
-    setUserProfile(INITIAL_USER_PROFILE);
+    setUserProfile({ ...INITIAL_USER_PROFILE });
+    setMeals([]);
+    setLoggedMeals([]);
+    setDailyWaterLogs({});
+    setDailyMealCheckIns({});
+    setWeightRecords([]);
+    setClinicalReports([]);
+    setMedications([]);
+    setGlobalLocation(GlobalLocationService.getInstance().clearLocation());
     try {
       localStorage.removeItem(STORAGE_KEY_PROFILE);
       localStorage.removeItem(STORAGE_KEY_MEALS);
       localStorage.removeItem(STORAGE_KEY_WATER);
       localStorage.removeItem(STORAGE_KEY_DAILY_WATER_LOGS);
+      localStorage.removeItem(STORAGE_KEY_DAILY_CHECKINS);
       localStorage.removeItem(STORAGE_KEY_LOGGED_MEALS);
       localStorage.removeItem(STORAGE_KEY_WEIGHT);
       localStorage.removeItem(STORAGE_KEY_REPORTS);
       localStorage.removeItem(STORAGE_KEY_MEDS);
       localStorage.removeItem('pregnutri_ai_chat_history_v2');
+      localStorage.removeItem('pregnutri_read_notifs_v1');
+      localStorage.removeItem('pregnutri_global_location_v3');
     } catch (e) {}
     setIsAuthModalOpen(true);
   };
@@ -1882,22 +1923,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [loggedMeals, setLoggedMeals] = useState<LoggedMealRecord[]>(() => {
     try {
       const active = authService.getActiveUser();
-      const userKey = active ? `logged_meals_${active.id}` : STORAGE_KEY_LOGGED_MEALS;
-      const saved = localStorage.getItem(userKey) || localStorage.getItem(STORAGE_KEY_LOGGED_MEALS);
+      if (!active?.id) return [];
+      const userKey = `logged_meals_${active.id}`;
+      const saved = localStorage.getItem(userKey);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed)) {
           const { migrated, report } = migrateMealLogs(
             parsed as MigratedMealRecord[],
-            active?.id || 'guest',
+            active.id,
             DEFAULT_TIMEZONE
           );
           if (report.flaggedCount > 0) {
             try {
-              localStorage.setItem(STORAGE_KEY_LOGGED_MEALS, JSON.stringify(migrated));
-              if (active?.id) {
-                localStorage.setItem(`logged_meals_${active.id}`, JSON.stringify(migrated));
-              }
+              localStorage.setItem(userKey, JSON.stringify(migrated));
             } catch {}
           }
           return migrated as LoggedMealRecord[];
@@ -1910,9 +1949,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Record migration report once on mount / user switch so UI can inform the user honestly
   useEffect(() => {
     try {
-      const activeId = currentUser?.id || 'guest';
-      const userKey = currentUser?.id ? `logged_meals_${currentUser.id}` : STORAGE_KEY_LOGGED_MEALS;
-      const saved = localStorage.getItem(userKey) || localStorage.getItem(STORAGE_KEY_LOGGED_MEALS);
+      if (!currentUser?.id) {
+        setMigrationReport(null);
+        return;
+      }
+      const activeId = currentUser.id;
+      const userKey = `logged_meals_${activeId}`;
+      const saved = localStorage.getItem(userKey);
       if (!saved) {
         setMigrationReport(null);
         return;
@@ -1929,7 +1972,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       );
       if (report.flaggedCount > alreadyHidden) {
         try {
-          localStorage.setItem(STORAGE_KEY_LOGGED_MEALS, JSON.stringify(migrated));
           if (currentUser?.id) {
             localStorage.setItem(`logged_meals_${currentUser.id}`, JSON.stringify(migrated));
           }
@@ -1944,7 +1986,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const persistLoggedMeals = (updated: LoggedMealRecord[]) => {
     try {
-      localStorage.setItem(STORAGE_KEY_LOGGED_MEALS, JSON.stringify(updated));
       if (currentUser?.id) {
         localStorage.setItem(`logged_meals_${currentUser.id}`, JSON.stringify(updated));
       }
@@ -2016,12 +2057,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   };
 
-  // 15. Clinical Weight Records (Real user entries only — zero seeded mock data)
+  // 15. Clinical Weight Records (Real user entries only, strictly per-user keyed)
   const [weightRecords, setWeightRecords] = useState<WeightRecord[]>(() => {
     try {
       const active = authService.getActiveUser();
-      const key = active ? `${STORAGE_KEY_WEIGHT}_${active.id}` : STORAGE_KEY_WEIGHT;
-      const saved = localStorage.getItem(key) || localStorage.getItem(STORAGE_KEY_WEIGHT);
+      if (!active?.id) return [];
+      const saved = localStorage.getItem(`${STORAGE_KEY_WEIGHT}_${active.id}`);
       if (saved) {
         const parsed = JSON.parse(saved);
         return Array.isArray(parsed) ? parsed : [];
@@ -2044,9 +2085,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         entry
       ].sort((a, b) => a.date.localeCompare(b.date));
       try {
-        localStorage.setItem(STORAGE_KEY_WEIGHT, JSON.stringify(updated));
         if (currentUser?.id) {
           localStorage.setItem(`${STORAGE_KEY_WEIGHT}_${currentUser.id}`, JSON.stringify(updated));
+        } else {
+          localStorage.setItem(STORAGE_KEY_WEIGHT, JSON.stringify(updated));
         }
       } catch {}
       return updated;
@@ -2056,10 +2098,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     });
   };
 
-  // 16. Clinical Reports (Real user entries only — zero seeded mock data)
+  // 16. Clinical Reports (Real user entries only, strictly per-user keyed)
   const [clinicalReports, setClinicalReports] = useState<ClinicalReport[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY_REPORTS);
+      const active = authService.getActiveUser();
+      if (!active?.id) return [];
+      const saved = localStorage.getItem(`${STORAGE_KEY_REPORTS}_${active.id}`);
       if (saved) {
         const parsed = JSON.parse(saved);
         return Array.isArray(parsed) ? parsed : [];
@@ -2072,7 +2116,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setClinicalReports((prev) => {
       const updated = [report, ...prev];
       try {
-        localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(updated));
+        if (currentUser?.id) {
+          localStorage.setItem(`${STORAGE_KEY_REPORTS}_${currentUser.id}`, JSON.stringify(updated));
+        } else {
+          localStorage.setItem(STORAGE_KEY_REPORTS, JSON.stringify(updated));
+        }
       } catch {}
       return updated;
     });

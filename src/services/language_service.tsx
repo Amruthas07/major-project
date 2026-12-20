@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { getFoodLocalizedSubtitle, COMPREHENSIVE_FOOD_TRANSLATIONS } from './food_translations';
 import { translations as centralTranslations } from '../i18n/translations';
-import { lookupAll21Translation } from '../i18n/all_21_translations';
+import { ALL_21_UI_DICT, lookupAll21Translation } from '../i18n/all_21_translations';
 
 export interface LanguageOption {
   code: string;
@@ -7672,6 +7672,9 @@ class LanguageServiceImpl {
           this.currentLanguageCode = saved;
         }
       }
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = this.currentLanguageCode;
+      }
     } catch (e) {
       console.warn('LanguageService init storage warning', e);
     }
@@ -7694,6 +7697,9 @@ class LanguageServiceImpl {
     );
     if (matched) {
       this.currentLanguageCode = matched.code;
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = matched.code;
+      }
       // Stop any speech playback immediately upon language switch
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         try {
@@ -7734,56 +7740,66 @@ class LanguageServiceImpl {
     });
   }
 
-  // Translation helper with strict fallback to English and regional script fallback
-  public t(key: string, fallback: string = key): string {
+  // Translation helper prioritizing the selected language across all dictionaries, falling back strictly to English (never blank or raw key)
+  public t(key: string, fallback?: string): string {
     const langCode = this.currentLanguageCode || 'en';
-    const all21Match = lookupAll21Translation(langCode, key);
-    if (all21Match) {
-      return all21Match;
-    }
-    if (centralTranslations?.[langCode]?.[key]) {
-      return centralTranslations[langCode][key];
-    }
-    if (fallback) {
-      const all21FallbackMatch = lookupAll21Translation(langCode, fallback);
-      if (all21FallbackMatch) {
-        return all21FallbackMatch;
-      }
-    }
-    if (fallback && centralTranslations?.[langCode]?.[fallback]) {
+    const hasText = (val: unknown): val is string => typeof val === 'string' && val.trim().length > 0;
+    const isRawDottedKey = (val: string): boolean => /^[a-zA-Z0-9_]+(\.[a-zA-Z0-9_-]+)+$/.test(val.trim());
+    const humanizeKey = (raw: string): string => {
+      const last = raw.split('.').pop() || raw;
+      return last
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/[_-]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+        .trim();
+    };
+
+    // 1. Exact selected-language match in canonical translations.ts
+    const centralVal = centralTranslations?.[langCode]?.[key];
+    if (hasText(centralVal)) return centralVal;
+    if (fallback && hasText(centralTranslations?.[langCode]?.[fallback])) {
       return centralTranslations[langCode][fallback];
     }
+
+    // 2. Exact selected-language match in ALL_21_UI_DICT
+    const dict21Entry = (ALL_21_UI_DICT as Record<string, Record<string, string>>)?.[key];
+    if (dict21Entry && hasText(dict21Entry[langCode])) {
+      return dict21Entry[langCode];
+    }
+    if (fallback) {
+      const dict21Fb = (ALL_21_UI_DICT as Record<string, Record<string, string>>)?.[fallback];
+      if (dict21Fb && hasText(dict21Fb[langCode])) {
+        return dict21Fb[langCode];
+      }
+    }
+
+    // 3. Exact selected-language match in UI_TRANSLATIONS / INGREDIENT_TRANSLATIONS
     const entry = UI_TRANSLATIONS[key] || (INGREDIENT_TRANSLATIONS as any)?.[key] || (fallback ? UI_TRANSLATIONS[fallback] : undefined);
-    if (entry && entry[langCode]) {
+    if (entry && hasText(entry[langCode])) {
       return entry[langCode];
     }
 
-    // Regional/Script fallback mappings for regional dialects
-    const fallbackMap: Record<string, string> = {
-      bho: 'hi', // Bhojpuri -> Hindi
-      mai: 'hi', // Maithili -> Hindi
-      kok: 'mr', // Konkani -> Marathi
-      ks: 'hi',  // Kashmiri -> Hindi
-      ne: 'hi',  // Nepali -> Hindi
-      sa: 'hi',  // Sanskrit -> Hindi
-      mni: 'bn', // Manipuri -> Bengali
-      sat: 'or'  // Santali -> Odia
-    };
-
-    const fbLang = fallbackMap[langCode];
-    if (fbLang && entry && entry[fbLang]) {
-      return entry[fbLang];
-    }
-
-    if (entry && entry['en']) {
-      return entry['en'];
-    }
-
-    if (centralTranslations?.['en']?.[key]) {
+    // 4. English fallback (never wrong regional language, never blank, never raw dotted key)
+    if (hasText(centralTranslations?.['en']?.[key])) {
       return centralTranslations['en'][key];
     }
-
-    return fallback;
+    if (dict21Entry && hasText(dict21Entry['en'])) {
+      return dict21Entry['en'];
+    }
+    const all21En = lookupAll21Translation('en', key);
+    if (hasText(all21En)) {
+      return all21En;
+    }
+    if (entry && hasText(entry['en'])) {
+      return entry['en'];
+    }
+    if (hasText(fallback) && !isRawDottedKey(fallback)) {
+      return fallback;
+    }
+    if (fallback && hasText(centralTranslations?.['en']?.[fallback])) {
+      return centralTranslations['en'][fallback];
+    }
+    return isRawDottedKey(key) ? humanizeKey(key) : (hasText(fallback) ? fallback : key);
   }
 
   // Dual text representation (now returns primary only, single language UI)

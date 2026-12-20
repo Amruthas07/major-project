@@ -74,11 +74,11 @@ export const WeeklyNutritionBarChart: React.FC<WeeklyNutritionBarChartProps> = (
       // Localized short day name
       const dayName = t(weekdayKeys[i], dayDate.toLocaleDateString(getIntlLocale(currentLanguageCode), { weekday: 'short' }));
 
-      // Sum meals for this specific date
-      const mealsForDay = loggedMeals.filter((m) => {
-        if (m.date) return m.date === dateStr;
-        if ((m as any).loggedAt) return (m as any).loggedAt.startsWith(dateStr);
-        return false;
+      // Sum visible user meals for this specific Asia/Kolkata local_date
+      const mealsForDay = loggedMeals.filter((m: any) => {
+        if (m?.hiddenFromHistory || String(m?.source || '').toLowerCase() === 'system_generated') return false;
+        const d = m.local_date || m.date || (m.loggedAt ? m.loggedAt.slice(0, 10) : '');
+        return d === dateStr;
       });
 
       let cals = 0;
@@ -92,16 +92,6 @@ export const WeeklyNutritionBarChart: React.FC<WeeklyNutritionBarChartProps> = (
         c += m.nutrients?.carbohydrates || (m as any).carbs || 0;
         f += m.nutrients?.fat || (m as any).fat || 0;
       });
-
-      // If user has meals but no timestamps and this is today, provide fallback
-      if (dateStr === todayStr && cals === 0 && loggedMeals.length > 0 && mealsForDay.length === 0) {
-        loggedMeals.forEach((m) => {
-          cals += m.nutrients?.calories || (m as any).calories || 0;
-          p += m.nutrients?.protein || (m as any).protein || 0;
-          c += m.nutrients?.carbohydrates || (m as any).carbs || 0;
-          f += m.nutrients?.fat || (m as any).fat || 0;
-        });
-      }
 
       days.push({
         dayName,
@@ -141,7 +131,7 @@ export const WeeklyNutritionBarChart: React.FC<WeeklyNutritionBarChartProps> = (
     if (weekDays.length < 7) return '';
     const start = new Date(weekDays[0].dateStr);
     const end = new Date(weekDays[6].dateStr);
-    const locale = currentLanguageCode === 'kn' ? 'kn-IN' : currentLanguageCode === 'hi' ? 'hi-IN' : 'en-IN';
+    const locale = currentLanguageCode === 'kn' ? 'kn-IN' : 'en-IN';
     const startFormatted = start.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
     const endFormatted = end.toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
     return `${startFormatted} – ${endFormatted}`;
@@ -263,7 +253,7 @@ export const WeeklyNutritionBarChart: React.FC<WeeklyNutritionBarChartProps> = (
                 className={`flex-1 flex flex-col items-center h-full justify-end group cursor-pointer transition-transform ${
                   isSelected ? 'scale-105' : 'hover:scale-102'
                 }`}
-                title={`Click to inspect ${day.dayName} (${day.dateStr})`}
+                title={`${day.dayName} (${day.dateStr})`}
               >
                 {/* Bar Value Tooltip on Hover or Select */}
                 <div

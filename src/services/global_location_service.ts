@@ -161,25 +161,80 @@ export const POPULAR_INDIAN_LOCATIONS: LocationCityData[] = [
   }
 ];
 
-export const DEFAULT_GLOBAL_LOCATION: GlobalLocationState = {
+export const EMPTY_GLOBAL_LOCATION: GlobalLocationState = {
   country: 'India',
-  state: 'Karnataka',
-  district: 'Mysuru',
-  taluk: 'Nanjangud',
-  village: 'Hullahalli',
-  townOrVillage: 'Hullahalli',
-  city: 'Hullahalli',
-  pincode: '571314',
-  locality: 'Hullahalli Gram Panchayat',
-  formattedAddress: 'Hullahalli Village, Nanjangud Taluk, Mysuru District, Karnataka - 571314',
-  latitude: 12.0621,
-  longitude: 76.5412,
+  state: '',
+  district: '',
+  taluk: '',
+  village: '',
+  townOrVillage: '',
+  city: '',
+  pincode: '',
+  locality: '',
+  formattedAddress: '',
+  latitude: 0,
+  longitude: 0,
   region: 'South India',
   locationType: 'village',
   isGpsDetected: false
 };
 
+export const DEFAULT_GLOBAL_LOCATION: GlobalLocationState = EMPTY_GLOBAL_LOCATION;
+
 const STORAGE_KEY = 'pregnutri_global_location_v3';
+
+export interface LocationValidationResult {
+  valid: boolean;
+  reason?: string;
+}
+
+/**
+ * Validates that state, district, and optional taluk belong together in INDIA_GEOGRAPHIC_HIERARCHY.
+ * Rejects impossible pairs such as Hullahalli / Nanjangud / Mysuru under Kerala.
+ */
+export function validateStateDistrictTaluk(
+  stateName?: string,
+  districtName?: string,
+  talukName?: string
+): LocationValidationResult {
+  const s = (stateName || '').trim();
+  const d = (districtName || '').trim();
+  const tk = (talukName || '').trim();
+  if (!s) return { valid: false, reason: 'Please select a state.' };
+  const stateObj = INDIA_GEOGRAPHIC_HIERARCHY.find((st) => st.state.toLowerCase() === s.toLowerCase());
+  if (!stateObj) return { valid: true };
+  if (!d) return { valid: false, reason: 'Please select a district.' };
+  const distObj = stateObj.districts.find((di) => di.name.toLowerCase() === d.toLowerCase());
+  if (!distObj) {
+    // Check if this district actually exists in a different state
+    const otherState = INDIA_GEOGRAPHIC_HIERARCHY.find((st) =>
+      st.districts.some((di) => di.name.toLowerCase() === d.toLowerCase())
+    );
+    return {
+      valid: false,
+      reason: otherState
+        ? `${d} district belongs to ${otherState.state}, not ${s}.`
+        : `${d} district does not match ${s}.`
+    };
+  }
+  if (tk && distObj.taluks.length > 0) {
+    const talukObj = distObj.taluks.find((tItem) => tItem.name.toLowerCase() === tk.toLowerCase());
+    if (!talukObj) {
+      const matchElsewhere = INDIA_GEOGRAPHIC_HIERARCHY.flatMap((st) =>
+        st.districts.flatMap((di) =>
+          di.taluks.map((tItem) => ({ state: st.state, district: di.name, taluk: tItem.name }))
+        )
+      ).find((item) => item.taluk.toLowerCase() === tk.toLowerCase());
+      if (matchElsewhere) {
+        return {
+          valid: false,
+          reason: `${tk} taluk belongs to ${matchElsewhere.district}, ${matchElsewhere.state}, not ${d}, ${s}.`
+        };
+      }
+    }
+  }
+  return { valid: true };
+}
 
 /**
  * Service to manage centralized location state across all application modules,
@@ -238,12 +293,25 @@ export class GlobalLocationService {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        if (parsed && parsed.state) {
+          const check = validateStateDistrictTaluk(parsed.state, parsed.district, parsed.taluk);
+          if (check.valid) return parsed;
+        }
       }
     } catch {
-      // Fallback
+      // Fallback to empty
     }
-    return DEFAULT_GLOBAL_LOCATION;
+    return { ...EMPTY_GLOBAL_LOCATION };
+  }
+
+  public clearLocation(): GlobalLocationState {
+    this.currentLocation = { ...EMPTY_GLOBAL_LOCATION };
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {}
+    this.listeners.forEach((fn) => fn(this.currentLocation));
+    return this.currentLocation;
   }
 
   public getLocation(): GlobalLocationState {

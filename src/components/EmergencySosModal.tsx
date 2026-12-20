@@ -34,9 +34,9 @@ export const EmergencySosModal: React.FC<EmergencySosModalProps> = ({
   } | null>(null);
 
   const userCity =
-    globalLocation?.village || globalLocation?.townOrVillage || globalLocation?.city || 'Hullahalli';
-  const userDistrict = globalLocation?.district || 'Mysuru';
-  const userState = globalLocation?.state || 'Karnataka';
+    globalLocation?.village || globalLocation?.townOrVillage || globalLocation?.city || '';
+  const userDistrict = globalLocation?.district || '';
+  const userState = globalLocation?.state || '';
 
   useEffect(() => {
     if (!isOpen) {
@@ -109,7 +109,7 @@ export const EmergencySosModal: React.FC<EmergencySosModalProps> = ({
             <MapPin className="w-3.5 h-3.5 text-[#523D35] shrink-0" />
             <span className="font-semibold text-[#523D35]">{t('sos.currentLocation', 'Current Location:')}</span>
             <span className="font-bold truncate">
-              {userCity}{userDistrict ? `, ${userDistrict}` : ''}, {userState}
+              {[userCity, userDistrict && userDistrict !== userCity ? userDistrict : '', userState].filter(Boolean).join(', ') || t('header.setLocation', 'Not set')}
             </span>
           </div>
         </div>

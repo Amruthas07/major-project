@@ -4,6 +4,8 @@ import { User, Heart, X, Check, Save, Shield, MapPin, AlertTriangle, Plus, Calen
 import { useLanguage } from '../services/language_service';
 import { normalizeDietPreference } from '../utils/diet_preference';
 import { AdministrativeLocationService, AdminLocationEntry } from '../services/administrative_location_service';
+import { validateStateDistrictTaluk } from '../services/global_location_service';
+import { authService } from '../services/auth_service';
 import {
   calculatePregnancyStage,
   calculateDueDateFromLmp,
@@ -38,7 +40,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
   const { t } = useLanguage();
   const [formData, setFormData] = useState<UserProfile>({
     ...profile,
-    dietPreference: profile.dietPreference || 'Vegetarian',
+    dietPreference: profile.dietPreference || ('' as UserProfile['dietPreference']),
     lmpDate: profile.lmpDate || '',
     dueDate: profile.dueDate || '',
     revisedDueDate: profile.revisedDueDate || '',
@@ -52,7 +54,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     if (isOpen) {
       setFormData({
         ...profile,
-        dietPreference: profile.dietPreference || 'Vegetarian',
+        dietPreference: profile.dietPreference || ('' as UserProfile['dietPreference']),
         lmpDate: profile.lmpDate || '',
         dueDate: profile.dueDate || '',
         revisedDueDate: profile.revisedDueDate || '',
@@ -133,19 +135,7 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
     setFormData({ ...formData, doctorAdvisedFoodsToAvoid: current.filter(item => item !== f) });
   };
 
-  // Multi-state quick village / taluk suggestions for easy one-tap selection
-  const POPULAR_LOCATION_SUGGESTIONS = [
-    { label: 'Hullahalli, KA', query: 'Hullahalli' },
-    { label: 'Nanjangud, KA', query: 'Nanjangud' },
-    { label: 'Pollachi, TN', query: 'Pollachi' },
-    { label: 'Aluva, KL', query: 'Aluva' },
-    { label: 'Gajwel, TS', query: 'Gajwel' },
-    { label: 'Gannavaram, AP', query: 'Gannavaram' },
-    { label: 'Baramati, MH', query: 'Baramati' },
-    { label: 'Sanand, GJ', query: 'Sanand' },
-    { label: 'Mohanlalganj, UP', query: 'Mohanlalganj' },
-    { label: 'Bolpur, WB', query: 'Bolpur' }
-  ];
+  const [locationError, setLocationError] = useState<string | null>(null);
 
   const locationSearchResults = useMemo(() => {
     if (!locationSearchQuery.trim()) return [];
@@ -222,6 +212,14 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    setLocationError(null);
+    if (formData.state && formData.district && formData.taluk) {
+      const check = validateStateDistrictTaluk(formData.state, formData.district, formData.taluk);
+      if (!check.valid) {
+        setLocationError(t('profile.locationMismatchError', 'Selected state, district, and taluk do not match. Please choose a valid location.'));
+        return;
+      }
+    }
     const computed = calculatePregnancyStage({
       lmpDate: formData.lmpDate,
       dueDate: formData.dueDate,
@@ -567,27 +565,11 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
               )}
             </div>
 
-            {/* Quick Suggestions for Rural Users */}
-            <div>
-              <span className="text-[10px] font-bold text-[#523D35] block mb-1.5 uppercase tracking-wide">
-                {t('profile.quickLocation', 'Quick Selection (Tap your area):')}
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {POPULAR_LOCATION_SUGGESTIONS.map((item) => (
-                  <button
-                    key={item.label}
-                    type="button"
-                    onClick={() => {
-                      const match = AdministrativeLocationService.search(item.query)[0];
-                      if (match) applyAdminLocation(match);
-                    }}
-                    className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white border border-[#959D90]/40 text-[#223030] hover:bg-[#223030] hover:text-[#EFEFE9] hover:border-[#223030] transition cursor-pointer"
-                  >
-                    {item.label}
-                  </button>
-                ))}
+            {locationError && (
+              <div role="alert" className="p-2.5 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs font-bold">
+                {locationError}
               </div>
-            </div>
+            )}
 
             {/* Verified Location Hierarchy Card */}
             <div className="bg-white rounded-xl p-3 border border-[#959D90]/40 space-y-1.5">
@@ -605,19 +587,19 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 <div className="bg-[#EFEFE9] p-2 rounded-lg">
                   <span className="text-[10px] font-bold text-[#523D35] block uppercase">{t('profile.taluk', 'Taluk')}</span>
                   <span className="font-bold text-[#223030] truncate block">
-                    {formData.taluk || formData.city || 'Nanjangud'}
+                    {formData.taluk || '—'}
                   </span>
                 </div>
                 <div className="bg-[#EFEFE9] p-2 rounded-lg">
                   <span className="text-[10px] font-bold text-[#523D35] block uppercase">{t('profile.district', 'District')}</span>
                   <span className="font-bold text-[#223030] truncate block">
-                    {formData.district || formData.city || 'Mysuru'}
+                    {formData.district || '—'}
                   </span>
                 </div>
                 <div className="bg-[#EFEFE9] p-2 rounded-lg">
                   <span className="text-[10px] font-bold text-[#523D35] block uppercase">{t('profile.state', 'State')}</span>
                   <span className="font-bold text-[#223030] truncate block">
-                    {formData.state || 'Karnataka'}
+                    {formData.state || '—'}
                   </span>
                 </div>
               </div>
@@ -1011,18 +993,22 @@ export const UserProfileModal: React.FC<UserProfileModalProps> = ({
                 type="button"
                 onClick={() => {
                   try {
+                    const activeUid = authService.getActiveUser()?.id || '';
                     const snapshot: Record<string, unknown> = {
                       exportedAt: new Date().toISOString(),
+                      accountId: activeUid || null,
                       profile: formData
                     };
-                    for (let i = 0; i < window.localStorage.length; i++) {
-                      const k = window.localStorage.key(i);
-                      if (k && k.startsWith('pregnutri_')) {
-                        const rawVal = window.localStorage.getItem(k);
-                        try {
-                          snapshot[k] = rawVal ? JSON.parse(rawVal) : null;
-                        } catch {
-                          snapshot[k] = rawVal;
+                    if (activeUid) {
+                      for (let i = 0; i < window.localStorage.length; i++) {
+                        const k = window.localStorage.key(i);
+                        if (k && k.includes(activeUid)) {
+                          const rawVal = window.localStorage.getItem(k);
+                          try {
+                            snapshot[k] = rawVal ? JSON.parse(rawVal) : null;
+                          } catch {
+                            snapshot[k] = rawVal;
+                          }
                         }
                       }
                     }

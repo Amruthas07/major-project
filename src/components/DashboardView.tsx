@@ -1,45 +1,22 @@
 import React, { useMemo, useState } from 'react';
 import {
-  Flame,
-  Droplets,
   Calendar,
-  Plus,
-  CheckCircle2,
-  Volume2,
-  VolumeX,
   Utensils,
   Camera,
-  FileBarChart2,
   ChevronRight,
-  Check,
   Sparkles,
-  ShieldCheck,
-  AlertCircle,
-  Database,
   FileText,
   Landmark,
-  MapPin,
-  Building2,
-  Apple,
-  Salad
+  MapPin
 } from 'lucide-react';
-import { useAppContext, MealCategory } from '../context/AppContext';
-import { useLanguage, DualText, DualFoodName, FoodSubtitle } from '../services/language_service';
+import { useAppContext } from '../context/AppContext';
+import { useLanguage } from '../services/language_service';
 import {
   getLocalHour,
   getTimeGreetingKey,
-  formatLocalizedWeekday,
-  formatLocalizedDate,
-  getIndiaDate,
-  getLocalTodayDateString
+  formatLocalizedWeekday
 } from '../utils/date_utils';
 import { NavTabId } from './MainNavigation';
-import { KaggleFoodItem } from '../types';
-import { normalizeDietPreference } from '../utils/diet_preference';
-import { checkFoodAllergies } from '../utils/allergy_checker';
-import { KAGGLE_PROCESSED_FOOD_DATABASE } from '../services/kaggle_food_pipeline';
-import { isMatchingState } from '../utils/state_food_filter';
-import { VerifiedFoodImage } from './VerifiedFoodImage';
 import NutritionCards from './NutritionCards';
 import {
   PregnancyDonutChart,
@@ -52,24 +29,33 @@ import { WeeklyNutritionDetailsView } from './Dashboard/WeeklyNutritionDetailsVi
 import { usePregnancyStage } from '../hooks/usePregnancyStage';
 import { StageAlertBanner } from './StageAlertBanner';
 import { ICMR_NIN_2020_BASE_TARGETS } from '../config/icmr_nin_2020_targets';
-import { evaluateFoodSafetyForProfile } from '../utils/food_safety_evaluator';
 import { WeightTrackerCard } from './WeightTrackerCard';
-import {
-  MEAL_CATEGORY_ORDER,
-  DEFAULT_USER_TIMEZONE,
-  getDateStrInTimeZone,
-  getMealWindowState
-} from '../utils/meal_schedule_utils';
-
-
-import { getLocalDateStr, formatLocalizedLocalDate } from '../utils/timezone_date';
+import { getLocalDateStr } from '../utils/timezone_date';
 import { isVisibleUserMealLog } from '../utils/food_log_migration';
+import { localizeLocationLabel } from '../i18n/kn_facilities_charts';
 
 interface DashboardViewProps {
   onNavigateTab?: (tab: NavTabId) => void;
   onOpenProfile?: () => void;
 }
 
+/**
+ * Restored from reference commit d77a62c with ONLY Step 1(a) removals applied:
+ * - Removed: "Today's Intake Summary" card
+ * - Removed: small "Food Database" link card
+ * - Removed: "Recommended for you" (not shown on Dashboard)
+ *
+ * Kept intact:
+ * - Full-width Hero Banner (user's natural uploaded photo)
+ * - StageAlertBanner
+ * - WeightTrackerCard (compact)
+ * - Maternal Journey progress bar, focus, hydration & logged meals card
+ * - PregnancyDonutChart & DailyNutritionDonutChart
+ * - HydrationProgressRing & DailyMealCompletionChart
+ * - WeeklyNutritionBarChart & WeeklyNutritionDetailsView
+ * - Quick Access (ತ್ವರಿತ ಸೇವೆಗಳು) with all 6 feature cards
+ * - NutritionCards
+ */
 export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onOpenProfile }) => {
   const {
     userProfile,
@@ -137,7 +123,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
   const targetIron = trimesterRdaTargets.iron;
   const targetCalcium = trimesterRdaTargets.calcium;
   const targetWaterMl = trimesterRdaTargets.waterMl || 2500;
-  const savedState = userProfile.state || globalLocation.state || 'Karnataka';
+  const savedState = localizeLocationLabel(userProfile.state || globalLocation.state || 'India', currentLanguageCode);
+  const trimesterKey =
+    activeTrimester === '1st Trimester'
+      ? 'trimester.1st'
+      : activeTrimester === '2nd Trimester'
+      ? 'trimester.2nd'
+      : 'trimester.3rd';
+  const dayWord = (n: number) => (n === 1 ? t('common.daySingular', 'day') : t('common.dayPlural', 'days'));
 
   return (
     <div className="space-y-6 pb-24 animate-in fade-in duration-300 max-w-7xl mx-auto">
@@ -162,13 +155,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
           )}
         </div>
 
-        {/* Desktop: Soft cream gradient behind text (solid on left, transparent by middle) */}
+        {/* Desktop: Soft cream gradient behind text */}
         <div
           aria-hidden="true"
           className="hidden md:block absolute inset-0 pointer-events-none z-[1] bg-[linear-gradient(to_right,#F2F0DF_0%,#F2F0DF_36%,rgba(242,240,223,0.88)_44%,rgba(242,240,223,0)_56%)]"
         />
 
-        {/* Greeting, badge & description: below photo on mobile; vertically centered within left 45% on desktop */}
+        {/* Greeting, badge & description */}
         <div className="relative z-10 w-full p-5 sm:p-6 md:p-0 md:pl-8 md:pr-4 md:py-6 md:w-[45%] md:max-w-[45%] flex flex-col justify-center space-y-2.5 md:space-y-3 bg-[#F2F0DF] md:bg-transparent">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#2E4A43] text-[#F4F8F6] text-[11px] sm:text-xs font-semibold shadow-xs w-fit max-w-full">
             <Sparkles className="w-3.5 h-3.5 text-[#A3C9BE] shrink-0" />
@@ -186,29 +179,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
                 </>
               ) : stage.termStatus === 'post_term_urgent' ? (
                 <>
-                  {stage.gestationalAgeShort} • Please contact your doctor/hospital today
+                  {stage.gestationalAgeShort} • {t('stage.post_term_urgent_badge', 'Please contact your doctor/hospital today')}
                 </>
               ) : stage.termStatus === 'past_due' ? (
                 <>
-                  {stage.gestationalAgeShort} • {stage.overdueDays} {stage.overdueDays === 1 ? 'day' : 'days'} past due date
+                  {stage.gestationalAgeShort} • {stage.overdueDays} {dayWord(stage.overdueDays)} {t('stage.past_due', 'past due date')}
                 </>
               ) : stage.termStatus === 'due_today' ? (
                 <>
-                  {stage.gestationalAgeShort} • Due today
+                  {stage.gestationalAgeShort} • {t('stage.dueToday', 'Due today')}
                 </>
-              ) : stage.termStatus === 'full_term' ? (
+              ) : stage.termStatus === 'full_term' && stage.daysToDelivery !== null ? (
                 <>
-                  {stage.gestationalAgeShort} • Full term • {stage.daysToDelivery} {stage.daysToDelivery === 1 ? 'day' : 'days'} to due date
+                  {stage.gestationalAgeShort} • {t('stage.fullTerm', 'Full term')} • {stage.daysToDelivery} {dayWord(stage.daysToDelivery)} {t('notif.toDueDate', 'to due date')}
                 </>
               ) : (
                 <>
-                  {stage.gestationalAgeShort} • {t(activeTrimester === '1st Trimester' ? 'trimester.1st' : activeTrimester === '2nd Trimester' ? 'trimester.2nd' : 'trimester.3rd', activeTrimester)} • {formatLocalizedWeekday(selectedDay, currentLanguageCode, false)}
+                  {stage.gestationalAgeShort} • {t(trimesterKey, activeTrimester)} • {formatLocalizedWeekday(selectedDay, currentLanguageCode, false)}
                 </>
               )}
             </span>
           </div>
 
-          <h1 className="text-xl sm:text-2xl lg:text-[26px] xl:text-[28px] font-extrabold tracking-tight text-[#1F2F2B] leading-tight break-words">
+          <h1 className="text-xl sm:text-2xl lg:text-[26px] xl:text-[28px] font-extrabold tracking-tight text-[#1F2F2B] leading-snug break-words">
             {greeting}, {userProfile.name ? userProfile.name.split(' ')[0] : t('common.mother', 'Mother')} 🙏
           </h1>
 
@@ -222,97 +215,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
       <StageAlertBanner onOpenProfileModal={handleEditProfile} />
 
       {/* ======================================================== */}
-      {/* 1.1 SUMMARY ROW: TODAY'S CALORIES + FOOD DATABASE LINK    */}
-      {/* ======================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <section className="lg:col-span-8 bg-[#EFEFE9] border border-[#959D90]/40 rounded-3xl p-5 shadow-xs flex flex-col justify-between gap-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-black text-[#223030] flex items-center gap-2">
-                <Flame className="w-4 h-4 text-[#523D35]" />
-                <span>{t('dashboard.todaysIntakeSummary', "Today's Calories vs Target")}</span>
-              </h2>
-              <p className="text-[11px] text-[#523D35]">
-                {formatLocalizedLocalDate(todayLocalStr, currentLanguageCode)} • {todayVisibleLogs.length} {t('dashboard.loggedMealsCount', 'logged')}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleNavigate('food-scanner')}
-              className="px-3 py-1.5 rounded-xl bg-[#223030] hover:bg-[#523D35] text-[#EFEFE9] text-xs font-bold cursor-pointer transition flex items-center gap-1 self-start sm:self-auto"
-            >
-              <Camera className="w-3.5 h-3.5 text-[#BBA58F]" />
-              <span>{t('dashboard.logMeal', 'Log / Scan Meal')}</span>
-            </button>
-          </div>
-
-          {todayVisibleLogs.length === 0 ? (
-            <div className="bg-white/90 rounded-2xl border border-[#959D90]/30 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <p className="text-xs font-semibold text-[#523D35]">
-                {t('foodLog.emptyToday', "You haven't logged anything today. Tap + to add your first meal.")}
-              </p>
-              <span className="text-xs font-black text-[#223030] shrink-0">
-                0 / {targetCalories.toLocaleString()} kcal
-              </span>
-            </div>
-          ) : (
-            <div className="bg-white/90 rounded-2xl border border-[#959D90]/30 p-4 space-y-2.5">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-2xl font-black text-[#223030]">
-                  {Math.round(todayTotals.calories).toLocaleString()}
-                  <span className="text-xs font-semibold text-[#523D35] ml-1">
-                    / {targetCalories.toLocaleString()} kcal
-                  </span>
-                </span>
-                <span className="text-xs font-bold text-[#523D35]">
-                  {Math.min(100, Math.round((todayTotals.calories / Math.max(1, targetCalories)) * 100))}%
-                </span>
-              </div>
-              <div className="w-full h-2.5 bg-[#E8D9CD] rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-[#523D35] rounded-full transition-all"
-                  style={{ width: `${Math.min(100, Math.round((todayTotals.calories / Math.max(1, targetCalories)) * 100))}%` }}
-                />
-              </div>
-              <div className="flex flex-wrap gap-3 text-[11px] font-semibold text-[#523D35]">
-                <span>{t('nutrient.protein', 'Protein')}: {todayTotals.protein.toFixed(1)} / {targetProtein} g</span>
-                <span>{t('nutrient.iron', 'Iron')}: {todayTotals.iron.toFixed(1)} / {targetIron} mg</span>
-                <span>{t('nutrient.calcium', 'Calcium')}: {Math.round(todayTotals.calcium)} / {targetCalcium} mg</span>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* Small Food Database Link Card (No food lists on Dashboard) */}
-        <button
-          type="button"
-          onClick={() => handleNavigate('food-database')}
-          className="lg:col-span-4 bg-[#EFEFE9] hover:bg-[#E8D9CD]/60 border border-[#959D90]/40 hover:border-[#523D35] rounded-3xl p-5 shadow-xs text-left flex flex-col justify-between transition cursor-pointer"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div className="w-10 h-10 rounded-2xl bg-[#223030] text-[#EFEFE9] flex items-center justify-center shrink-0">
-              <Database className="w-5 h-5 text-[#BBA58F]" />
-            </div>
-            <span className="text-[10px] font-bold text-[#523D35] bg-white px-2 py-0.5 rounded-full border border-[#959D90]/30">
-              {savedState}
-            </span>
-          </div>
-          <div className="my-2">
-            <h2 className="text-sm font-black text-[#223030]">
-              {t('nav.foodDatabase', 'Food Database')}
-            </h2>
-            <p className="text-[11px] text-[#523D35] mt-1 leading-relaxed">
-              {t('dashboard.foodDbSummary', 'Filtered to your saved diet, state, and current trimester.')}
-            </p>
-          </div>
-          <div className="flex items-center justify-between text-xs font-bold text-[#523D35]">
-            <span>{t('dashboard.viewFoodDatabase', 'View Food Database')}</span>
-            <ChevronRight className="w-4 h-4 text-[#523D35]" />
-          </div>
-        </button>
-      </div>
-
-      {/* ======================================================== */}
       {/* 1.2 PRIORITY 2: THIS WEEK'S WEIGHT CHECK                  */}
       {/* ======================================================== */}
       <WeightTrackerCard compact />
@@ -321,7 +223,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
       {/* 1.5 PRIORITY 3: PREGNANCY WEEK & DUE DATE                 */}
       {/* ======================================================== */}
       <div className="bg-[#EFEFE9] border border-[#959D90]/40 rounded-3xl p-5 sm:p-6 shadow-xs grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-        {/* Left: Clean Week Progress Indicator (No decorative portrait image) */}
+        {/* Left: Clean Week Progress Indicator */}
         <div className="md:col-span-4 flex items-center gap-4 bg-white/80 p-4 rounded-2xl border border-[#959D90]/30 shadow-2xs">
           <div className="w-16 h-16 rounded-2xl bg-[#2E4A43] text-[#F4F8F6] shrink-0 flex flex-col items-center justify-center border border-[#BBA58F]/30 shadow-xs">
             <span className="text-[10px] font-bold uppercase tracking-wider text-[#A3C9BE]">
@@ -331,8 +233,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
               {stage.hasStageData && stage.week !== null ? stage.week : '—'}
             </span>
           </div>
-          <div>
-            <span className="text-[10px] uppercase tracking-wider font-extrabold text-[#523D35] block">{t('dashboard.maternalJourney', 'Maternal Journey')}</span>
+          <div className="min-w-0">
+            <span className="text-[10px] uppercase tracking-wider font-extrabold text-[#523D35] block">
+              {t('dashboard.maternalJourney', 'Maternal Journey')}
+            </span>
             {stage.isPregnancyEnded ? (
               <>
                 <span className="text-base font-black text-[#223030] block">
@@ -361,12 +265,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
                   {stage.gestationalAgeShort || `${t('common.week', 'Week')} ${stage.week}`}
                   {stage.termStatus === 'full_term' && (
                     <span className="ml-2 text-[11px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-800 border border-teal-200 align-middle">
-                      Full term
+                      {t('stage.fullTerm', 'Full term')}
                     </span>
                   )}
                   {stage.termStatus === 'due_today' && (
                     <span className="ml-2 text-[11px] font-bold px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 border border-teal-300 align-middle">
-                      Due today
+                      {t('stage.dueToday', 'Due today')}
                     </span>
                   )}
                 </span>
@@ -401,7 +305,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
           <div className="flex items-center gap-2 flex-wrap">
             <span className="px-2.5 py-0.5 rounded-full bg-[#523D35] text-[#EFEFE9] text-xs font-extrabold">
               {stage.hasStageData && !stage.isPregnancyEnded
-                ? `${t(activeTrimester === '1st Trimester' ? 'trimester.1st' : activeTrimester === '2nd Trimester' ? 'trimester.2nd' : 'trimester.3rd', activeTrimester)} ${t('dashboard.focusSuffix', 'Focus')}`
+                ? `${t(trimesterKey, activeTrimester)} ${t('dashboard.focusSuffix', 'Focus')}`
                 : t('dashboard.dailyFocus', 'Daily Focus')}
             </span>
           </div>
@@ -411,9 +315,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
               : !stage.hasStageData
               ? t('stage.missing_desc', 'Enter your LMP, original due date, or doctor-revised due date to calculate your trimester and daily nutrition targets.')
               : stage.termStatus === 'post_term_urgent'
-              ? 'Please contact your doctor or hospital today for a check-up.'
+              ? t('stage.post_term_urgent_title', 'Please contact your doctor or hospital today for a check-up.')
               : stage.termStatus === 'past_due'
-              ? `${stage.overdueDays} ${stage.overdueDays === 1 ? 'day' : 'days'} past your due date – stay in touch with your doctor.`
+              ? `${stage.overdueDays} ${dayWord(stage.overdueDays)} ${t('stage.past_due', 'past due date')} – ${t('stage.pastDueStayInTouch', 'stay in touch with your doctor.')}`
               : `${t('dashboard.dailyTargets', 'Daily targets')}: ${targetCalories.toLocaleString()} kcal, ${targetProtein}g ${t('nutrient.protein', 'Protein')}, ${targetCalcium.toLocaleString()} mg ${t('nutrient.calcium', 'Calcium')}, ${targetIron} mg ${t('nutrient.iron', 'Iron')}, ${(targetWaterMl / 1000).toFixed(1)} L.`}
           </p>
         </div>
@@ -510,7 +414,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
       </div>
 
       {/* ======================================================== */}
-      {/* 3. QUICK ACCESS (ತ್ವರಿತ ಸೇವೆಗಳು) - Consolidated Features  */}
+      {/* 3. QUICK ACCESS (ತ್ವರಿತ ಸೇವೆಗಳು) - All 6 Features         */}
       {/* ======================================================== */}
       <div className="bg-[#EFEFE9] border border-[#959D90]/40 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#959D90]/30">
@@ -540,7 +444,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
                 <Utensils className="w-5 h-5 text-[#BBA58F]" />
               </div>
               <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#E8D9CD] text-[#523D35] border border-[#BBA58F]/30">
-                {userProfile.state || globalLocation.state || 'India'}
+                {savedState}
               </span>
             </div>
             <div>
@@ -610,7 +514,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
                 </span>
               </div>
               <p className="text-[11px] text-[#523D35] mt-1 line-clamp-2 leading-relaxed">
-                {t('dashboard.cardFoodScannerDesc', 'Instant AI image scanner for your home-cooked meals, thalis, and snacks with nutrition breakdown.')}
+                {t('dashboard.cardFoodScannerDesc', 'Instant photo scanner for your home-cooked meals, thalis, and snacks with nutrition breakdown.')}
               </p>
             </div>
             <div className="pt-2.5 mt-2 border-t border-[#959D90]/20 flex items-center justify-between text-[11px] font-bold text-[#523D35] group-hover:text-[#223030]">
@@ -640,11 +544,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
                 </span>
               </div>
               <p className="text-[11px] text-[#523D35] mt-1 line-clamp-2 leading-relaxed">
-                {t('dashboard.cardReportsDesc', 'Comprehensive weekly maternal nutrition reports, gestational weight gain, and clinical summaries.')}
+                {t('dashboard.cardReportsDesc', 'Weekly maternal nutrition reports, gestational weight gain, and summaries.')}
               </p>
             </div>
             <div className="pt-2.5 mt-2 border-t border-[#959D90]/20 flex items-center justify-between text-[11px] font-bold text-[#523D35] group-hover:text-[#223030]">
-              <span>{t('dashboard.viewReports', 'View Clinical Reports')}</span>
+              <span>{t('dashboard.viewReports', 'View Reports')}</span>
               <ChevronRight className="w-4 h-4 text-[#BBA58F] group-hover:translate-x-1 transition-transform" />
             </div>
           </button>
@@ -670,7 +574,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
                 </span>
               </div>
               <p className="text-[11px] text-[#523D35] mt-1 line-clamp-2 leading-relaxed">
-                {t('dashboard.cardSchemesDesc', 'Official central and state financial compensation schemes, nutrition kits, and institutional delivery cash incentives.')}
+                {t('dashboard.cardSchemesDesc', 'Official central and state maternal support schemes, nutrition kits, and delivery incentives.')}
               </p>
             </div>
             <div className="pt-2.5 mt-2 border-t border-[#959D90]/20 flex items-center justify-between text-[11px] font-bold text-[#523D35] group-hover:text-[#223030]">
@@ -700,7 +604,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ onNavigateTab, onO
                 </span>
               </div>
               <p className="text-[11px] text-[#523D35] mt-1 line-clamp-2 leading-relaxed">
-                {t('dashboard.cardFacilitiesDesc', 'Emergency PHCs, Taluk hospitals, maternity centres, bed availability, direct phone & map directions.')}
+                {t('dashboard.cardFacilitiesDesc', 'Emergency PHCs, Taluk hospitals, maternity centres, contact phone & map directions.')}
               </p>
             </div>
             <div className="pt-2.5 mt-2 border-t border-[#959D90]/20 flex items-center justify-between text-[11px] font-bold text-[#523D35] group-hover:text-[#223030]">

@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { HealthFacility } from '../types';
 import { Navigation, ZoomIn, ZoomOut, Locate, Hospital, ShieldCheck } from 'lucide-react';
+import { useLanguage } from '../services/language_service';
+import { localizeFacilityCategory, localizeDoctorRole } from '../i18n/kn_facilities_charts';
 
 interface InteractiveFacilityMapProps {
   userLocation: { latitude: number; longitude: number };
@@ -20,6 +22,7 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
   onSelectFacility,
   onRecenter
 }) => {
+  const { t, currentLanguageCode } = useLanguage();
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersGroupRef = useRef<L.LayerGroup | null>(null);
@@ -160,6 +163,8 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
           typeBadge = 'District Hospital';
         }
 
+        const displayName = currentLanguageCode === 'kn' ? (fac.name_kn || fac.name) : fac.name;
+        const displayAddress = currentLanguageCode === 'kn' ? (fac.address_kn || fac.address) : fac.address;
         const markerHtml = `
           <div class="group relative cursor-pointer flex items-center justify-center transition-transform duration-200 ${
             isSelected ? 'scale-125 z-50' : 'hover:scale-110 z-20'
@@ -172,7 +177,7 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
             ${
               isSelected
                 ? `<div class="absolute -top-7 bg-slate-900 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg shadow-xl whitespace-nowrap border border-slate-700 flex items-center gap-1 z-50">
-                    <span>${fac.name.length > 20 ? fac.name.substring(0, 20) + '…' : fac.name}</span>
+                    <span>${displayName.length > 20 ? displayName.substring(0, 20) + '…' : displayName}</span>
                     <span class="text-amber-300">(${fac.distanceKm} km)</span>
                    </div>`
                 : ''
@@ -189,28 +194,35 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
 
         const marker = L.marker(facLatLng, { icon: facIcon });
 
-        // Popup HTML with details, Call and Directions
-        const cleanPhone = fac.phone ? fac.phone.replace(/[^0-9+]/g, '') : '';
+        // Popup HTML with localized labels, Call and Directions
+        const localizedTypeBadge = localizeFacilityCategory(fac.category || typeBadge, currentLanguageCode);
+        const localizedDoctor = fac.doctorInCharge
+          ? localizeDoctorRole(fac.doctorInCharge, currentLanguageCode)
+          : '';
+        const kmAwayLabel = t('facility.kmAway', 'km away');
+        const call108Label = t('facility.call108', 'Call 108');
+        const directionsLabel = t('facility.directions', 'Directions');
+        const doctorLabel = t('facility.doctorLabel', 'Doctor');
         const popupContent = `
           <div style="font-family: inherit; font-size: 12px; min-width: 200px; max-width: 260px; padding: 2px;">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 4px;">
               <span style="font-size: 10px; font-weight: 700; background: #f1f5f9; color: #334155; padding: 2px 6px; border-radius: 9999px;">
-                ${typeBadge}
+                ${localizedTypeBadge}
               </span>
               <span style="font-size: 11px; font-weight: 800; color: #e11d48;">
-                ${fac.distanceKm} km away
+                ${fac.distanceKm} ${kmAwayLabel}
               </span>
             </div>
-            <h4 style="font-weight: 800; font-size: 13px; margin: 4px 0 2px 0; color: #0f172a; line-height: 1.25;">
-              ${fac.name}
+            <h4 style="font-weight: 800; font-size: 13px; margin: 4px 0 2px 0; color: #0f172a; line-height: 1.35;">
+              ${displayName}
             </h4>
-            <p style="font-size: 11px; color: #64748b; margin: 0 0 6px 0; line-height: 1.3;">
-              📍 ${fac.address}
+            <p style="font-size: 11px; color: #64748b; margin: 0 0 6px 0; line-height: 1.4;">
+              📍 ${displayAddress}
             </p>
-            ${fac.doctorInCharge ? `<p style="font-size: 10px; color: #475569; margin: 0 0 6px 0;"><strong>Doctor:</strong> ${fac.doctorInCharge}</p>` : ''}
+            ${localizedDoctor ? `<p style="font-size: 10px; color: #475569; margin: 0 0 6px 0;"><strong>${doctorLabel}:</strong> ${localizedDoctor}</p>` : ''}
             <div style="display: flex; gap: 6px; margin-top: 8px;">
-              <a href="tel:108" style="flex: 1; text-align: center; background: #059669; color: white; padding: 5px 8px; border-radius: 8px; font-weight: 700; font-size: 11px; text-decoration: none;">📞 Call 108</a>
-              <a href="https://www.google.com/maps/dir/?api=1&origin=${userLocation.latitude},${userLocation.longitude}&destination=${fac.lat},${fac.lng}" target="_blank" rel="noreferrer" style="flex: 1; text-align: center; background: #0f172a; color: white; padding: 5px 8px; border-radius: 8px; font-weight: 700; font-size: 11px; text-decoration: none;">➤ Directions</a>
+              <a href="tel:108" style="flex: 1; text-align: center; background: #059669; color: white; padding: 5px 8px; border-radius: 8px; font-weight: 700; font-size: 11px; text-decoration: none;">📞 ${call108Label}</a>
+              <a href="https://www.google.com/maps/dir/?api=1&origin=${userLocation.latitude},${userLocation.longitude}&destination=${fac.lat},${fac.lng}" target="_blank" rel="noreferrer" style="flex: 1; text-align: center; background: #0f172a; color: white; padding: 5px 8px; border-radius: 8px; font-weight: 700; font-size: 11px; text-decoration: none;">➤ ${directionsLabel}</a>
             </div>
           </div>
         `;
@@ -221,11 +233,10 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
           onSelectFacility(fac);
         });
 
-        // Tooltip on hover
         marker.bindTooltip(
           `<div class="p-1 text-xs">
-            <p class="font-bold text-slate-900">${fac.name}</p>
-            <p class="text-slate-500 text-[10px]">${fac.category} • <strong class="text-rose-600">${fac.distanceKm} km away</strong></p>
+            <p class="font-bold text-slate-900">${displayName}</p>
+            <p class="text-slate-500 text-[10px]">${localizedTypeBadge} • <strong class="text-rose-600">${fac.distanceKm} ${kmAwayLabel}</strong></p>
           </div>`,
           { direction: 'top', offset: [0, -12], opacity: 0.95 }
         );
@@ -271,7 +282,7 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
         animate: true
       });
     }
-  }, [userLocation, userCityName, facilities, activeFacility]);
+  }, [userLocation, userCityName, facilities, activeFacility, currentLanguageCode]);
 
   const handleZoomIn = () => {
     mapInstanceRef.current?.zoomIn();
@@ -302,7 +313,8 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
         <button
           type="button"
           onClick={handleCenterOnUser}
-          title="Recenter on My Location"
+          title={t('facility.mapRecenter', 'Recenter on My Location')}
+          aria-label={t('facility.mapRecenter', 'Recenter on My Location')}
           className="p-2.5 rounded-2xl bg-white/95 backdrop-blur-md hover:bg-white text-slate-800 border border-slate-200 shadow-md transition-all active:scale-95 flex items-center justify-center text-xs font-bold"
         >
           <Locate className="w-4 h-4 text-cyan-600" />
@@ -312,7 +324,8 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
           <button
             type="button"
             onClick={handleZoomIn}
-            title="Zoom In"
+            title={t('facility.mapZoomIn', 'Zoom In')}
+            aria-label={t('facility.mapZoomIn', 'Zoom In')}
             className="p-2.5 hover:bg-slate-100 text-slate-800 transition border-b border-slate-200 flex items-center justify-center"
           >
             <ZoomIn className="w-4 h-4" />
@@ -320,7 +333,8 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
           <button
             type="button"
             onClick={handleZoomOut}
-            title="Zoom Out"
+            title={t('facility.mapZoomOut', 'Zoom Out')}
+            aria-label={t('facility.mapZoomOut', 'Zoom Out')}
             className="p-2.5 hover:bg-slate-100 text-slate-800 transition flex items-center justify-center"
           >
             <ZoomOut className="w-4 h-4" />
@@ -332,27 +346,27 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
       <div className="absolute top-4 left-4 z-20 hidden sm:flex items-center gap-2 bg-white/95 backdrop-blur-md px-3 py-2 rounded-2xl border border-slate-200 shadow-md text-[11px] font-semibold text-slate-700">
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-cyan-600"></span>
-          <span>You</span>
+          <span>{t('facility.legendYou', 'You')}</span>
         </div>
         <span className="text-slate-300">|</span>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-rose-600"></span>
-          <span>Govt Hospital</span>
+          <span>{t('facility.legendGovt', 'Govt Hospital')}</span>
         </div>
         <span className="text-slate-300">|</span>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-pink-600"></span>
-          <span>Maternity Hub</span>
+          <span>{t('facility.legendMaternity', 'Maternity Hub')}</span>
         </div>
         <span className="text-slate-300">|</span>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
-          <span>PHC/CHC</span>
+          <span>{t('facility.legendPhc', 'PHC/CHC')}</span>
         </div>
         <span className="text-slate-300">|</span>
         <div className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-full bg-sky-600"></span>
-          <span>Private/Other</span>
+          <span>{t('facility.legendPrivate', 'Private/Other')}</span>
         </div>
       </div>
 
@@ -361,7 +375,7 @@ export const InteractiveFacilityMap: React.FC<InteractiveFacilityMapProps> = ({
         <div className="bg-slate-900/90 backdrop-blur-md text-white px-3 py-1.5 rounded-xl border border-slate-800 text-[11px] font-semibold flex items-center gap-2 shadow-lg">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
           <span>
-            {userLocation.latitude.toFixed(4)}° N, {userLocation.longitude.toFixed(4)}° E • Auto-centered on Your Location
+            {userLocation.latitude.toFixed(4)}° N, {userLocation.longitude.toFixed(4)}° E • {t('facility.mapAutoCentered', 'Auto-centered on Your Location')}
           </span>
         </div>
       </div>

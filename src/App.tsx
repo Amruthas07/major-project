@@ -127,8 +127,8 @@ export default function App() {
           onNavigateTab={(tab) => setActiveTab(tab as NavTabId)}
         />
 
-        {/* 2. Primary Module Layout Container (Navigation consolidated into Dashboard Quick Access) */}
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        {/* 2. Primary Module Layout Container (extra bottom padding clears floating AI launcher) */}
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 pb-24 sm:pb-24">
           {/* Breadcrumb back to Dashboard for subpages */}
           {isAuthenticated && activeTab !== 'dashboard' && (
             <div className="mb-5 flex items-center justify-between bg-white/80 backdrop-blur-md px-4 py-3 rounded-2xl border border-[#959D90]/35 shadow-xs">

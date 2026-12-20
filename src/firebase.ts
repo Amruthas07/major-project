@@ -418,10 +418,17 @@ export function getFirebaseErrorMessage(err: any): string {
     case 'auth/account-exists-with-different-credential':
       return 'An account already exists with this email address. Please sign in with your original method.';
     case 'auth/operation-not-allowed':
-      return 'Google Sign-In provider is not enabled in Firebase Console. Please enable Google under Firebase Authentication > Sign-in method.';
+      return 'This sign-in method is not enabled in Firebase Console. Enable Email/Password and Google under Firebase Authentication > Sign-in method.';
+    case 'auth/configuration-not-found':
+      return 'Firebase Authentication is not configured yet for this project. Open Firebase Console > Authentication > Get started, and enable Email/Password.';
+    case 'auth/internal-error':
+      return 'Authentication service returned an internal error. Please verify in Firebase Console: (1) Email/Password provider is enabled, (2) this app domain is added under Authorized domains, and (3) API key restrictions allow this domain. If you are inside a preview frame, try opening the app in a new tab.';
     case 'auth/timeout':
       return 'The SMS verification request timed out after 20 seconds. Firebase took too long to respond. Please check your network connection and click Retry.';
     default:
+      if (message.includes('auth/internal-error')) {
+        return 'Authentication service returned an internal error. Check Firebase Console (Email/Password enabled, Authorized domains, and API key HTTP referrer restrictions), or try opening in a new tab.';
+      }
       if (message.includes('auth/invalid-credential')) {
         return 'Invalid email or password. Please check your details and try again.';
       }
@@ -434,7 +441,7 @@ export function getFirebaseErrorMessage(err: any): string {
       if (message.includes('unauthorized-domain')) {
         return 'Unauthorized domain. Current domain must be added to Firebase Console under Authentication > Settings > Authorized Domains.';
       }
-      return message || 'Authentication failed. Please check your details and try again.';
+      return 'Authentication failed. Please check your details and try again.';
   }
 }
 

@@ -16,6 +16,17 @@ import {
   ICMR_NIN_2020_BASE_TARGETS
 } from './src/config/icmr_nin_2020_targets.ts';
 import { LANGUAGE_PROMPT_NAMES } from './src/i18n/all_21_translations.ts';
+import { evaluateChatSafetyGuardrail } from './src/utils/ai_safety_guardrails.ts';
+
+const VERIFIED_FOODS_DATA: any[] = (() => {
+  try {
+    const raw = fs.readFileSync(path.resolve(process.cwd(), 'src/data/normalized_food_database.json'), 'utf-8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+})();
 
 function resolveServerPregnancyContext(profile: any, explicitWeeks?: number) {
   const stage = calculatePregnancyStage(profile);
@@ -155,8 +166,20 @@ app.post('/api/chat', async (req, res) => {
     }
 
     const currentLang = language || 'en';
+
+    // 1. Deterministic Safety Guardrail (runs BEFORE Gemini)
+    const guardrail = evaluateChatSafetyGuardrail(message, currentLang);
+    if (guardrail.flagged && guardrail.responseText) {
+      return res.json({
+        text: guardrail.responseText,
+        flaggedType: guardrail.flagType,
+        sources: ['PregNutri Safety Guardrail']
+      });
+    }
+
     const stageCtx = resolveServerPregnancyContext(profile);
     const trimester = stageCtx.trimester || 'Pregnancy';
+    const trimesterNum = stageCtx.trimester === '1st Trimester' ? 1 : stageCtx.trimester === '2nd Trimester' ? 2 : 3;
     const diet = profile?.dietPreference || profile?.diet || 'Vegetarian';
     const heightCm = profile?.heightCm || 162;
     const currentWeightKg = profile?.currentWeightKg || 60;
@@ -169,60 +192,45 @@ app.post('/api/chat', async (req, res) => {
     const taluk = profile?.taluk || '';
     const village = profile?.village || '';
 
+    const isVegOnly = String(diet).toLowerCase() === 'vegetarian';
+    const matchedVerifiedFoods = VERIFIED_FOODS_DATA.filter((f) => {
+      if (isVegOnly && f.diet !== 'Vegetarian') return false;
+      const inState = Array.isArray(f.states) && f.states.some((s: string) => s.toLowerCase() === String(state).toLowerCase() || s.toLowerCase() === 'pan-india');
+      const inTrim = Array.isArray(f.trimester_suitability) && f.trimester_suitability.includes(trimesterNum);
+      return inState && inTrim;
+    }).slice(0, 14);
+    const verifiedFoodsContext = matchedVerifiedFoods.map((f) =>
+      `- ${f.name} (${f.localName}) | ${f.servingSize} | ${f.calories} kcal, ${f.protein}g P, ${f.iron}mg Fe, ${f.calcium}mg Ca, ${f.folate}mcg folate | Safety: ${f.safety} (${f.safetyReason}) | Source: ${f.sourceName}`
+    ).join('\n');
+
     const targetLanguageName = LANGUAGE_PROMPT_NAMES[currentLang] || 'English';
 
     const systemInstruction = `
-You are PregNutri AI, a certified Clinical Maternal Nutritionist and Obstetric Health Companion specialized in Indian maternal health and nutrition.
-Your goal is to provide culturally attuned, empathetic, and medically grounded nutritional advice to the pregnant mother based on ICMR-NIN 2020 Maternal Guidelines.
+You are PregNutri AI, a maternal nutrition information helper specialized in Indian pregnancy nutrition.
+You MUST answer ONLY using the verified datasets provided below and standard ICMR-NIN 2020 / IFCT 2017 / IOM 2009 facts.
+If a fact, food value, or medical answer is NOT in the verified dataset below, say honestly that you do not have verified data for it and advise asking the user's doctor.
 
-MOTHER'S CLINICAL PROFILE:
+STRICT SAFETY RULES:
+- NEVER diagnose any medical condition or interpret lab results as a diagnosis.
+- NEVER prescribe medicines, supplements, or suggest any dosage (mg/tablets/drops).
+- If the user mentions danger signs (bleeding, reduced baby movement, severe headache, blurred vision, sudden swelling of face/hands, severe abdominal pain, fluid leak, high fever, fainting, breathing trouble), IMMEDIATELY advise going to a hospital / calling 108 or 112 / contacting their doctor.
+- Always remind calmly that general nutrition guidance does not replace their doctor.
+
+VERIFIED DATASET FOODS FOR ${state} (${diet}, ${trimester}):
+${verifiedFoodsContext || '- No specific regional dishes matched; refer mother to the Food Database and her doctor.'}
+
+MOTHER'S PROFILE:
 - Gestation: ${stageCtx.gestationLabel}
 - Authoritative Daily Targets: ${stageCtx.targetSummary}
-- Physical Vitals: Height: ${heightCm} cm, Current Weight: ${currentWeightKg} kg, Pre-Pregnancy Weight: ${prePregnancyWeightKg} kg, Current BMI: ${bmi}
+- Physical Vitals: Height: ${heightCm} cm, Current Weight: ${currentWeightKg} kg, Pre-Pregnancy Weight: ${prePregnancyWeightKg} kg, BMI: ${bmi}
 - Dietary Preference: ${diet}
 - Location: ${village ? `${village} Village, ` : ''}${taluk ? `${taluk} Taluk, ` : ''}${district ? `${district}, ` : ''}${state}, India
 - Known Allergies: ${allergies}
 - Medical Conditions / Deficiencies: ${deficiencies}
 
 MANDATORY LANGUAGE RULE:
-You MUST write your entire answer in ${targetLanguageName}.
-- If Hindi is requested, write entirely in Hindi (Devanagari script).
-- If Kannada is requested, write entirely in Kannada (ಕನ್ನಡ ಲಿಪಿ).
-- If Tamil is requested, write entirely in Tamil (தமிழ் எழுத்து).
-- If Telugu is requested, write entirely in Telugu (తెలుగు లిపి).
-- If Malayalam is requested, write entirely in Malayalam (മലയാള ലിപി).
-- If English is requested, write in English.
+Write your ENTIRE answer in ${targetLanguageName}.
 Do NOT mix unrequested scripts.
-
-CLINICAL & NUTRITIONAL GUIDELINES & CORE MANDATORY FILTERING RULES:
-1. STRICT LOCATION/REGION MATCHING:
-   - Check the mother's selected state: "${state}".
-   - ONLY suggest authentic regional recipes, traditional dishes, and foods native to ${state}.
-   - Example for Karnataka: dishes like Bisi Bele Bath, Ragi Mudde, Jolada Roti, Mysore Rasam, Davanagere Benne Dosa, Akki Roti, Kosambari. NEVER suggest dishes tagged with Andhra Pradesh, Tamil Nadu, Kerala, or other states unless explicitly requested by the user.
-2. STRICT DIETARY PREFERENCE MATCHING:
-   - Check dietary preference: "${diet}".
-   - If preference is Vegetarian ("Veg"): Output ONLY 100% Vegetarian dishes. Strictly exclude meat, poultry, fish, seafood, and eggs.
-   - If preference is Non-Vegetarian ("Non-Veg"): Include BOTH traditional non-vegetarian dishes (e.g. Nati Koli Saaru, Fish Curry, Mutton Saaru) AND vegetarian options, ensuring all options conform to pregnancy safety guidelines (fully cooked meats/fish, pasteurized dairy).
-3. PREGNANCY SAFETY & NUTRITION (Weeks 1-13 = 1st Trimester, Weeks 14-27 = 2nd Trimester, Weeks 28+ = 3rd Trimester):
-   - Use ONLY the authoritative ICMR-NIN 2020 daily targets provided above. Never invent or alter daily nutrition target numbers.
-   - If overdue (>40 weeks), advise contacting her obstetrician promptly.
-   - Tailor recommendations to ${trimester}:
-     - 1st Trimester (Weeks 1–13): Folic acid, Vitamin B6, hydration, combating nausea, light easily digestible foods.
-     - 2nd Trimester (Weeks 14–27): Rapid fetal skeletal & blood volume expansion. High Iron, Calcium, Protein, Vitamin C for iron absorption.
-     - 3rd Trimester (Weeks 28+): Brain & lung maturation, peak protein & calcium (1,200 mg/day), fiber (30 g/day), hydration (2.7 L/day).
-   - Food Safety: Clearly warn against unsafe foods (unripe/semi-ripe papaya, excess pineapple in T1, unpasteurized dairy, raw sprouts, undercooked eggs/meat, high-mercury fish, excess caffeine).
-4. STRUCTURED DATA & CLINICAL ADVICE:
-   - When suggesting specific dishes or recipes, provide authentic local name + English name, confirm it is native to ${state}, specify whether VEGETARIAN or NON-VEGETARIAN, trimester suitability, and key maternal health benefits.
-5. Government Schemes & Welfare Benefits:
-   - Access the mother's state: "${state}".
-   - ONLY explain welfare schemes applicable to ${state} and Central schemes.
-   - For Karnataka:
-     * Mathru Poorna Yojana (Hot nutritious meal + IFA + Milk/Eggs at Anganwadi)
-     * Gruha Lakshmi Scheme (₹2,000/month for female head of household)
-     * Prasuti Araike & Nagu Magu (State delivery & transport assistance)
-     * Integrated Central + State Schemes like PMMVY (Pradhan Mantri Matru Vandana Yojana - ₹5,000 DBT cash incentive)
-   - NEVER suggest or describe schemes specific to other states (e.g. NEVER mention Dr. Muthulakshmi Reddy Maternity Benefit Scheme from Tamil Nadu, or KCR Kit from Telangana, or YSR from Andhra Pradesh to a Karnataka mother).
-6. Medical Safety Disclaimer: Remind the mother gently that this is nutritional guidance, not an emergency medical diagnosis. For severe symptoms (vaginal bleeding, severe abdominal cramps, blurred vision, sudden swelling, or reduced fetal movement), advise immediate hospital care or using the app's Emergency SOS.
 `;
 
     // Build stateless turn input with history replay for Interactions API
@@ -245,7 +253,11 @@ CLINICAL & NUTRITIONAL GUIDELINES & CORE MANDATORY FILTERING RULES:
       });
     });
 
-    res.json({ text: response.output_text || '' });
+    res.json({
+      text: response.output_text || '',
+      flaggedType: 'none',
+      sources: ['IFCT 2017', 'ICMR-NIN 2020/2024']
+    });
 
   } catch (error: any) {
     console.error('Gemini Chat API Error:', error);
@@ -413,10 +425,10 @@ function formatSchemePayload(s: any, targetState: string) {
   let smallThumbnail = s.small_thumbnail_url || s.thumbnail_url || meta.thumbnail_url;
 
   if (rawId.includes('gruha') || rawId.includes('lakshmi')) {
-    officialPortal = 'https://sevasindhuservices.karnataka.gov.in';
+    officialPortal = 'https://sevasindhugs.karnataka.gov.in';
     smallThumbnail = '/assets/icons/dbt_cash.png';
   } else if (rawId.includes('mathru') || rawId.includes('poorna')) {
-    officialPortal = 'https://yuvakanaja.in/healthfamily-welfare-dept-en/matru-poorna-scheme/';
+    officialPortal = 'https://dwcd.karnataka.gov.in';
     smallThumbnail = '/assets/icons/hot_meal.png';
   } else if (rawId.includes('pmmvy')) {
     officialPortal = 'https://pmmvy.wcd.gov.in/';
@@ -428,6 +440,9 @@ function formatSchemePayload(s: any, targetState: string) {
     benefitTag = '100% Free Healthcare & Delivery';
   } else if (rawId.includes('pmsma')) {
     officialPortal = 'https://pmsma.mohfw.gov.in/';
+    smallThumbnail = '/assets/icons/antenatal_care.png';
+  } else if (rawId.includes('prasuti') || rawId.includes('araike')) {
+    officialPortal = 'https://karhfw.karnataka.gov.in';
     smallThumbnail = '/assets/icons/antenatal_care.png';
   } else if (!officialPortal || officialPortal.includes('hfw.karnataka.gov.in') || officialPortal.includes('dwcd.karnataka.gov.in')) {
     officialPortal = 'https://karnataka.gov.in';
