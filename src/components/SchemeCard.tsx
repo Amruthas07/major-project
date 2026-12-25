@@ -144,7 +144,7 @@ export const SchemeCard: React.FC<SchemeCardProps> = ({ scheme }) => {
     'Maternal Health Benefit';
 
   const title = (scheme as any).title || 'Government Welfare Scheme';
-  const state = (scheme as any).state || 'Karnataka';
+  const state = (scheme as any).state || '';
   const rawPortalUrl = String((scheme as any).official_portal_url || (scheme as any).officialPortalUrl || (scheme as any).portalUrl || '').trim();
   const hasValidPortalUrl = /^https:\/\/[^\s]+/i.test(rawPortalUrl) && rawPortalUrl !== '#';
   const objective = (scheme as any).objective || (scheme as any).description || 'Ensure free and accessible maternal and newborn healthcare for every family.';

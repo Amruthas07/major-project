@@ -46,7 +46,7 @@ export const RegionalRecipeModal: React.FC<RegionalRecipeModalProps> = ({
 
   // Form Fields
   const [region, setRegion] = useState<IndianRegion>(initialRecipe?.region || 'South');
-  const [state, setState] = useState<string>(initialRecipe?.state || 'Karnataka');
+  const [state, setState] = useState<string>(initialRecipe?.state || '');
   const [city, setCity] = useState<string>(initialRecipe?.city || '');
   const [traditionalName, setTraditionalName] = useState<string>(initialRecipe?.traditionalName || '');
   const [photoUrl, setPhotoUrl] = useState<string>(initialRecipe?.referenceImageUrl || initialRecipe?.photoUrl || '');

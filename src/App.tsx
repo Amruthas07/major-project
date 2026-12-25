@@ -1,19 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import { ShieldAlert, Phone, Lock, Baby, Sparkles } from 'lucide-react';
 import { Header } from './components/Header';
 import { MainNavigation, NavTabId } from './components/MainNavigation';
 import { DashboardView } from './components/DashboardView';
-import { FoodScannerView } from './components/FoodScannerView';
-import { FoodDatabaseView } from './components/FoodDatabaseView';
-import { RecipesView } from './components/RecipesView';
-import { MealPlannerView } from './components/MealPlannerView';
-import { WelfareSchemesView } from './components/WelfareSchemesView';
-import { HealthFacilitiesView } from './components/HealthFacilitiesView';
-import { AskAiView } from './components/AskAiView';
-import { OrderDeliveryView } from './components/OrderDeliveryView';
-import { ClinicalReportView } from './components/ClinicalReportView';
-import { UserReportsView } from './components/UserReportsView';
-import { ResearchPaperView } from './components/ResearchPaperView';
+const FoodScannerView = lazy(() => import('./components/FoodScannerView').then(m => ({ default: m.FoodScannerView })));
+const FoodDatabaseView = lazy(() => import('./components/FoodDatabaseView').then(m => ({ default: m.FoodDatabaseView })));
+const MealPlannerView = lazy(() => import('./components/MealPlannerView').then(m => ({ default: m.MealPlannerView })));
+const WelfareSchemesView = lazy(() => import('./components/WelfareSchemesView').then(m => ({ default: m.WelfareSchemesView })));
+const HealthFacilitiesView = lazy(() => import('./components/HealthFacilitiesView').then(m => ({ default: m.HealthFacilitiesView })));
+const AskAiView = lazy(() => import('./components/AskAiView').then(m => ({ default: m.AskAiView })));
+const OrderDeliveryView = lazy(() => import('./components/OrderDeliveryView').then(m => ({ default: m.OrderDeliveryView })));
+const ClinicalReportView = lazy(() => import('./components/ClinicalReportView').then(m => ({ default: m.ClinicalReportView })));
+const UserReportsView = lazy(() => import('./components/UserReportsView').then(m => ({ default: m.UserReportsView })));
+const ResearchPaperView = lazy(() => import('./components/ResearchPaperView').then(m => ({ default: m.ResearchPaperView })));
 import { UserProfileModal } from './components/UserProfileModal';
 import { AddToPlanModal } from './components/AddToPlanModal';
 import { AuthModal } from './components/AuthModal';
@@ -174,7 +173,12 @@ export default function App() {
               </button>
             </div>
           ) : (
-          <>
+          <Suspense fallback={
+            <div className="flex items-center justify-center py-20 text-xs font-bold text-[#523D35]">
+              <span className="w-4 h-4 mr-2 rounded-full border-2 border-[#BBA58F] border-t-[#223030] animate-spin" />
+              <span>{t('app.loadingView', 'Loading...')}</span>
+            </div>
+          }>
             {activeTab === 'dashboard' && (
               <DashboardView
                 onNavigateTab={(tab) => setActiveTab(tab)}
@@ -252,7 +256,7 @@ export default function App() {
             {activeTab === 'research-paper' && (
               <ResearchPaperView />
             )}
-          </>
+          </Suspense>
         )}
       </main>
 

@@ -198,8 +198,8 @@ export const OrderDeliveryView: React.FC<OrderDeliveryViewProps> = ({
   const [grocerySearch, setGrocerySearch] = useState('');
   const [selectedGroceryGroup, setSelectedGroceryGroup] = useState<string>('All');
 
-  const locationCity = globalLocation?.city || globalLocation?.district || 'Mysuru';
-  const locationState = globalLocation?.state || 'Karnataka';
+  const locationCity = globalLocation?.city || globalLocation?.district || '';
+  const locationState = globalLocation?.state || '';
 
   // Extract authentic prepared dishes from recipes and food dataset
   const preparedDishes: PreparedFoodItem[] = useMemo(() => {
@@ -215,7 +215,7 @@ export const OrderDeliveryView: React.FC<OrderDeliveryViewProps> = ({
         cuisine: r.region ? `${r.region} Indian` : 'Indian',
         image: r.photoUrl || r.referenceImageUrl || '',
         isVegetarian: r.isVegetarian ?? true,
-        state: r.state || 'Karnataka',
+        state: r.state || '',
         ingredients: (r.ingredients || []).map(i => i.name)
       });
     });
@@ -231,12 +231,15 @@ export const OrderDeliveryView: React.FC<OrderDeliveryViewProps> = ({
           cuisine: f.cuisine,
           image: f.image,
           isVegetarian: f.isVegetarian,
-          state: f.state || 'Karnataka',
+          state: f.state || '',
           ingredients: f.ingredients || []
         });
       }
     });
 
+    if (!locationState) {
+      return list.filter(item => item.state === 'National' || item.state === '');
+    }
     return list.filter(item => isMatchingState(item.state, locationState));
   }, [locationState]);
 

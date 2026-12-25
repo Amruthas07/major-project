@@ -69,7 +69,7 @@ export class HealthFacilityService {
       if (response.ok) {
         const data = await response.json();
         const address = data.address || {};
-        const state = address.state || 'Karnataka';
+        const state = address.state || '';
         const city =
           address.village ||
           address.hamlet ||
@@ -78,7 +78,7 @@ export class HealthFacilityService {
           address.suburb ||
           address.county ||
           address.state_district ||
-          'Bengaluru';
+          '';
         const district = address.state_district || address.district || address.county || city;
 
         return {

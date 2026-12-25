@@ -823,6 +823,44 @@ export const INDIA_GEOGRAPHIC_HIERARCHY: StateData[] = [
             ]
           }
         ]
+      },
+      {
+        name: 'Siddipet',
+        headquarters: 'Siddipet',
+        latitude: 18.1019,
+        longitude: 78.8521,
+        taluks: [
+          {
+            name: 'Gajwel',
+            headquarters: 'Gajwel',
+            latitude: 17.8517,
+            longitude: 78.6828,
+            pincodes: ['502278', '502312'],
+            villagesAndTowns: [
+              { name: 'Gajwel', type: 'town', pincode: '502278', latitude: 17.8517, longitude: 78.6828 },
+              { name: 'Pragnapur', type: 'town', pincode: '502278' },
+              { name: 'Akkaram', type: 'village', pincode: '502278' },
+              { name: 'Bayyaram', type: 'village', pincode: '502278' },
+              { name: 'Kodakondla', type: 'village', pincode: '502278' },
+              { name: 'Pedched', type: 'village', pincode: '502278' },
+              { name: 'Rimmanguda', type: 'village', pincode: '502312' },
+              { name: 'Sangapur', type: 'village', pincode: '502278' },
+              { name: 'Seripalle', type: 'village', pincode: '502278' },
+              { name: 'Singatam', type: 'village', pincode: '502278' },
+              { name: 'Srigiripalle', type: 'village', pincode: '502278' }
+            ]
+          },
+          {
+            name: 'Siddipet Urban',
+            headquarters: 'Siddipet',
+            latitude: 18.1019,
+            longitude: 78.8521,
+            pincodes: ['502103'],
+            villagesAndTowns: [
+              { name: 'Siddipet', type: 'city', pincode: '502103', latitude: 18.1019, longitude: 78.8521 }
+            ]
+          }
+        ]
       }
     ]
   },
@@ -1704,6 +1742,678 @@ export const INDIA_GEOGRAPHIC_HIERARCHY: StateData[] = [
             villagesAndTowns: [
               { name: 'Ranirbazar', type: 'town', pincode: '799035', latitude: 23.8412, longitude: 91.3612 },
               { name: 'Agartala City', type: 'city', pincode: '799001', latitude: 23.8315, longitude: 91.2868 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 25. ARUNACHAL PRADESH (North-East India)
+  // =========================================================================
+  {
+    state: 'Arunachal Pradesh',
+    code: 'AR',
+    region: 'North-East India',
+    capital: 'Itanagar',
+    districts: [
+      {
+        name: 'Itanagar Capital Complex',
+        headquarters: 'Itanagar',
+        latitude: 27.0844,
+        longitude: 93.6053,
+        taluks: [
+          {
+            name: 'Itanagar Circle',
+            headquarters: 'Itanagar',
+            latitude: 27.0844,
+            longitude: 93.6053,
+            pincodes: ['791111'],
+            villagesAndTowns: [
+              { name: 'Itanagar', type: 'city', pincode: '791111', latitude: 27.0844, longitude: 93.6053 },
+              { name: 'Naharlagun', type: 'town', pincode: '791110' }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Tawang',
+        headquarters: 'Tawang Town',
+        latitude: 27.5861,
+        longitude: 91.8594,
+        taluks: [
+          {
+            name: 'Tawang Circle',
+            headquarters: 'Tawang Town',
+            latitude: 27.5861,
+            longitude: 91.8594,
+            pincodes: ['790104'],
+            villagesAndTowns: [
+              { name: 'Tawang Town', type: 'town', pincode: '790104', latitude: 27.5861, longitude: 91.8594 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'East Siang',
+        headquarters: 'Pasighat',
+        latitude: 28.066,
+        longitude: 95.326,
+        taluks: [
+          {
+            name: 'Pasighat Circle',
+            headquarters: 'Pasighat',
+            latitude: 28.066,
+            longitude: 95.326,
+            pincodes: ['791102'],
+            villagesAndTowns: [
+              { name: 'Pasighat', type: 'town', pincode: '791102', latitude: 28.066, longitude: 95.326 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 26. MANIPUR (North-East India)
+  // =========================================================================
+  {
+    state: 'Manipur',
+    code: 'MN',
+    region: 'North-East India',
+    capital: 'Imphal',
+    districts: [
+      {
+        name: 'Imphal West',
+        headquarters: 'Lamphelpat',
+        latitude: 24.817,
+        longitude: 93.9368,
+        taluks: [
+          {
+            name: 'Lamphelpat',
+            headquarters: 'Lamphelpat',
+            latitude: 24.817,
+            longitude: 93.9368,
+            pincodes: ['795001', '795004'],
+            villagesAndTowns: [
+              { name: 'Imphal', type: 'city', pincode: '795001', latitude: 24.817, longitude: 93.9368 },
+              { name: 'Lamphelpat', type: 'town', pincode: '795004' }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Imphal East',
+        headquarters: 'Porompat',
+        latitude: 24.811,
+        longitude: 93.963,
+        taluks: [
+          {
+            name: 'Porompat',
+            headquarters: 'Porompat',
+            latitude: 24.811,
+            longitude: 93.963,
+            pincodes: ['795005'],
+            villagesAndTowns: [
+              { name: 'Porompat', type: 'town', pincode: '795005' }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Thoubal',
+        headquarters: 'Thoubal',
+        latitude: 24.6333,
+        longitude: 94.0167,
+        taluks: [
+          {
+            name: 'Thoubal',
+            headquarters: 'Thoubal',
+            latitude: 24.6333,
+            longitude: 94.0167,
+            pincodes: ['795138'],
+            villagesAndTowns: [
+              { name: 'Thoubal', type: 'town', pincode: '795138', latitude: 24.6333, longitude: 94.0167 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 27. MEGHALAYA (North-East India)
+  // =========================================================================
+  {
+    state: 'Meghalaya',
+    code: 'ML',
+    region: 'North-East India',
+    capital: 'Shillong',
+    districts: [
+      {
+        name: 'East Khasi Hills',
+        headquarters: 'Shillong',
+        latitude: 25.5788,
+        longitude: 91.8933,
+        taluks: [
+          {
+            name: 'Mylliem',
+            headquarters: 'Shillong',
+            latitude: 25.5788,
+            longitude: 91.8933,
+            pincodes: ['793001'],
+            villagesAndTowns: [
+              { name: 'Shillong', type: 'city', pincode: '793001', latitude: 25.5788, longitude: 91.8933 },
+              { name: 'Mylliem', type: 'village' }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'West Garo Hills',
+        headquarters: 'Tura',
+        latitude: 25.5142,
+        longitude: 90.2035,
+        taluks: [
+          {
+            name: 'Rongram',
+            headquarters: 'Tura',
+            latitude: 25.5142,
+            longitude: 90.2035,
+            pincodes: ['794001'],
+            villagesAndTowns: [
+              { name: 'Tura', type: 'town', pincode: '794001', latitude: 25.5142, longitude: 90.2035 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 28. MIZORAM (North-East India)
+  // =========================================================================
+  {
+    state: 'Mizoram',
+    code: 'MZ',
+    region: 'North-East India',
+    capital: 'Aizawl',
+    districts: [
+      {
+        name: 'Aizawl',
+        headquarters: 'Aizawl',
+        latitude: 23.7271,
+        longitude: 92.7176,
+        taluks: [
+          {
+            name: 'Tlangnuam',
+            headquarters: 'Aizawl',
+            latitude: 23.7271,
+            longitude: 92.7176,
+            pincodes: ['796001'],
+            villagesAndTowns: [
+              { name: 'Aizawl', type: 'city', pincode: '796001', latitude: 23.7271, longitude: 92.7176 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Lunglei',
+        headquarters: 'Lunglei',
+        latitude: 22.8902,
+        longitude: 92.7531,
+        taluks: [
+          {
+            name: 'Lunglei',
+            headquarters: 'Lunglei',
+            latitude: 22.8902,
+            longitude: 92.7531,
+            pincodes: ['796701'],
+            villagesAndTowns: [
+              { name: 'Lunglei', type: 'town', pincode: '796701', latitude: 22.8902, longitude: 92.7531 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 29. NAGALAND (North-East India)
+  // =========================================================================
+  {
+    state: 'Nagaland',
+    code: 'NL',
+    region: 'North-East India',
+    capital: 'Kohima',
+    districts: [
+      {
+        name: 'Kohima',
+        headquarters: 'Kohima',
+        latitude: 25.6751,
+        longitude: 94.1086,
+        taluks: [
+          {
+            name: 'Kohima Sadar',
+            headquarters: 'Kohima',
+            latitude: 25.6751,
+            longitude: 94.1086,
+            pincodes: ['797001'],
+            villagesAndTowns: [
+              { name: 'Kohima', type: 'city', pincode: '797001', latitude: 25.6751, longitude: 94.1086 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Dimapur',
+        headquarters: 'Dimapur',
+        latitude: 25.9091,
+        longitude: 93.7266,
+        taluks: [
+          {
+            name: 'Dimapur Sadar',
+            headquarters: 'Dimapur',
+            latitude: 25.9091,
+            longitude: 93.7266,
+            pincodes: ['797112'],
+            villagesAndTowns: [
+              { name: 'Dimapur', type: 'city', pincode: '797112', latitude: 25.9091, longitude: 93.7266 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 30. SIKKIM (North-East India)
+  // =========================================================================
+  {
+    state: 'Sikkim',
+    code: 'SK',
+    region: 'North-East India',
+    capital: 'Gangtok',
+    districts: [
+      {
+        name: 'Gangtok',
+        headquarters: 'Gangtok',
+        latitude: 27.3389,
+        longitude: 88.6065,
+        taluks: [
+          {
+            name: 'Gangtok Sub-Division',
+            headquarters: 'Gangtok',
+            latitude: 27.3389,
+            longitude: 88.6065,
+            pincodes: ['737101'],
+            villagesAndTowns: [
+              { name: 'Gangtok', type: 'city', pincode: '737101', latitude: 27.3389, longitude: 88.6065 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Namchi',
+        headquarters: 'Namchi',
+        latitude: 27.167,
+        longitude: 88.3638,
+        taluks: [
+          {
+            name: 'Namchi Sub-Division',
+            headquarters: 'Namchi',
+            latitude: 27.167,
+            longitude: 88.3638,
+            pincodes: ['737126'],
+            villagesAndTowns: [
+              { name: 'Namchi', type: 'town', pincode: '737126', latitude: 27.167, longitude: 88.3638 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 31. ANDAMAN AND NICOBAR ISLANDS (Union Territory)
+  // =========================================================================
+  {
+    state: 'Andaman and Nicobar Islands',
+    code: 'AN',
+    region: 'South India',
+    capital: 'Sri Vijaya Puram (Port Blair)',
+    districts: [
+      {
+        name: 'South Andaman',
+        headquarters: 'Sri Vijaya Puram (Port Blair)',
+        latitude: 11.6234,
+        longitude: 92.7265,
+        taluks: [
+          {
+            name: 'Port Blair Tehsil',
+            headquarters: 'Sri Vijaya Puram (Port Blair)',
+            latitude: 11.6234,
+            longitude: 92.7265,
+            pincodes: ['744101'],
+            villagesAndTowns: [
+              { name: 'Sri Vijaya Puram (Port Blair)', type: 'city', pincode: '744101', latitude: 11.6234, longitude: 92.7265 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'North and Middle Andaman',
+        headquarters: 'Mayabunder',
+        latitude: 12.9234,
+        longitude: 92.9056,
+        taluks: [
+          {
+            name: 'Mayabunder Tehsil',
+            headquarters: 'Mayabunder',
+            latitude: 12.9234,
+            longitude: 92.9056,
+            pincodes: ['744204'],
+            villagesAndTowns: [
+              { name: 'Mayabunder', type: 'town', pincode: '744204', latitude: 12.9234, longitude: 92.9056 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Nicobar',
+        headquarters: 'Car Nicobar',
+        latitude: 9.156,
+        longitude: 92.818,
+        taluks: [
+          {
+            name: 'Car Nicobar Tehsil',
+            headquarters: 'Car Nicobar',
+            latitude: 9.156,
+            longitude: 92.818,
+            pincodes: ['744301'],
+            villagesAndTowns: [
+              { name: 'Car Nicobar', type: 'town', pincode: '744301', latitude: 9.156, longitude: 92.818 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 32. CHANDIGARH (Union Territory)
+  // =========================================================================
+  {
+    state: 'Chandigarh',
+    code: 'CH',
+    region: 'North India',
+    capital: 'Chandigarh',
+    districts: [
+      {
+        name: 'Chandigarh',
+        headquarters: 'Chandigarh',
+        latitude: 30.7333,
+        longitude: 76.7794,
+        taluks: [
+          {
+            name: 'Chandigarh Tehsil',
+            headquarters: 'Chandigarh',
+            latitude: 30.7333,
+            longitude: 76.7794,
+            pincodes: ['160001', '160017'],
+            villagesAndTowns: [
+              { name: 'Chandigarh', type: 'city', pincode: '160017', latitude: 30.7333, longitude: 76.7794 },
+              { name: 'Manimajra', type: 'town', pincode: '160101' }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 33. DADRA AND NAGAR HAVELI AND DAMAN AND DIU (Union Territory)
+  // =========================================================================
+  {
+    state: 'Dadra and Nagar Haveli and Daman and Diu',
+    code: 'DN',
+    region: 'West India',
+    capital: 'Daman',
+    districts: [
+      {
+        name: 'Dadra and Nagar Haveli',
+        headquarters: 'Silvassa',
+        latitude: 20.2766,
+        longitude: 73.0083,
+        taluks: [
+          {
+            name: 'Silvassa',
+            headquarters: 'Silvassa',
+            latitude: 20.2766,
+            longitude: 73.0083,
+            pincodes: ['396230'],
+            villagesAndTowns: [
+              { name: 'Silvassa', type: 'city', pincode: '396230', latitude: 20.2766, longitude: 73.0083 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Daman',
+        headquarters: 'Daman',
+        latitude: 20.3974,
+        longitude: 72.8328,
+        taluks: [
+          {
+            name: 'Daman',
+            headquarters: 'Daman',
+            latitude: 20.3974,
+            longitude: 72.8328,
+            pincodes: ['396210'],
+            villagesAndTowns: [
+              { name: 'Daman', type: 'city', pincode: '396210', latitude: 20.3974, longitude: 72.8328 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Diu',
+        headquarters: 'Diu',
+        latitude: 20.7144,
+        longitude: 70.9874,
+        taluks: [
+          {
+            name: 'Diu',
+            headquarters: 'Diu',
+            latitude: 20.7144,
+            longitude: 70.9874,
+            pincodes: ['362520'],
+            villagesAndTowns: [
+              { name: 'Diu', type: 'town', pincode: '362520', latitude: 20.7144, longitude: 70.9874 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 34. LADAKH (Union Territory)
+  // =========================================================================
+  {
+    state: 'Ladakh',
+    code: 'LA',
+    region: 'North India',
+    capital: 'Leh',
+    districts: [
+      {
+        name: 'Leh',
+        headquarters: 'Leh',
+        latitude: 34.1526,
+        longitude: 77.5771,
+        taluks: [
+          {
+            name: 'Leh Tehsil',
+            headquarters: 'Leh',
+            latitude: 34.1526,
+            longitude: 77.5771,
+            pincodes: ['194101'],
+            villagesAndTowns: [
+              { name: 'Leh', type: 'city', pincode: '194101', latitude: 34.1526, longitude: 77.5771 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Kargil',
+        headquarters: 'Kargil',
+        latitude: 34.5539,
+        longitude: 76.1349,
+        taluks: [
+          {
+            name: 'Kargil Tehsil',
+            headquarters: 'Kargil',
+            latitude: 34.5539,
+            longitude: 76.1349,
+            pincodes: ['194103'],
+            villagesAndTowns: [
+              { name: 'Kargil', type: 'town', pincode: '194103', latitude: 34.5539, longitude: 76.1349 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 35. LAKSHADWEEP (Union Territory)
+  // =========================================================================
+  {
+    state: 'Lakshadweep',
+    code: 'LD',
+    region: 'South India',
+    capital: 'Kavaratti',
+    districts: [
+      {
+        name: 'Lakshadweep',
+        headquarters: 'Kavaratti',
+        latitude: 10.5669,
+        longitude: 72.642,
+        taluks: [
+          {
+            name: 'Kavaratti',
+            headquarters: 'Kavaratti',
+            latitude: 10.5669,
+            longitude: 72.642,
+            pincodes: ['682555'],
+            villagesAndTowns: [
+              { name: 'Kavaratti', type: 'town', pincode: '682555', latitude: 10.5669, longitude: 72.642 }
+            ]
+          },
+          {
+            name: 'Minicoy',
+            headquarters: 'Minicoy',
+            latitude: 8.274,
+            longitude: 73.0496,
+            pincodes: ['682559'],
+            villagesAndTowns: [
+              { name: 'Minicoy', type: 'town', pincode: '682559', latitude: 8.274, longitude: 73.0496 }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+
+  // =========================================================================
+  // 36. PUDUCHERRY (Union Territory)
+  // =========================================================================
+  {
+    state: 'Puducherry',
+    code: 'PY',
+    region: 'South India',
+    capital: 'Puducherry',
+    districts: [
+      {
+        name: 'Puducherry',
+        headquarters: 'Puducherry',
+        latitude: 11.9416,
+        longitude: 79.8083,
+        taluks: [
+          {
+            name: 'Puducherry Taluk',
+            headquarters: 'Puducherry',
+            latitude: 11.9416,
+            longitude: 79.8083,
+            pincodes: ['605001'],
+            villagesAndTowns: [
+              { name: 'Puducherry', type: 'city', pincode: '605001', latitude: 11.9416, longitude: 79.8083 }
+            ]
+          },
+          {
+            name: 'Villianur',
+            headquarters: 'Villianur',
+            latitude: 11.9114,
+            longitude: 79.7568,
+            pincodes: ['605110'],
+            villagesAndTowns: [
+              { name: 'Villianur', type: 'town', pincode: '605110', latitude: 11.9114, longitude: 79.7568 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Karaikal',
+        headquarters: 'Karaikal',
+        latitude: 10.9254,
+        longitude: 79.838,
+        taluks: [
+          {
+            name: 'Karaikal Taluk',
+            headquarters: 'Karaikal',
+            latitude: 10.9254,
+            longitude: 79.838,
+            pincodes: ['609602'],
+            villagesAndTowns: [
+              { name: 'Karaikal', type: 'town', pincode: '609602', latitude: 10.9254, longitude: 79.838 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Mahe',
+        headquarters: 'Mahe',
+        latitude: 11.701,
+        longitude: 75.5366,
+        taluks: [
+          {
+            name: 'Mahe Sub-District',
+            headquarters: 'Mahe',
+            latitude: 11.701,
+            longitude: 75.5366,
+            pincodes: ['673310'],
+            villagesAndTowns: [
+              { name: 'Mahe', type: 'town', pincode: '673310', latitude: 11.701, longitude: 75.5366 }
+            ]
+          }
+        ]
+      },
+      {
+        name: 'Yanam',
+        headquarters: 'Yanam',
+        latitude: 16.7333,
+        longitude: 82.2167,
+        taluks: [
+          {
+            name: 'Yanam Sub-District',
+            headquarters: 'Yanam',
+            latitude: 16.7333,
+            longitude: 82.2167,
+            pincodes: ['533464'],
+            villagesAndTowns: [
+              { name: 'Yanam', type: 'town', pincode: '533464', latitude: 16.7333, longitude: 82.2167 }
             ]
           }
         ]

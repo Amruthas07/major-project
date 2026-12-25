@@ -1615,7 +1615,7 @@ export function getLocalizedWelfareScheme(scheme: WelfareScheme, langCode: strin
     'West Bengal': { kn: 'ಪಶ್ಚಿಮ ಬಂಗಾಳ', hi: 'पश्चिम बंगाल', ta: 'மேற்கு வங்காளம்', te: 'పశ్చిమ బెంగాల్', ml: 'പശ്ചിമ ബംഗാൾ' }
   };
 
-  const rawState = scheme.state || 'Karnataka';
+  const rawState = scheme.state || '';
   const localizedState = STATE_NAMES_MAP[rawState]?.[langCode] || rawState;
   const isCentral = scheme.category === 'Central Government' || (scheme as any).level === 'Central';
 

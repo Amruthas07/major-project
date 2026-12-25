@@ -24,7 +24,8 @@ import {
   Auth as FirebaseAuth
 } from 'firebase/auth';
 import { 
-  getFirestore, 
+  getFirestore,
+  initializeFirestore,
   doc as fbDoc, 
   collection as fbCollection, 
   getDoc as fbGetDoc, 
@@ -89,7 +90,13 @@ if (hasRealFirebase) {
     app = getApps().length === 0 ? initializeApp(activeConfig) : getApp();
     realAuth = getAuth(app);
     const dbId = (activeConfig as any).firestoreDatabaseId;
-    realDb = dbId ? getFirestore(app, dbId) : getFirestore(app);
+    try {
+      realDb = dbId
+        ? initializeFirestore(app, { experimentalForceLongPolling: true }, dbId)
+        : initializeFirestore(app, { experimentalForceLongPolling: true });
+    } catch {
+      realDb = dbId ? getFirestore(app, dbId) : getFirestore(app);
+    }
     realStorage = getStorage(app);
     console.log("[Firebase Init] Successfully initialized in REAL cloud mode for PregNutri-AI!");
 

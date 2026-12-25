@@ -1,12 +1,14 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { ImageOff, Loader2, ExternalLink, ShieldCheck } from 'lucide-react';
-import { getVerifiedDishPhoto, FoodImageMetadata } from '../data/food_image_registry';
+import { ExternalLink, ShieldCheck } from 'lucide-react';
+import { getVerifiedPhotoByFoodId, VerifiedFoodPhotoEntry } from '../data/verified_food_photos_by_id';
 import { useLanguage } from '../services/language_service';
 
 interface VerifiedFoodImageProps {
+  foodId?: string;
   src?: string | null;
   alt: string;
   dishName?: string;
+  regionalName?: string;
   isVegetarian?: boolean;
   fallbackUrls?: string[];
   className?: string;
@@ -19,7 +21,7 @@ interface VerifiedFoodImageProps {
   onLoadSuccess?: () => void;
 }
 
-const IMAGE_CACHE_STORAGE_KEY = 'pregnutri_image_status_cache_v1';
+const IMAGE_CACHE_STORAGE_KEY = 'pregnutri_image_status_cache_v3';
 const IMAGE_LOAD_TIMEOUT_MS = 8000;
 
 // In-memory cache backed by localStorage so repeated renders avoid hanging spinners
@@ -54,11 +56,11 @@ function recordImageStatus(url: string, status: 'ok' | 'fail') {
 }
 
 export const VerifiedFoodImage: React.FC<VerifiedFoodImageProps> = ({
+  foodId,
   src,
   alt,
   dishName,
-  isVegetarian,
-  fallbackUrls = [],
+  regionalName,
   className = 'w-full h-full object-cover',
   containerClassName = '',
   aspectRatio = 'video',
@@ -71,51 +73,35 @@ export const VerifiedFoodImage: React.FC<VerifiedFoodImageProps> = ({
   const { t, tFood } = useLanguage();
   hydrateImageCache();
 
-  // Only exact matching verified dish metadata — never cross-dish substitution
-  const verifiedMetadata: FoodImageMetadata | null = useMemo(() => {
-    return getVerifiedDishPhoto(dishName || alt, isVegetarian);
-  }, [dishName, alt, isVegetarian]);
+  // Strictly match verified photo metadata by exact food.id (never by name substring, index, or category)
+  const verifiedEntry: VerifiedFoodPhotoEntry | null = useMemo(() => {
+    return getVerifiedPhotoByFoodId(foodId);
+  }, [foodId]);
 
-  // Build candidate URLs strictly for THIS dish (no generic Unsplash or unrelated fallbacks)
+  // Always check local public/images/foods/<food_id>.webp first, then verified local path or local src. Never use external URLs.
   const candidateUrls = useMemo(() => {
     const list: string[] = [];
-
-    const addUrl = (url?: string | null) => {
+    const addLocalUrl = (url?: string | null) => {
       if (url && typeof url === 'string') {
         const trimmed = url.trim();
-        if (trimmed.length > 0 && !list.includes(trimmed)) {
+        if (trimmed.startsWith('/') && !trimmed.startsWith('//') && !list.includes(trimmed)) {
           list.push(trimmed);
         }
       }
     };
 
-    if (verifiedMetadata?.primaryUrl) {
-      addUrl(verifiedMetadata.primaryUrl);
+    if (foodId && foodId.trim().length > 0) {
+      addLocalUrl(`/images/foods/${foodId.trim()}.webp`);
+    }
+    if (verifiedEntry?.imagePath) {
+      addLocalUrl(verifiedEntry.imagePath);
+    }
+    if (src && typeof src === 'string') {
+      addLocalUrl(src);
     }
 
-    addUrl(src);
-
-    if (verifiedMetadata?.fallbacks && verifiedMetadata.fallbacks.length > 0) {
-      verifiedMetadata.fallbacks.forEach((fb) => addUrl(fb));
-    }
-
-    if (fallbackUrls && fallbackUrls.length > 0) {
-      fallbackUrls.forEach((u) => addUrl(u));
-    }
-
-    // Generate proxy mirrors only for the exact same Wikimedia file URL
-    const currentList = [...list];
-    currentList.forEach((u) => {
-      if (u.includes('upload.wikimedia.org')) {
-        const pathPart = u.replace(/^https?:\/\/upload\.wikimedia\.org\//, '');
-        addUrl(`https://wsrv.nl/?url=upload.wikimedia.org/${pathPart}&w=800&fit=cover&q=85`);
-        addUrl(`https://images.weserv.nl/?url=upload.wikimedia.org/${pathPart}&w=800`);
-      }
-    });
-
-    // Skip URLs already known to have failed
-    return list.filter((u) => imageStatusCache.get(u) !== 'fail');
-  }, [src, fallbackUrls, verifiedMetadata]);
+    return list;
+  }, [foodId, verifiedEntry, src]);
 
   const candidateSignature = candidateUrls.join('|');
   const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -152,7 +138,6 @@ export const VerifiedFoodImage: React.FC<VerifiedFoodImageProps> = ({
     if (!currentUrl || hasError || !isLoading) return;
 
     timeoutRef.current = setTimeout(() => {
-      recordImageStatus(currentUrl, 'fail');
       if (currentIndex + 1 < candidateUrls.length) {
         setCurrentIndex((prev) => prev + 1);
       } else {
@@ -174,7 +159,6 @@ export const VerifiedFoodImage: React.FC<VerifiedFoodImageProps> = ({
 
   const handleImageError = () => {
     clearTimer();
-    if (currentUrl) recordImageStatus(currentUrl, 'fail');
     if (currentIndex + 1 < candidateUrls.length) {
       setCurrentIndex((prev) => prev + 1);
       setIsLoading(true);
@@ -193,44 +177,40 @@ export const VerifiedFoodImage: React.FC<VerifiedFoodImageProps> = ({
       ? 'aspect-21/9'
       : '';
 
-  const displaySource = verifiedMetadata?.imageSource || sourceLabel;
-  const displayLicense = verifiedMetadata?.imageLicense || licenseLabel;
-  const displayArchive = verifiedMetadata?.archiveUrl || sourceUrl;
+  const displaySource = verifiedEntry ? `${verifiedEntry.sourceName} — ${verifiedEntry.author}` : sourceLabel;
+  const displayLicense = verifiedEntry?.license || licenseLabel;
+  const displayArchive = verifiedEntry?.sourceUrl || sourceUrl;
   const localizedDishName = tFood(dishName || alt || '').primary || dishName || alt;
+  const cleanRegional =
+    regionalName &&
+    regionalName.trim().length > 0 &&
+    !/traditional recipe$/i.test(regionalName.trim()) &&
+    regionalName.trim().toLowerCase() !== localizedDishName.trim().toLowerCase()
+      ? regionalName.trim()
+      : '';
 
   return (
-    <div className={`relative w-full overflow-hidden bg-[#EFEFE9] select-none ${aspectClass} ${containerClassName}`}>
-      {/* 1. LOADING INDICATOR (capped at 8000ms) */}
-      {isLoading && !hasError && currentUrl && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#EFEFE9]/95 text-[#523D35] p-4 text-center space-y-2">
-          <Loader2 className="w-6 h-6 text-[#523D35] animate-spin" />
-          <span className="text-[11px] font-bold text-[#523D35] tracking-wide">
-            {t('image.loadingDish', 'Loading verified dish photograph...')}
-          </span>
-        </div>
-      )}
-
-      {/* 2. CLEAN TEXT-ONLY FALLBACK (no broken-image box, no icon, never another dish's image) */}
-      {(hasError || !currentUrl) && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center bg-[#F4F1EA] text-[#223030] space-y-1 select-none border-b border-[#959D90]/20">
-          <p className="text-sm font-bold text-[#223030] line-clamp-2 max-w-[220px] leading-snug">
-            {localizedDishName}
+    <div className={`relative w-full overflow-hidden bg-[#F4F1EA] select-none ${aspectClass} ${containerClassName}`}>
+      {/* 1. CLEAN TEXT-ONLY CARD (always shown cleanly underneath; no grey box, no spinner, no broken-image icon) */}
+      <div className="absolute inset-0 flex flex-col items-center justify-center px-5 py-6 text-center bg-gradient-to-br from-[#F7F3EB] to-[#EAE2D6] text-[#223030] space-y-1.5 select-none border-b border-[#959D90]/25">
+        <p className="text-base font-extrabold text-[#1E2B26] line-clamp-2 max-w-[260px] leading-snug">
+          {localizedDishName}
+        </p>
+        {cleanRegional && (
+          <p className="text-sm font-semibold text-[#523D35] line-clamp-1 max-w-[260px]">
+            {cleanRegional}
           </p>
-          <span className="text-[10px] font-medium text-[#523D35]/80">
-            {t('image.noVerifiedPhoto', 'Photo not yet verified')}
-          </span>
-        </div>
-      )}
+        )}
+      </div>
 
-      {/* 3. VERIFIED DISH PHOTOGRAPH */}
+      {/* 2. LOCAL DISH PHOTOGRAPH (overlays cleanly once loaded) */}
       {currentUrl && !hasError && (
         <img
           src={currentUrl}
           alt={localizedDishName}
-          className={`${className} transition-opacity duration-300 ${isLoading ? 'opacity-0' : 'opacity-100'}`}
+          className={`relative z-[1] ${className} transition-opacity duration-300 ${isLoading ? 'opacity-0' : 'opacity-100'}`}
           onLoad={handleImageLoad}
           onError={handleImageError}
-          referrerPolicy="no-referrer"
           loading="lazy"
         />
       )}

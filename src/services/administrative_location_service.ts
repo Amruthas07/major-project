@@ -27,9 +27,12 @@ export const STATE_TO_REGION_MAP: Record<string, IndianRegion> = {
   'Andhra Pradesh': 'South India',
   'Telangana': 'South India',
   'Puducherry': 'South India',
+  'Andaman and Nicobar Islands': 'South India',
+  'Lakshadweep': 'South India',
   'Goa': 'West India',
   'Maharashtra': 'West India',
   'Gujarat': 'West India',
+  'Dadra and Nagar Haveli and Daman and Diu': 'West India',
   'Rajasthan': 'North India',
   'Uttar Pradesh': 'North India',
   'Delhi': 'North India',
@@ -38,6 +41,7 @@ export const STATE_TO_REGION_MAP: Record<string, IndianRegion> = {
   'Himachal Pradesh': 'North India',
   'Uttarakhand': 'North India',
   'Jammu and Kashmir': 'North India',
+  'Jammu & Kashmir': 'North India',
   'Ladakh': 'North India',
   'Chandigarh': 'North India',
   'Madhya Pradesh': 'Central India',
@@ -81,7 +85,7 @@ class AdministrativeLocationIndex {
     // 1. Traverse INDIA_GEOGRAPHIC_HIERARCHY
     INDIA_GEOGRAPHIC_HIERARCHY.forEach((stateItem) => {
       const state = stateItem.state;
-      const region = stateItem.region || STATE_TO_REGION_MAP[state] || 'South India';
+      const region = stateItem.region || STATE_TO_REGION_MAP[state] || 'National';
 
       stateItem.districts.forEach((distItem) => {
         const district = distItem.name;
@@ -245,17 +249,14 @@ class AdministrativeLocationIndex {
     queryOrObj: string | { village?: string; taluk?: string; district?: string; state?: string }
   ): AdministrativeLocation {
     const defaultFallback: AdministrativeLocation = {
-      id: 'default_hullahalli',
-      village: 'Hullahalli',
-      taluk: 'Nanjangud',
-      district: 'Mysuru',
-      state: 'Karnataka',
-      region: 'South India',
-      pincode: '571314',
-      latitude: 12.0621,
-      longitude: 76.5412,
-      label: 'Hullahalli, Nanjangud, Mysuru, Karnataka',
-      type: 'village'
+      id: 'unselected_location',
+      village: '',
+      taluk: '',
+      district: '',
+      state: '',
+      region: 'National',
+      label: '',
+      type: 'district'
     };
 
     if (!queryOrObj) return defaultFallback;
@@ -312,18 +313,16 @@ class AdministrativeLocationIndex {
         if (res.length > 0) return res[0];
       }
 
-      const regionVal = (state && STATE_TO_REGION_MAP[state]) || 'South India';
+      const regionVal = (state && STATE_TO_REGION_MAP[state]) || 'National';
       return {
         id: `custom_${Date.now()}`,
         village: village || '',
-        taluk: taluk || district || 'Mysuru',
-        district: district || 'Mysuru',
-        state: state || 'Karnataka',
+        taluk: taluk || '',
+        district: district || '',
+        state: state || '',
         region: regionVal,
-        label: [village, taluk, district, state].filter(Boolean).join(', ') || 'Custom Location',
-        type: village ? 'village' : taluk ? 'taluk' : 'district',
-        latitude: 12.0621,
-        longitude: 76.5412
+        label: [village, taluk, district, state].filter(Boolean).join(', ') || '',
+        type: village ? 'village' : taluk ? 'taluk' : 'district'
       };
     }
 
@@ -355,13 +354,11 @@ class AdministrativeLocationIndex {
     return {
       id: `custom_${Date.now()}`,
       taluk: queryOrObj,
-      district: 'Mysuru',
-      state: 'Karnataka',
-      region: 'South India',
+      district: '',
+      state: '',
+      region: 'National',
       label: queryOrObj,
-      type: 'taluk',
-      latitude: 12.0621,
-      longitude: 76.5412
+      type: 'taluk'
     };
   }
 }

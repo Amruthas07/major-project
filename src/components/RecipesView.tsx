@@ -99,12 +99,14 @@ export const RecipesView: React.FC = () => {
 
       // 2. Area Recipes Filter (from profile location single source of truth)
       if (filterAreaRecipesOnly) {
-        const userState = (userProfile?.state || globalLocation.state || 'Karnataka').toLowerCase();
-        const userRegion = (globalLocation.region || 'South India').toLowerCase().replace(' india', '');
-        const stateMatch = recipe.state && recipe.state.toLowerCase() === userState;
-        const regionMatch = recipe.region && recipe.region.toLowerCase().includes(userRegion);
-        const cuisineMatch = recipe.cuisine && recipe.cuisine.toLowerCase().includes(userState);
-        if (!stateMatch && !regionMatch && !cuisineMatch) return false;
+        const userState = (userProfile?.state || globalLocation.state || '').toLowerCase();
+        const userRegion = (globalLocation.region || '').toLowerCase().replace(' india', '');
+        if (userState) {
+          const stateMatch = recipe.state && recipe.state.toLowerCase() === userState;
+          const regionMatch = userRegion && recipe.region && recipe.region.toLowerCase().includes(userRegion);
+          const cuisineMatch = recipe.cuisine && recipe.cuisine.toLowerCase().includes(userState);
+          if (!stateMatch && !regionMatch && !cuisineMatch) return false;
+        }
       }
 
       // 4. Meal Type Filter
@@ -281,7 +283,7 @@ export const RecipesView: React.FC = () => {
               </span>
               <span className="font-extrabold text-[#223030] block text-sm">
                 {globalLocation?.village ? `${globalLocation.village}, ` : ''}
-                {globalLocation?.city || globalLocation?.district || 'Mysuru'}, {globalLocation?.state || 'Karnataka'}
+                {[globalLocation?.city || globalLocation?.district, globalLocation?.state].filter(Boolean).join(', ') || 'Select location'}
               </span>
               <span className="text-[11px] text-[#523D35] block mt-0.5">
                 Local dishes dynamically prioritized
@@ -331,7 +333,7 @@ export const RecipesView: React.FC = () => {
                 <MapPin className="w-3.5 h-3.5 text-[#523D35] shrink-0" />
                 <span className="truncate">
                   {userProfile?.village ? `${userProfile.village}, ` : ''}
-                  {userProfile?.district || userProfile?.city || 'Mysuru'}, {userProfile?.state || globalLocation.state || 'Karnataka'}
+                  {[userProfile?.district || userProfile?.city, userProfile?.state || globalLocation.state].filter(Boolean).join(', ') || 'Select location'}
                 </span>
               </div>
               <button

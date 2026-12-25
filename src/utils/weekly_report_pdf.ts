@@ -1,4 +1,4 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF as JsPDFInstance } from 'jspdf';
 import { formatLocalizedLocalDate, getLocalDateStr } from './timezone_date';
 
 export interface PdfDailyRow {
@@ -104,7 +104,7 @@ export interface WeeklyReportPdfInput {
 }
 
 export interface GeneratedWeeklyPdf {
-  doc: jsPDF;
+  doc: JsPDFInstance;
   blob: Blob;
   filename: string;
   embeddedKannadaFont: boolean;
@@ -168,6 +168,7 @@ function safePdfText(value: string | number | undefined | null): string {
 export async function generateWeeklyReportPdf(
   input: WeeklyReportPdfInput
 ): Promise<GeneratedWeeklyPdf> {
+  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({
     orientation: 'portrait',
     unit: 'mm',

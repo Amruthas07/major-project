@@ -524,8 +524,8 @@ export class GlobalLocationService {
         const data = await response.json();
         const address = data.address || {};
 
-        const state = address.state || 'Karnataka';
-        const district = address.state_district || address.district || address.county || 'Mysuru';
+        const state = address.state || '';
+        const district = address.state_district || address.district || address.county || '';
         
         // Deep rural resolution - prioritize village/hamlet/isolated settlement
         const rawVillage =
@@ -846,8 +846,8 @@ export class GlobalLocationService {
         const osmData = await osmRes.json();
         for (const item of osmData) {
           const addr = item.address || {};
-          const state = addr.state || 'Karnataka';
-          const district = addr.state_district || addr.district || addr.county || 'Mysuru';
+          const state = addr.state || '';
+          const district = addr.state_district || addr.district || addr.county || '';
           const village =
             addr.village ||
             addr.hamlet ||

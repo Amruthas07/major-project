@@ -61,7 +61,7 @@ export const AiAssistantChatbot: React.FC = () => {
   const stage = usePregnancyStage(userProfile);
   const weeks = stage.week;
   const month = stage.pregnancyMonth;
-  const state = userProfile?.state || globalLocation?.state || 'Karnataka';
+  const state = userProfile?.state || globalLocation?.state || '';
   const diet = userProfile?.dietPreference || 'Vegetarian';
 
   const getLocalizedTrimester = (num: 1 | 2 | 3 | null, lang: string) => {

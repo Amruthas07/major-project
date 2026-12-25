@@ -187,7 +187,7 @@ app.post('/api/chat', async (req, res) => {
     const bmi = (currentWeightKg / Math.pow(heightCm / 100, 2)).toFixed(1);
     const deficiencies = profile?.deficiencies?.join(', ') || profile?.medicalConditions?.join(', ') || 'None reported';
     const allergies = profile?.allergies?.join(', ') || 'None reported';
-    const state = profile?.state || 'Karnataka';
+    const state = profile?.state || '';
     const district = profile?.district || profile?.city || '';
     const taluk = profile?.taluk || '';
     const village = profile?.village || '';
@@ -282,17 +282,20 @@ Do NOT mix unrequested scripts.
 app.post('/api/recommend-foods', (req, res) => {
   try {
     const { state, diet_preference, dietPreference, trimester, category, limit } = req.body;
-    const targetState = state || 'Karnataka';
+    const targetState = normalizeStateName(state || '');
     const rawDiet = (diet_preference || dietPreference || 'Vegetarian').toLowerCase();
     const isVegOnly = rawDiet.includes('veg') && !rawDiet.includes('non');
     const targetTrimester = trimester || '2nd Trimester';
     const maxItems = Number(limit) || 12;
 
     // 1. STRICT LOCATION/REGION MATCHING:
-    // Only suggest authentic regional recipes and foods native to target state
+    // Only suggest authentic regional recipes and foods native to target state (or National when unselected)
     let matched = KAGGLE_PROCESSED_FOOD_DATABASE.filter(item => {
-      // Must strictly match state
-      if (!isMatchingState(item.state, targetState)) {
+      if (targetState) {
+        if (!isMatchingState(item.state, targetState)) {
+          return false;
+        }
+      } else if (item.state !== 'National' && item.region !== 'National') {
         return false;
       }
 
@@ -444,12 +447,17 @@ function formatSchemePayload(s: any, targetState: string) {
   } else if (rawId.includes('prasuti') || rawId.includes('araike')) {
     officialPortal = 'https://karhfw.karnataka.gov.in';
     smallThumbnail = '/assets/icons/antenatal_care.png';
-  } else if (!officialPortal || officialPortal.includes('hfw.karnataka.gov.in') || officialPortal.includes('dwcd.karnataka.gov.in')) {
-    officialPortal = 'https://karnataka.gov.in';
+  } else if (!officialPortal) {
+    officialPortal = 'https://www.myscheme.gov.in/';
+  } else if (
+    stateName.toLowerCase() === 'karnataka' &&
+    officialPortal.includes('hfw.karnataka.gov.in')
+  ) {
+    officialPortal = 'https://karhfw.karnataka.gov.in';
   }
 
   const objective = s.objective || s.description || 'Ensure free and accessible maternal and newborn healthcare for every family.';
-  const eligibilitySummary = s.eligibility_summary || s.eligibility || 'All pregnant women and sick newborns receiving care at government health facilities across India and Karnataka.';
+  const eligibilitySummary = s.eligibility_summary || s.eligibility || 'Pregnant women and newborns meeting scheme guidelines across India.';
   const mainBenefit = s.main_benefit || s.mainBenefit || s.benefits || 'Free delivery and C-section, medicines, diagnostics, blood, diet, and transport support as per scheme guidelines.';
   const requiredDocs = s.required_documents || s.requiredDocuments || s.documentsNeeded || [
     'MCP (Mother and Child Protection) Card',
@@ -488,10 +496,11 @@ function formatSchemePayload(s: any, targetState: string) {
 app.post('/api/schemes', (req, res) => {
   try {
     const { state, user_state } = req.body;
-    const targetState = user_state || state || 'Karnataka';
+    const targetState = normalizeStateName(user_state || state || '');
 
     const stateFiltered = GOVERNMENT_WELFARE_SCHEMES.filter(s => {
       if (s.category === 'Central Government') return true;
+      if (!targetState) return false;
       return isMatchingState(s.state, targetState);
     });
 
@@ -513,7 +522,7 @@ app.post('/api/schemes', (req, res) => {
 app.all('/api/maternal-engine', (req, res) => {
   try {
     const body = req.method === 'POST' ? req.body : req.query;
-    const targetState = body.user_state || body.state || 'Karnataka';
+    const targetState = normalizeStateName(body.user_state || body.state || '');
     const rawDiet = (body.user_diet || body.diet_preference || body.diet || 'Veg').toLowerCase();
     const isVegOnly = rawDiet.includes('veg') && !rawDiet.includes('non');
     const queryType = (body.type || 'all').toLowerCase(); // 'schemes', 'foods', or 'all'
@@ -524,6 +533,7 @@ app.all('/api/maternal-engine', (req, res) => {
     if (queryType === 'schemes' || queryType === 'all') {
       const stateFilteredSchemes = GOVERNMENT_WELFARE_SCHEMES.filter(s => {
         if (s.category === 'Central Government') return true;
+        if (!targetState) return false;
         return isMatchingState(s.state, targetState);
       });
 
@@ -535,7 +545,11 @@ app.all('/api/maternal-engine', (req, res) => {
     // 2. Process Foods if requested
     if (queryType === 'foods' || queryType === 'all') {
       const stateFilteredFoods = KAGGLE_PROCESSED_FOOD_DATABASE.filter(item => {
-        if (!isMatchingState(item.state, targetState)) return false;
+        if (targetState) {
+          if (!isMatchingState(item.state, targetState)) return false;
+        } else if (item.state !== 'National' && item.region !== 'National') {
+          return false;
+        }
         if (isVegOnly && !item.isVegetarian) return false;
         if (item.safetyLevel === 'Avoid') return false;
         return true;
@@ -544,8 +558,8 @@ app.all('/api/maternal-engine', (req, res) => {
       for (const item of stateFilteredFoods) {
         const isVeg = Boolean(item.isVegetarian);
         const dishName = item.regionalName ? `${item.name} (${item.regionalName})` : item.name;
-        const dishImg = item.imageUrl || item.image || '/assets/food_crops/karnataka_ragi_mudde.png';
-        const benefit = item.maternalBenefits || `Traditional ${targetState} pregnancy dish rich in minerals and macro-nutrients.`;
+        const dishImg = item.imageUrl || item.image || '';
+        const benefit = item.maternalBenefits || (targetState ? `Traditional ${targetState} pregnancy dish rich in minerals and macro-nutrients.` : 'Traditional Indian pregnancy dish rich in minerals and macro-nutrients.');
 
         results.push({
           scheme_id: (item.id || item.name).toLowerCase().replace(/[^a-z0-9]/g, '_'),
@@ -787,7 +801,7 @@ app.post('/api/scan-food-photo', async (req, res) => {
     const diet = profile?.diet || profile?.dietPreference || 'Vegetarian';
     const deficiencies = profile?.deficiencies?.join(', ') || 'None';
     const allergies = profile?.allergies?.join(', ') || 'None';
-    const state = location?.state || profile?.state || 'Karnataka';
+    const state = location?.state || profile?.state || '';
     const city = location?.city || profile?.city || '';
 
     const prompt = `
@@ -1227,7 +1241,7 @@ app.post('/api/scan-meal', async (req, res) => {
     const diet = profile?.diet || profile?.dietPreference || 'Vegetarian';
     const deficiencies = profile?.deficiencies?.join(', ') || 'None';
     const allergies = profile?.allergies?.join(', ') || 'None';
-    const state = profile?.state || 'Karnataka';
+    const state = profile?.state || '';
 
     const prompt = `
 Analyze this plate of food. Detect the traditional Indian dishes present. Estimate the weight/portion size and compute the nutritional content.
@@ -1375,7 +1389,7 @@ app.post('/api/scan-receipt', async (req, res) => {
 
     const stageCtx = resolveServerPregnancyContext(profile);
     const trimester = stageCtx.trimester || 'pregnancy';
-    const state = location?.state || profile?.state || 'Karnataka';
+    const state = location?.state || profile?.state || '';
 
     const prompt = `
 You are an expert Indian Grocery Receipt and Maternal Nutrition Specialist for PregNutri AI.

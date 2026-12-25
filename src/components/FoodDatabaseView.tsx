@@ -98,6 +98,63 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
   const [viewerFood, setViewerFood] = useState<KaggleFoodItem | null>(null);
   const [recipeNoticeFood, setRecipeNoticeFood] = useState<string | null>(null);
   const [orderingFood, setOrderingFood] = useState<KaggleFoodItem | null>(null);
+  const [expandedSafetyFoodId, setExpandedSafetyFoodId] = useState<string | null>(null);
+
+  // Display-only safety label resolver: never modifies stored data, hides unsubstantiated/generic labels & "Safe" labels
+  const getDisplaySafetyInfo = (
+    food: KaggleFoodItem,
+    evalResult: ReturnType<typeof evaluateFoodSafetyForProfile>
+  ) => {
+    const rawExplanation = (food.safetyExplanation || '').trim();
+    const rawSource = (food.dataSource || '').trim();
+    const isGenericBoilerplate =
+      !rawExplanation ||
+      /nutritious traditional dish\. consume in mindful portions/i.test(rawExplanation) ||
+      /naturally sweetened with ripe bananas/i.test(rawExplanation) ||
+      /authentic regional preparation aligned with/i.test(rawExplanation);
+    const hasStoredReasonAndSource = Boolean(rawExplanation && rawSource && !isGenericBoilerplate);
+
+    const hasProfileTrigger = evalResult.blockers.some(
+      (b) =>
+        b.startsWith('allergy:') ||
+        b.startsWith('doctor_avoid:') ||
+        b.startsWith('condition:')
+    );
+
+    const shouldShow =
+      evalResult.status !== 'Safe' && (hasProfileTrigger || hasStoredReasonAndSource);
+
+    if (!shouldShow) {
+      return {
+        showBadge: false,
+        isDoctorAsk: false,
+        label: '',
+        reason: '',
+        source: '',
+        badgeClass: ''
+      };
+    }
+
+    const isDoctorAsk = evalResult.status === 'Avoid';
+    const label = isDoctorAsk
+      ? currentLanguageCode === 'kn'
+        ? 'ನಿಮ್ಮ ವೈದ್ಯರನ್ನು ಕೇಳಿ'
+        : 'Ask your doctor before eating'
+      : t(evalResult.translationKey, evalResult.status);
+
+    const reason = hasProfileTrigger
+      ? t(evalResult.reasonKey, evalResult.defaultReason)
+      : rawExplanation;
+
+    return {
+      showBadge: true,
+      isDoctorAsk,
+      label,
+      reason,
+      source: hasStoredReasonAndSource ? rawSource : '',
+      badgeClass: 'bg-amber-100 text-amber-900 border-amber-300'
+    };
+  };
 
   // Swiggy food search query generator
   const getSwiggySearchTerm = (foodName: string): string => {
@@ -116,7 +173,19 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
   const handleViewRecipe = (food: KaggleFoodItem) => {
     const matchedRecipe = getCentralizedRecipe(food);
     if (matchedRecipe) {
-      setSelectedRecipeDetail(matchedRecipe);
+      if (
+        food.state === 'Kerala' &&
+        food.regionalName &&
+        /[\u0D00-\u0D7F]/.test(food.regionalName) &&
+        !(matchedRecipe.localName && /[\u0D00-\u0D7F]/.test(matchedRecipe.localName))
+      ) {
+        setSelectedRecipeDetail({
+          ...matchedRecipe,
+          localName: food.regionalName
+        });
+      } else {
+        setSelectedRecipeDetail(matchedRecipe);
+      }
     } else {
       setRecipeNoticeFood(food.name);
     }
@@ -342,21 +411,13 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
 
   const states = [
     'All',
-    'Karnataka',
-    'Tamil Nadu',
-    'Kerala',
-    'Andhra Pradesh',
-    'Telangana',
-    'Maharashtra',
-    'Gujarat',
-    'Rajasthan',
-    'Punjab',
-    'Uttar Pradesh',
-    'West Bengal',
-    'Odisha',
-    'Assam',
-    'Madhya Pradesh',
-    'Bihar'
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
+    'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
+    'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
+    'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
+    'Uttarakhand', 'West Bengal',
+    'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu',
+    'Delhi', 'Jammu & Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry'
   ];
 
   const categories = [
@@ -420,16 +481,23 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
     'Pan-Indian'
   ];
 
-  const userSavedState = userProfile?.state || globalLocation?.state || 'Karnataka';
+  const userSavedState = userProfile?.state || globalLocation?.state || '';
   const userSavedDistrict = userProfile?.district || userProfile?.city || globalLocation?.district || '';
 
-  // Single simple rule: show foods for user's saved state (+ district boost), with optional Pan-India fallback
+  // Single simple rule: show foods for user's saved state (+ district boost), or strictly Pan-India (National) foods when fallback is toggled
   const filteredAndRankedFoods = useMemo(() => {
     let list = [...KAGGLE_PROCESSED_FOOD_DATABASE];
 
-    // 1. Saved state filter (unless user explicitly clicks Pan-India fallback)
-    if (!showPanIndiaFallback) {
+    // 1. Saved state filter (when fallback is enabled, show ONLY Pan-India/National foods—never mix other states)
+    if (showPanIndiaFallback) {
+      list = list.filter((item) => {
+        const st = normalizeStateName(item.state).toLowerCase();
+        return st === 'national' || st === 'pan-indian';
+      });
+    } else if (userSavedState.trim()) {
       list = list.filter((item) => isMatchingState(item.state, userSavedState));
+    } else {
+      list = [];
     }
 
     // 2. Diet Preference filtering from Profile
@@ -585,12 +653,13 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#223030] tracking-tight flex items-center gap-2.5 flex-wrap">
               <span>{t('foodDb.title', 'Foods for Your Pregnancy')}</span>
-              <span className="text-sm font-bold text-[#523D35] bg-[#EFEFE9] border border-[#959D90]/40 px-3 py-1 rounded-full">
-                {filteredAndRankedFoods.length} {filteredAndRankedFoods.length === 1 ? 'food' : 'foods'}
-              </span>
             </h1>
             <p className="text-sm text-[#523D35] mt-1 max-w-3xl">
-              Showing {showPanIndiaFallback ? 'Pan-India foods' : `local foods for ${userSavedDistrict ? `${userSavedDistrict}, ` : ''}${userSavedState}`} tailored to your {showOtherTrimesters ? selectedTrimesterFilter : activeTrimester}.
+              {showPanIndiaFallback
+                ? `Showing Pan-India foods tailored to your ${showOtherTrimesters ? selectedTrimesterFilter : activeTrimester}.`
+                : userSavedState
+                  ? `Showing local foods for ${userSavedDistrict ? `${userSavedDistrict}, ` : ''}${userSavedState} tailored to your ${showOtherTrimesters ? selectedTrimesterFilter : activeTrimester}.`
+                  : 'No state selected yet. Please choose your state in Profile or browse Pan-India foods.'}
               <button
                 type="button"
                 onClick={() => (onOpenProfile ? onOpenProfile() : setIsProfileModalOpen(true))}
@@ -600,7 +669,7 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
               </button>
             </p>
           </div>
-          {showPanIndiaFallback && (
+          {showPanIndiaFallback && userSavedState && (
             <button
               type="button"
               onClick={() => setShowPanIndiaFallback(false)}
@@ -760,7 +829,9 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
             <span>
               {showPanIndiaFallback
                 ? 'Showing Pan-India foods'
-                : `${userSavedDistrict ? `${userSavedDistrict}, ` : ''}${userSavedState}`}
+                : userSavedState
+                  ? `${userSavedDistrict ? `${userSavedDistrict}, ` : ''}${userSavedState}`
+                  : 'No state selected'}
             </span>
           </div>
 
@@ -811,10 +882,16 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
             <Utensils className="w-8 h-8 text-[#523D35]" />
           </div>
           <h3 className="text-xl font-bold text-[#223030]">
-            No local foods found for {userSavedState} matching these filters
+            {showPanIndiaFallback
+              ? 'No Pan-India foods found matching these filters'
+              : userSavedState
+                ? `No local foods found for ${userSavedState} matching these filters`
+                : 'No state selected yet'}
           </h3>
           <p className="text-sm text-[#523D35] max-w-md mx-auto">
-            You can browse Pan-India pregnancy-safe foods or reset your filters to see more options.
+            {userSavedState
+              ? 'You can browse Pan-India pregnancy-safe foods or reset your filters to see more options.'
+              : 'Please choose your state in Profile to see local foods, or browse Pan-India foods.'}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             {!showPanIndiaFallback && (
@@ -843,11 +920,26 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
           </div>
         </div>
       ) : (
+        <div className="space-y-4">
+        {!showPanIndiaFallback && userSavedState && filteredAndRankedFoods.length > 0 && filteredAndRankedFoods.length < 5 && (
+          <div className="bg-[#EFEFE9] border border-[#959D90]/50 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-[#523D35]">
+            <span>
+              Only <strong className="text-[#223030]">{filteredAndRankedFoods.length}</strong> local {filteredAndRankedFoods.length === 1 ? 'food is' : 'foods are'} listed for <strong className="text-[#223030]">{userSavedState}</strong> with these filters.
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowPanIndiaFallback(true)}
+              className="px-3.5 py-1.5 rounded-xl bg-[#223030] text-[#EFEFE9] text-xs font-bold hover:bg-[#523D35] transition cursor-pointer"
+            >
+              Show Pan-India foods
+            </button>
+          </div>
+        )}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
         {filteredAndRankedFoods.map((food) => {
           const dynamicSafety = evaluateFoodSafetyForProfile(food, stage, userProfile);
-          const isAvoid = dynamicSafety.status === 'Avoid';
-          const isModeration = dynamicSafety.status === 'Safe in Moderation';
+          const displaySafety = getDisplaySafetyInfo(food, dynamicSafety);
+          const isReasonOpen = expandedSafetyFoodId === food.id;
           const hasMissingNutrients = Boolean(food.missingNutrientFields && food.missingNutrientFields.length > 0);
 
           // Check if this food is already planned on the CURRENT selected day
@@ -875,9 +967,11 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
                 title="Click to view complete nutrition details"
               >
                 <VerifiedFoodImage
+                  foodId={food.id}
                   src={food.image || food.imageUrl}
                   alt={food.name}
                   dishName={food.name}
+                  regionalName={food.regionalName}
                   isVegetarian={food.isVegetarian}
                   className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                   aspectRatio="auto"
@@ -898,16 +992,22 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
                   )}
                 </div>
 
-                {/* Top-Right Caution / Avoid Badge (Safe badge hidden pending doctor/dietitian review) */}
-                {(isAvoid || isModeration) && (
+                {/* Top-Right Caution / Ask-Your-Doctor Badge (shown only with stored reason+source or profile condition; never shows Safe or red Avoid) */}
+                {displaySafety.showBadge && (
                   <div className="absolute top-3 right-3 z-10">
-                    <span
-                      className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-black uppercase tracking-wider px-2.5 py-1 rounded-full shadow-md border ${dynamicSafety.badgeClass}`}
-                      title={t(dynamicSafety.reasonKey, dynamicSafety.defaultReason)}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setExpandedSafetyFoodId(isReasonOpen ? null : food.id);
+                      }}
+                      className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold px-2.5 py-1 rounded-full shadow-md border cursor-pointer ${displaySafety.badgeClass}`}
+                      title={displaySafety.reason}
+                      aria-expanded={isReasonOpen}
                     >
-                      {isAvoid ? <XCircle className="w-3 h-3" /> : <AlertTriangle className="w-3 h-3" />}
-                      <span>{t(dynamicSafety.translationKey, dynamicSafety.status)}</span>
-                    </span>
+                      <AlertTriangle className="w-3 h-3 shrink-0 text-amber-800" />
+                      <span>{displaySafety.label}</span>
+                    </button>
                   </div>
                 )}
 
@@ -915,7 +1015,7 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
                 <div className="absolute bottom-3 right-3 z-10">
                   <span className="inline-flex items-center gap-1.5 bg-[#E8E1D7]/95 text-[#223030] text-[11px] font-bold px-3 py-1 rounded-full shadow-md backdrop-blur-xs border border-white/40">
                     <MapPin className="w-3 h-3 text-[#523D35]" />
-                    <span>{food.state || 'Karnataka'}</span>
+                    <span>{food.state === 'National' ? 'Pan-India' : (food.state || '')}</span>
                   </span>
                 </div>
               </div>
@@ -936,6 +1036,11 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
                             className="text-xl sm:text-2xl font-bold text-[#1E2B26] leading-snug"
                             miniClassName="text-xs font-semibold text-[#523D35] mt-0.5"
                           />
+                          {isEnglish && food.state === 'Kerala' && food.regionalName && /[\u0D00-\u0D7F]/.test(food.regionalName) && (
+                            <p className="text-xs sm:text-sm font-semibold text-[#523D35] mt-0.5">
+                              {food.regionalName}
+                            </p>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -955,6 +1060,16 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
                   <p className="text-sm text-[#4E5C56] leading-relaxed line-clamp-2">
                     {getFoodLocalizedDescription(food, currentLanguageCode)}
                   </p>
+                  {displaySafety.showBadge && isReasonOpen && (
+                    <div className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 space-y-1">
+                      <p className="leading-relaxed">{displaySafety.reason}</p>
+                      {displaySafety.source && (
+                        <p className="text-[10px] text-amber-800/90 font-semibold">
+                          {displaySafety.source}
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {hasMissingNutrients && (
                     <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5 flex items-start gap-1.5">
                       <Info className="w-3.5 h-3.5 shrink-0 mt-0.5 text-amber-700" />
@@ -1030,7 +1145,8 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
             </div>
           );
         })}
-      </div>
+        </div>
+        </div>
       )}
 
       {/* 4. Complete Food Details & Nutritional Breakdown Modal */}
@@ -1048,9 +1164,11 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
             {/* Hero Image Banner with Verified Attribution */}
             <div className="relative -mx-5 sm:-mx-7 -mt-5 sm:-mt-7 h-48 sm:h-56 overflow-hidden rounded-t-3xl bg-black">
               <VerifiedFoodImage
+                foodId={activeModalFood.id}
                 src={activeModalFood.image || activeModalFood.imageUrl}
                 alt={activeModalFood.name}
                 dishName={activeModalFood.name}
+                regionalName={activeModalFood.regionalName}
                 isVegetarian={activeModalFood.isVegetarian}
                 className="w-full h-full object-cover"
                 aspectRatio="auto"
@@ -1089,28 +1207,33 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
               <div className="space-y-1.5 flex-1">
                 {(() => {
                   const modalSafety = evaluateFoodSafetyForProfile(activeModalFood, stage, userProfile);
+                  const modalDisplaySafety = getDisplaySafetyInfo(activeModalFood, modalSafety);
                   return (
                     <div className="space-y-2">
                       <div className="flex items-center gap-2 flex-wrap">
-                        {modalSafety.status !== 'Safe' && (
+                        {modalDisplaySafety.showBadge && (
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${modalSafety.badgeClass}`}
-                            title={t(modalSafety.reasonKey, modalSafety.defaultReason)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${modalDisplaySafety.badgeClass}`}
+                            title={modalDisplaySafety.reason}
                           >
-                            {t(modalSafety.translationKey, modalSafety.status)}
+                            <AlertTriangle className="w-3 h-3 shrink-0 text-amber-800" />
+                            <span>{modalDisplaySafety.label}</span>
                           </span>
                         )}
                         <span className="text-xs font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-0.5 rounded-md border border-[#959D90]/30 flex items-center gap-1">
                           <MapPin className="w-3 h-3 text-[#523D35]" />
-                          {activeModalFood.state || activeModalFood.cuisine}
+                          {activeModalFood.state === 'National' ? 'Pan-India' : (activeModalFood.state || activeModalFood.cuisine)}
                         </span>
                         <span className="text-xs font-bold text-[#523D35] bg-[#E8D9CD] px-2.5 py-0.5 rounded-md border border-[#959D90]/30">
                           {tCategory(activeModalFood.category)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-[#523D35] bg-[#E8D9CD]/60 border border-[#959D90]/30 rounded-xl px-2.5 py-1.5">
-                        {t(modalSafety.reasonKey, modalSafety.defaultReason)}
-                      </p>
+                      {modalDisplaySafety.showBadge && (
+                        <p className="text-[11px] text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-2.5 py-1.5">
+                          {modalDisplaySafety.reason}
+                          {modalDisplaySafety.source ? ` (${modalDisplaySafety.source})` : ''}
+                        </p>
+                      )}
                       <p className="text-[10px] text-[#523D35]/80 italic">
                         {t('foodDb.calculatedIfctNote', 'Mixed-dish values calculated from IFCT 2017 ingredients per stated serving. Safety badges await doctor/dietitian review.')}
                       </p>
@@ -1137,13 +1260,18 @@ export const FoodDatabaseView: React.FC<{ onOpenProfile?: () => void }> = ({ onO
                   );
                 })()}
 
-                <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex flex-col">
                   <DualFoodName
                     foodName={activeModalFood.name}
                     regionalName={activeModalFood.regionalName}
                     className="text-xl sm:text-2xl font-black text-[#223030]"
                     miniClassName="text-sm font-semibold text-[#523D35] mt-0.5"
                   />
+                  {isEnglish && activeModalFood.state === 'Kerala' && activeModalFood.regionalName && /[\u0D00-\u0D7F]/.test(activeModalFood.regionalName) && (
+                    <p className="text-sm font-semibold text-[#523D35] mt-0.5">
+                      {activeModalFood.regionalName}
+                    </p>
+                  )}
                 </div>
                 <div className="flex items-center gap-3 pt-1 flex-wrap">
                   <VoiceListenButton food={activeModalFood} variant="modal" />

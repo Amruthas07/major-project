@@ -31,3 +31,5 @@ Until that file is added, the login page displays a graceful warm teal-to-amber 
 - **Source URL:** `[TBD — add original Unsplash / Pexels / Wikimedia URL]`
 - **License:** `[TBD — e.g., Unsplash License / Pexels License / CC BY 4.0]`
 - **Date Added:** `[YYYY-MM-DD]`
+- **Status:** `public/images/login-pregnant-mother.jpg` — provided by the project owner (source/licence to be added if applicable).
+

@@ -900,7 +900,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   });
 
   const getMealCheckInForDate = (meal: PlannedMeal, explicitDateStr?: string) => {
-    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'Karnataka') || DEFAULT_USER_TIMEZONE;
+    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'India') || DEFAULT_USER_TIMEZONE;
     const dateStr = explicitDateStr || getDateForDayOfWeekInCurrentWeek(meal.day, undefined, tz);
     const checkIn = dailyMealCheckIns?.[dateStr]?.[meal.id] || null;
     const state = getMealWindowState(meal.category, dateStr, new Date(), tz, checkIn);
@@ -1173,7 +1173,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     mealId: string,
     options?: { dateStr?: string; loggedLate?: boolean }
   ) => {
-    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'Karnataka') || DEFAULT_USER_TIMEZONE;
+    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'India') || DEFAULT_USER_TIMEZONE;
     const meal = meals.find((m) => m.id === mealId);
     if (!meal) return;
 
@@ -1993,7 +1993,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const addLoggedMeal = (meal: LoggedMealRecord) => {
-    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'Karnataka') || DEFAULT_TIMEZONE;
+    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'India') || DEFAULT_TIMEZONE;
     const eatenAt = meal.timestamp ? new Date(meal.timestamp) : new Date();
     const canonical = buildMealTimestampFields(
       Number.isNaN(eatenAt.getTime()) ? new Date() : eatenAt,
@@ -2016,7 +2016,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const updateLoggedMeal = (mealId: string, patch: Partial<LoggedMealRecord>) => {
-    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'Karnataka') || DEFAULT_TIMEZONE;
+    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'India') || DEFAULT_TIMEZONE;
     setLoggedMeals((prev) => {
       const updated = prev.map((m) => {
         if (m.id !== mealId) return m;
@@ -2215,7 +2215,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // 21. Centralized Nutrition Calculation for ANY day (single source of truth: no fabricated macros, per-date check-ins)
   const getDayNutrition = (day: DayOfWeek): DayNutritionSummary => {
-    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'Karnataka') || DEFAULT_USER_TIMEZONE;
+    const tz = getUserTimeZone(userProfile?.state || globalLocation?.state || 'India') || DEFAULT_USER_TIMEZONE;
     const dateStr = getDateForDayOfWeekInCurrentWeek(day, undefined, tz);
     const rawDayMeals = meals.filter((m) => m.day === day);
 

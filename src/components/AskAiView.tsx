@@ -34,9 +34,9 @@ export const AskAiView: React.FC<AskAiViewProps> = ({ profile, globalLocation })
   const stage = usePregnancyStage(profile);
   const dayNutrition = getSelectedDayNutrition ? getSelectedDayNutrition() : undefined;
 
-  const activeState = globalLocation?.state || profile.state || 'Karnataka';
-  const activeCity = globalLocation?.city || profile.city || 'Bengaluru';
-  const activeRegion = globalLocation?.region || 'South India';
+  const activeState = globalLocation?.state || profile.state || 'India';
+  const activeCity = globalLocation?.city || profile.city || '';
+  const activeRegion = globalLocation?.region || '';
 
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
 

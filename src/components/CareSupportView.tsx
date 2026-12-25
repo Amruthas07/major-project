@@ -33,13 +33,13 @@ interface CareSupportViewProps {
 export const CareSupportView: React.FC<CareSupportViewProps> = ({ userProfile }) => {
   const [activeSubTab, setActiveSubTab] = useState<'schemes' | 'sos' | 'hospitals' | 'chatbot'>('schemes');
   const [schemeLevelFilter, setSchemeLevelFilter] = useState<'All' | 'Central' | 'State'>('All');
-  const selectedSchemeState = userProfile?.state || 'Karnataka';
+  const selectedSchemeState = userProfile?.state || '';
   const [schemeSearch, setSchemeSearch] = useState<string>('');
   const [selectedScheme, setSelectedScheme] = useState<GovernmentScheme | null>(null);
 
   // Hospital locator mapped directly to single source of truth profile location
-  const userState = userProfile?.state || 'Karnataka';
-  const userDistrict = userProfile?.district || userProfile?.city || 'Mysuru';
+  const userState = userProfile?.state || '';
+  const userDistrict = userProfile?.district || userProfile?.city || '';
   const [facilityTypeFilter, setFacilityTypeFilter] = useState<string>('All');
 
   // AI Chatbot State

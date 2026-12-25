@@ -54,9 +54,11 @@ export const FoodImageViewerModal: React.FC<FoodImageViewerModalProps> = ({
         {/* Large Food Image with Badges */}
         <div className="relative w-full h-72 sm:h-80 bg-black shrink-0 overflow-hidden">
           <VerifiedFoodImage
+            foodId={food.id}
             src={food.image || food.imageUrl}
             alt={food.name}
             dishName={food.name}
+            regionalName={food.regionalName}
             isVegetarian={food.isVegetarian}
             className="w-full h-full object-cover object-center"
             aspectRatio="auto"

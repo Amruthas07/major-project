@@ -355,28 +355,46 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </div>
           </div>
 
-          {/* Center: Licensed Photo Slot with plain clean gradient fallback (no baby icon, no AI image) */}
+          {/* Center: Photo Slot (hidden completely if file does not exist, showing only logo and tagline on gradient) */}
           <div className="my-4 flex flex-col items-center justify-center relative z-10">
-            <div
-              data-photo-slot="login-pregnant-mother"
-              className="relative w-44 sm:w-52 aspect-[3/4] rounded-3xl overflow-hidden shadow-2xl border-2 border-white/30 bg-gradient-to-br from-[#2B4C48] via-[#3B5F58] to-[#8C6D46]"
-            >
-              {!loginPhotoFailed ? (
-                <img
-                  src="/images/login-pregnant-mother.jpg"
-                  alt={t('auth.heroPhotoAlt', 'Expectant mother smiling warmly')}
-                  onError={() => setLoginPhotoFailed(true)}
-                  className="w-full h-full object-cover object-top"
-                />
-              ) : (
+            {(() => {
+              const photoAltFallbacks: Record<string, string> = {
+                en: 'Expectant mother smiling warmly',
+                kn: 'ನಗುತ್ತಿರುವ ಗರ್ಭಿಣಿ ತಾಯಿ',
+                hi: 'मुस्कुराती हुई गर्भवती माँ',
+                ta: 'புன்னகைக்கும் கர்ப்பிணித் தாய்',
+                te: 'నవ్వుతున్న గర్భిణి తల్లి',
+                ml: 'പുഞ്ചിരിക്കുന്ന ഗർഭിണിയായ അമ്മ',
+                mr: 'हसणारी गर्भवती आई',
+                bn: 'হাস্যোজ্জ্বল গর্ভবতী মা',
+                gu: 'હસતી ગર્ભવતી માતા',
+                pa: 'ਮੁਸਕਰਾਉਂਦੀ ਗਰਭਵਤੀ ਮਾਂ',
+                or: 'ହସୁଥିବା ଗର୍ଭବତୀ ମା'
+              };
+              const localizedPhotoAlt =
+                currentLanguageCode === 'kn'
+                  ? 'ಸಂತೋಷವಾಗಿರುವ ಗರ್ಭಿಣಿ ಮಹಿಳೆ'
+                  : currentLanguageCode === 'en'
+                    ? 'A happy pregnant woman'
+                    : t(
+                        'auth.heroPhotoAlt',
+                        photoAltFallbacks[currentLanguageCode] || 'A happy pregnant woman'
+                      );
+              return !loginPhotoFailed ? (
                 <div
-                  role="img"
-                  aria-label={t('auth.heroPhotoAlt', 'Expectant mother smiling warmly')}
-                  className="w-full h-full bg-gradient-to-br from-[#1F3A37] via-[#2E524D] to-[#7D6140]"
-                />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#1C2C2B]/40 via-transparent to-transparent pointer-events-none" />
-            </div>
+                  data-photo-slot="login-pregnant-mother"
+                  className="relative w-36 h-40 sm:w-44 sm:h-48 md:w-52 md:h-auto md:aspect-[3/4] rounded-3xl overflow-hidden shadow-2xl border-2 border-white/30 bg-gradient-to-br from-[#2B4C48] via-[#3B5F58] to-[#8C6D46]"
+                >
+                  <img
+                    src="/images/login-pregnant-mother.jpg"
+                    alt={localizedPhotoAlt}
+                    onError={() => setLoginPhotoFailed(true)}
+                    className="w-full h-full object-cover object-[43%_15%]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#1C2C2B]/40 via-transparent to-transparent pointer-events-none" />
+                </div>
+              ) : null;
+            })()}
 
             {/* Single tagline shown once */}
             <p className="mt-4 text-center max-w-xs text-xs font-medium text-teal-100 leading-relaxed">

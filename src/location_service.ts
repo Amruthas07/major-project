@@ -55,13 +55,17 @@ export function getHealthFacilities(
   userLat?: number,
   userLon?: number
 ): HealthFacility[] {
-  const finalCity = city || "Local";
-  const finalDistrict = district || "District";
-  const finalState = state || "Karnataka";
+  const finalCity = city || "";
+  const finalDistrict = district || "";
+  const finalState = (state || "").trim();
 
-  // Base coordinates for user if none provided (Bengaluru as default center)
-  const baseLat = userLat || 12.9716;
-  const baseLon = userLon || 77.5946;
+  if (!finalState) {
+    return [];
+  }
+
+  // Base coordinates for distance calculation when provided
+  const baseLat = userLat;
+  const baseLon = userLon;
 
   // 1. Filter verified health facilities from catalog
   const matched = VERIFIED_INDIAN_HEALTH_FACILITIES.filter(f =>
@@ -87,9 +91,10 @@ export function getHealthFacilities(
 
   // Map to HealthFacility structure
   const result: HealthFacility[] = facilitiesToDisplay.map((fac, idx) => {
-    const computedDistance = fac.lat && fac.lng
-      ? calculateHaversineDistance(baseLat, baseLon, fac.lat, fac.lng)
-      : (fac.distanceKm || 2.5);
+    const computedDistance =
+      baseLat !== undefined && baseLon !== undefined && fac.lat && fac.lng
+        ? calculateHaversineDistance(baseLat, baseLon, fac.lat, fac.lng)
+        : (fac.distanceKm || 0);
 
     let mappedType: HealthFacility["type"] = "Hospital";
     const cat = fac.category.toLowerCase();

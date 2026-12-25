@@ -43,8 +43,8 @@ export function findFoodAlternatives(
 
   const userAllergies = userProfile.allergies || [];
   const userDiet = userProfile.dietPreference || 'Vegetarian';
-  const currentState = (location?.state || userProfile.state || 'Karnataka').toLowerCase();
-  const currentRegion = (location?.region || 'South India').toLowerCase();
+  const currentState = (location?.state || userProfile.state || '').toLowerCase();
+  const currentRegion = (location?.region || '').toLowerCase();
 
   const candidates: FoodAlternativeResult[] = [];
 
@@ -70,9 +70,13 @@ export function findFoodAlternatives(
       continue;
     }
 
-    // 5. Strict Regional Isolation: Only authentic dishes matching user's state
-    const targetState = location?.state || userProfile.state || 'Karnataka';
-    if (!isMatchingState(candidate.state, targetState)) {
+    // 5. Strict Regional Isolation: Only authentic dishes matching user's state (or National if unset)
+    const targetState = location?.state || userProfile.state || '';
+    if (targetState) {
+      if (!isMatchingState(candidate.state, targetState)) {
+        continue;
+      }
+    } else if (candidate.state !== 'National' && candidate.region !== 'National') {
       continue;
     }
 

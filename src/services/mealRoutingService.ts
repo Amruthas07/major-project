@@ -319,7 +319,7 @@ export function getPersonalizedRecommendations(
   profile: UserProfile,
   location?: GlobalLocationState
 ): Record<MealSlotType, MealSlotRecommendation> {
-  const targetState = normalizeStateName(profile.state || location?.state || 'Karnataka') || 'Karnataka';
+  const targetState = normalizeStateName(profile.state || location?.state || '');
   const isVeg = normalizeDietPreference(profile.dietPreference) === 'vegetarian';
   const allergies = profile.allergies || [];
   const stage = calculatePregnancyStage(profile);
@@ -341,8 +341,12 @@ export function getPersonalizedRecommendations(
 
   // 1. Gather pool of state-specific safe food items from Kaggle/ICMR database
   const statePool = KAGGLE_PROCESSED_FOOD_DATABASE.filter((item) => {
-    // Strict State-Based Isolation: ONLY dishes native to user's state
-    if (!isMatchingState(item.state, targetState)) return false;
+    // Strict State-Based Isolation: ONLY dishes native to user's state (or National when unselected)
+    if (targetState) {
+      if (!isMatchingState(item.state, targetState)) return false;
+    } else if (item.state !== 'National' && item.region !== 'National') {
+      return false;
+    }
 
     // Safety Level: Must be Safe
     if (item.safetyLevel !== 'Safe') return false;
@@ -365,36 +369,93 @@ export function getPersonalizedRecommendations(
     return true;
   });
 
-  // Helper to pick best dish for course
+  // Track used dish IDs so each daily slot suggests a distinct authentic item when available
+  const usedIds = new Set<string>();
+
+  // Helper: neutral fallback pool of verified National safe foods (never another state's foods)
+  const nationalPool = KAGGLE_PROCESSED_FOOD_DATABASE.filter((item) => {
+    if (item.state !== 'National' && item.region !== 'National') return false;
+    if (item.safetyLevel !== 'Safe') return false;
+    if (isVeg && !item.isVegetarian) return false;
+    if (allergies.length > 0 && checkFoodAllergies(item, allergies).hasAllergy) return false;
+    return true;
+  });
+
+  const activePool = statePool.length > 0 ? statePool : nationalPool;
+
+  const isLightSlot = (slot: MealSlotType) =>
+    slot === 'midMorningSnack' || slot === 'eveningSnack' || slot === 'customSnack';
+
+  // Helper to pick best dish for a meal slot using actual dataset categories & dish semantics
   const pickBestDish = (
-    courses: string[],
+    preferredCategories: string[],
+    keywordHints: string[],
     fallbackType: MealSlotType
   ): MealSlotRecommendation => {
-    const matched = statePool.filter(i => courses.includes((i as any).course || '') || courses.some(c => (i.category || '').toLowerCase().includes(c)));
+    const scoreItem = (a: KaggleFoodItem) => {
+      let score = (a.protein || 0) * 2 + (a.iron || 0) * 3 + (a.calcium || 0) * 0.05 + (a.fiber || 0) * 2;
+      if (hasAnemia) score += (a.iron || 0) * 10;
+      if (hasDiabetes) score += (a.fiber || 0) * 8;
+      if (hasHypertension) score += (a.calcium || 0) * 0.1;
 
-    // Sort by maternal health suitability
-    matched.sort((a, b) => {
-      let scoreA = (a.protein || 0) * 2 + (a.iron || 0) * 3 + (a.calcium || 0) * 0.05 + (a.fiber || 0) * 2;
-      let scoreB = (b.protein || 0) * 2 + (b.iron || 0) * 3 + (b.calcium || 0) * 0.05 + (b.fiber || 0) * 2;
+      const nameLow = (a.name || '').toLowerCase();
+      const catLow = (a.category || '').toLowerCase();
+      if (preferredCategories.some(c => catLow === c.toLowerCase())) score += 25;
+      if (keywordHints.some(k => nameLow.includes(k))) score += 18;
+      if (!usedIds.has(a.id)) score += 100;
+      return score;
+    };
 
-      if (hasAnemia) {
-        scoreA += (a.iron || 0) * 10;
-        scoreB += (b.iron || 0) * 10;
-      }
-      if (hasDiabetes) {
-        scoreA += (a.fiber || 0) * 8;
-        scoreB += (b.fiber || 0) * 8;
-      }
+    const unusedMatches = activePool.filter(i => !usedIds.has(i.id));
+    const candidatePool = unusedMatches.length > 0 ? unusedMatches : activePool;
 
-      return scoreB - scoreA;
+    // Prefer items that match the slot's category/keywords; otherwise fall back within the SAME state/national pool
+    const targeted = candidatePool.filter(i => {
+      const catLow = (i.category || '').toLowerCase();
+      const nameLow = (i.name || '').toLowerCase();
+      return (
+        preferredCategories.some(c => catLow === c.toLowerCase()) ||
+        keywordHints.some(k => nameLow.includes(k))
+      );
     });
 
-    const chosen = matched[0];
-    const fallback = (VERIFIED_REGIONAL_DEFAULTS[targetState] || VERIFIED_REGIONAL_DEFAULTS['Karnataka'])[fallbackType];
+    const ranked = (targeted.length > 0 ? targeted : candidatePool)
+      .slice()
+      .sort((a, b) => scoreItem(b) - scoreItem(a));
+
+    const chosen = ranked[0];
+
+    // Use Karnataka curated defaults ONLY when the user's state is strictly Karnataka
+    const regionalDefault =
+      targetState === 'Karnataka'
+        ? VERIFIED_REGIONAL_DEFAULTS['Karnataka'][fallbackType]
+        : undefined;
 
     if (!chosen) {
-      return fallback;
+      if (regionalDefault) return regionalDefault;
+      return {
+        mealType: fallbackType,
+        dishName: isLightSlot(fallbackType)
+          ? 'Fresh Seasonal Fruit & Milk / Curd'
+          : 'Balanced Regional Home Meal',
+        regionalName: '',
+        image: '',
+        portion: isLightSlot(fallbackType) ? '1 small bowl' : '1 balanced plate',
+        calories: 0,
+        protein: 0,
+        carbs: 0,
+        fat: 0,
+        fibre: 0,
+        iron: 0,
+        calcium: 0,
+        state: targetState || 'National',
+        whyRecommended:
+          'Select a state with verified regional food data or log your local home-cooked meal to track exact nutrition.',
+        clinicalTag: 'Regional Data Pending'
+      };
     }
+
+    usedIds.add(chosen.id);
 
     let clinicalTag = 'Balanced Maternal Nutrition';
     if ((chosen.iron || 0) >= 3.5) clinicalTag = 'Iron-Rich Maternal Energy';
@@ -406,28 +467,59 @@ export function getPersonalizedRecommendations(
       mealType: fallbackType,
       dishName: chosen.name,
       regionalName: chosen.regionalName || chosen.name,
-      image: chosen.image || fallback.image,
-      portion: chosen.servingSize || (chosen as any).portionDescription || fallback.portion,
-      calories: chosen.calories || fallback.calories,
-      protein: chosen.protein || fallback.protein,
-      carbs: chosen.carbohydrates || (chosen as any).carbs || fallback.carbs,
-      fat: chosen.fat || fallback.fat,
-      fibre: chosen.fiber || (chosen as any).fibre || fallback.fibre,
-      iron: chosen.iron || fallback.iron,
-      calcium: chosen.calcium || fallback.calcium,
-      state: targetState,
-      whyRecommended: chosen.whyRecommended || fallback.whyRecommended,
+      image: chosen.image || '',
+      portion: chosen.servingSize || (chosen as any).portionDescription || regionalDefault?.portion || '1 serving',
+      calories: chosen.calories ?? 0,
+      protein: chosen.protein ?? 0,
+      carbs: chosen.carbohydrates ?? (chosen as any).carbs ?? 0,
+      fat: chosen.fat ?? 0,
+      fibre: chosen.fiber ?? (chosen as any).fibre ?? 0,
+      iron: chosen.iron ?? 0,
+      calcium: chosen.calcium ?? 0,
+      state: chosen.state || targetState || 'National',
+      whyRecommended:
+        (chosen as any).whyRecommended ||
+        chosen.maternalBenefits ||
+        chosen.safetyExplanation ||
+        `Verified ${chosen.state || targetState || 'regional'} nutrition option suited for ${trimester}.`,
       clinicalTag
     };
   };
 
   return {
-    breakfast: pickBestDish(['breakfast', 'starter'], 'breakfast'),
-    midMorningSnack: pickBestDish(['snack', 'starter', 'salad'], 'midMorningSnack'),
-    lunch: pickBestDish(['main course', 'meal'], 'lunch'),
-    eveningSnack: pickBestDish(['snack', 'soup', 'beverage'], 'eveningSnack'),
-    dinner: pickBestDish(['main course', 'dinner'], 'dinner'),
-    customSnack: (VERIFIED_REGIONAL_DEFAULTS[targetState] || VERIFIED_REGIONAL_DEFAULTS['Karnataka'])['customSnack']
+    breakfast: pickBestDish(
+      ['Millets & Grains', 'Traditional Dishes'],
+      ['idli', 'dosa', 'appam', 'puttu', 'poha', 'upma', 'paratha', 'roti', 'cheela', 'chilla', 'pongal', 'kanji', 'khichdi', 'oats', 'daliya', 'thepla', 'dhokla', 'akki', 'bhakri', 'pitha', 'luchi'],
+      'breakfast'
+    ),
+    midMorningSnack: pickBestDish(
+      ['Fruits', 'Dairy', 'Nuts & Seeds'],
+      ['fruit', 'banana', 'apple', 'guava', 'pomegranate', 'sprout', 'usli', 'chana', 'curd', 'milk', 'buttermilk', 'lassi', 'coconut', 'almond', 'makhana'],
+      'midMorningSnack'
+    ),
+    lunch: pickBestDish(
+      ['Traditional Dishes', 'Pulses & Legumes', 'Vegetables & Greens', 'Eggs & Poultry'],
+      ['dal', 'sambar', 'curry', 'saaru', 'rasam', 'rice', 'bhat', 'thali', 'mudde', 'avial', 'thoran', 'subzi', 'sabzi', 'fish', 'chicken', 'egg', 'kootu', 'palak', 'spinach', 'saag'],
+      'lunch'
+    ),
+    eveningSnack: pickBestDish(
+      ['Snacks & Soups', 'Dairy', 'Fruits', 'Nuts & Seeds'],
+      ['soup', 'sundal', 'chana', 'makhana', 'buttermilk', 'majjige', 'chaas', 'laddu', 'chikki', 'dhokla', 'vada', 'kozhukattai', 'ada', 'pitha', 'sprout', 'roasted'],
+      'eveningSnack'
+    ),
+    dinner: pickBestDish(
+      ['Traditional Dishes', 'Vegetables & Greens', 'Pulses & Legumes', 'Millets & Grains'],
+      ['khichdi', 'roti', 'chapati', 'dal', 'soup', 'rice', 'pongal', 'idiyappam', 'appam', 'kanji', 'bhakri', 'jowar', 'bajra', 'ragi', 'curry', 'stew', 'kootu', 'thoran'],
+      'dinner'
+    ),
+    customSnack:
+      targetState === 'Karnataka'
+        ? VERIFIED_REGIONAL_DEFAULTS['Karnataka']['customSnack']
+        : pickBestDish(
+            ['Nuts & Seeds', 'Fruits', 'Dairy', 'Snacks & Soups'],
+            ['coconut', 'makhana', 'fruit', 'curd', 'milk', 'nut', 'seed', 'snack', 'chana', 'sprout'],
+            'customSnack'
+          )
   };
 }
 

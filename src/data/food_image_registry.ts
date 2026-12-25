@@ -492,171 +492,43 @@ for (const [key, item] of Object.entries(REGIONAL_UPLOADED_FOOD_MAP)) {
 
 const INDIAN_STATE_PREFIX_REGEX = /^(Karnataka|Tamil Nadu|Kerala|Andhra Pradesh|Telangana|Maharashtra|Gujarat|Goa|Rajasthan|Punjab|Haryana|Uttar Pradesh|Delhi|Himachal Pradesh|Jammu & Kashmir|Uttarakhand|Bihar|Jharkhand|West Bengal|Odisha|Madhya Pradesh|Chhattisgarh|Assam|Meghalaya|Manipur|Tripura|Sikkim|Nagaland)\s+/i;
 
+import { getVerifiedPhotoByFoodId } from './verified_food_photos_by_id.ts';
+
 /**
  * Strict Image Resolution Engine
- * Prioritizes the Project Food Dataset as primary source of truth.
- * Strictly enforces Veg vs. Non-Veg diet matching.
- * Uses exact culinary dish names, aliases, and clean state names to ensure 100% resolution.
+ *
+ * Looks up a verified local photograph strictly by canonical food.id.
+ * Never matches by substring, category, array index, or cross-state fallback.
+ * Returns null if no verified photo exists for that exact food.id so the UI
+ * displays a clean text-only card with the dish name and local-language name.
  */
 export function getVerifiedDishPhoto(
-  dishName?: string | null,
-  isVegetarian?: boolean
+  foodIdOrName?: string | null,
+  _isVegetarian?: boolean
 ): FoodImageMetadata | null {
-  if (!dishName || dishName.trim().length === 0) return null;
-  
-  // 0. PRIORITY 1: Uploaded Regional Food Collages
-  const uploadedCrop = getRegionalUploadedDishImage(dishName, isVegetarian);
-  if (uploadedCrop) {
-    return uploadedCrop;
+  if (!foodIdOrName || foodIdOrName.trim().length === 0) return null;
+  const key = foodIdOrName.trim();
+
+  const exact = getVerifiedPhotoByFoodId(key);
+  if (exact) {
+    return {
+      dishId: exact.foodId,
+      exactDishName: exact.dishName,
+      regionalAliases: [],
+      state: exact.state,
+      region: exact.state === 'National' ? 'All' : 'South',
+      primaryUrl: exact.imagePath,
+      fallbacks: [],
+      imageSource: exact.sourceName,
+      imageSourceType: exact.sourceType,
+      imageSourceName: exact.sourceName,
+      imageAttribution: exact.author,
+      imageLicense: exact.license,
+      archiveUrl: exact.sourceUrl,
+      isVerified: true,
+      dishDescription: exact.dishName
+    };
   }
 
-  const raw = dishName.trim().toLowerCase();
-  const clean = raw.replace(INDIAN_STATE_PREFIX_REGEX, '').trim();
-  const withoutParens = clean.replace(/[\(\[].*?[\)\]]/g, '').trim();
-  const normalized = withoutParens.replace(/[\(\),-]/g, ' ').replace(/\s+/g, ' ').trim();
-
-  // 1. PRIMARY SOURCE: Project Food Dataset
-  for (const p of PROJECT_FOOD_DATASET) {
-    if (isVegetarian !== undefined && p.isVegetarian !== isVegetarian) {
-      continue;
-    }
-
-    const pSlug = p.slug.toLowerCase();
-    const pId = p.foodId.toLowerCase();
-    const pName = p.foodName.toLowerCase();
-    const pReg = p.regionalName.toLowerCase();
-
-    const matches =
-      pSlug === raw || pSlug === clean || pSlug === withoutParens ||
-      pId === raw || pId === clean || pId === withoutParens ||
-      pName === raw || pName === clean || pName === withoutParens ||
-      pReg === raw || pReg === clean || pReg === withoutParens ||
-      p.aliases.some(alias => {
-        const a = alias.toLowerCase().trim();
-        return (
-          raw === a ||
-          clean === a ||
-          withoutParens === a ||
-          normalized === a ||
-          raw.includes(a) ||
-          clean.includes(a) ||
-          withoutParens.includes(a) ||
-          a.includes(clean) ||
-          a.includes(withoutParens)
-        );
-      });
-
-    if (matches) {
-      return {
-        dishId: p.slug,
-        exactDishName: p.foodName,
-        regionalAliases: p.aliases,
-        state: p.state,
-        region: p.region,
-        primaryUrl: p.imageUrl,
-        fallbacks: p.imageFallbacks,
-        imageSource: 'Project Food Dataset',
-        imageSourceType: 'project-dataset',
-        imageSourceName: 'PregNutri AI Food Dataset',
-        imageAttribution: 'Project Food Dataset (Google Drive)',
-        imageLicense: 'Project Dataset',
-        archiveUrl: `https://drive.google.com/file/d/${p.googleDriveFileId}/view`,
-        isVerified: true,
-        isVegetarian: p.isVegetarian,
-        dishDescription: p.safetyExplanation,
-        googleDriveFileId: p.googleDriveFileId
-      };
-    }
-  }
-
-  // 1.5. Match against regionalFoodDatabase items
-  for (const rFood of regionalFoodDatabase) {
-    const isVeg = rFood.diet === 'Vegetarian';
-    if (isVegetarian !== undefined && isVeg !== isVegetarian) continue;
-
-    const enName = rFood.name.en.toLowerCase();
-    const knName = rFood.name.kn.toLowerCase();
-    const hiName = rFood.name.hi.toLowerCase();
-    const rId = rFood.id.toLowerCase();
-
-    if (
-      raw === rId || clean === rId ||
-      raw === enName || clean === enName || withoutParens === enName ||
-      raw === knName || clean === knName ||
-      raw === hiName || clean === hiName ||
-      raw.includes(enName) || enName.includes(clean)
-    ) {
-      return {
-        dishId: rFood.id,
-        exactDishName: rFood.name.en,
-        regionalAliases: [rFood.name.en, rFood.name.kn, rFood.name.hi],
-        state: rFood.state,
-        region: 'South',
-        primaryUrl: rFood.imageUrl,
-        fallbacks: [rFood.imageUrl],
-        imageSource: 'Verified Regional Culinary Dataset',
-        imageLicense: 'Editorial Standard',
-        isVerified: true,
-        isVegetarian: isVeg,
-        dishDescription: rFood.recipe.en
-      };
-    }
-  }
-
-  // 2. Direct registry match on key or dishId
-  if (VERIFIED_FOOD_IMAGE_REGISTRY[raw]) {
-    const item = VERIFIED_FOOD_IMAGE_REGISTRY[raw];
-    if (isVegetarian === undefined || item.isVegetarian === undefined || item.isVegetarian === isVegetarian) {
-      return item;
-    }
-  }
-  if (VERIFIED_FOOD_IMAGE_REGISTRY[clean]) {
-    const item = VERIFIED_FOOD_IMAGE_REGISTRY[clean];
-    if (isVegetarian === undefined || item.isVegetarian === undefined || item.isVegetarian === isVegetarian) {
-      return item;
-    }
-  }
-
-  // 3. Match against exactDishName or dishId
-  for (const item of Object.values(VERIFIED_FOOD_IMAGE_REGISTRY)) {
-    if (isVegetarian !== undefined && item.isVegetarian !== undefined && item.isVegetarian !== isVegetarian) {
-      continue;
-    }
-    const iName = item.exactDishName.toLowerCase();
-    const iId = item.dishId.toLowerCase();
-    if (
-      iId === raw || iId === clean ||
-      iName === raw || iName === clean || iName === withoutParens || iName === normalized
-    ) {
-      return item;
-    }
-  }
-
-  // 4. Search within regional aliases
-  for (const item of Object.values(VERIFIED_FOOD_IMAGE_REGISTRY)) {
-    if (isVegetarian !== undefined && item.isVegetarian !== undefined && item.isVegetarian !== isVegetarian) {
-      continue;
-    }
-    if (
-      item.regionalAliases.some(alias => {
-        const a = alias.toLowerCase().trim();
-        return (
-          raw === a ||
-          clean === a ||
-          withoutParens === a ||
-          normalized === a ||
-          raw.includes(a) ||
-          clean.includes(a) ||
-          withoutParens.includes(a) ||
-          a.includes(clean) ||
-          a.includes(withoutParens)
-        );
-      })
-    ) {
-      return item;
-    }
-  }
-
-  // 5. Never substitute another dish's photograph — return null so UI displays a localized dish placeholder.
   return null;
 }

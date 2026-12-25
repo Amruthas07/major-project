@@ -133,7 +133,7 @@ export function toStructuredRecommendation(item: KaggleFoodItem, userState: stri
     `Traditional ${normState} dish rich in ${primaryNutrient} (${item.iron}mg iron, ${item.calcium}mg calcium, ${item.protein}g protein) supporting healthy gestational maternal wellness and fetal growth.`;
 
   const isVeg = Boolean(item.isVegetarian);
-  const dishImageUrl = item.imageUrl || item.image || '/assets/food_crops/karnataka_ragi_mudde.png';
+  const dishImageUrl = item.imageUrl || item.image || '';
 
   return {
     scheme_or_food_name: localName,
@@ -167,7 +167,8 @@ export function getStrictStateFoods(
   userState: string | undefined | null,
   dietPreference: string = 'Vegetarian'
 ): KaggleFoodItem[] {
-  const targetState = userState || 'Karnataka';
+  const targetState = userState || '';
+  if (!targetState) return [];
   const isVegOnly = dietPreference.toLowerCase().includes('veg') && !dietPreference.toLowerCase().includes('non');
 
   return allFoods.filter((item) => {

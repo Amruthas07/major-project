@@ -277,9 +277,11 @@ export const RegionalRecipeDetailModal: React.FC<RegionalRecipeDetailModalProps>
         {/* ============================================================ */}
         <div className="relative w-full bg-[#223030] overflow-hidden shrink-0">
           <VerifiedFoodImage
+            foodId={recipe.foodId || recipe.recipeId}
             src={recipe.referenceImageUrl || recipe.photoUrl}
-            dishName={recipe.traditionalName}
-            alt={recipe.traditionalName}
+            dishName={recipe.nameEnglish || recipe.traditionalName}
+            regionalName={recipe.localName}
+            alt={recipe.nameEnglish || recipe.traditionalName}
             fallbackUrls={recipe.fallbackImageUrls || []}
             aspectRatio="video"
             containerClassName="max-h-64 sm:max-h-72 w-full"
@@ -322,6 +324,11 @@ export const RegionalRecipeDetailModal: React.FC<RegionalRecipeDetailModalProps>
                 <h2 className="text-xl sm:text-2xl font-black text-[#EFEFE9] leading-tight flex items-baseline gap-2 flex-wrap">
                   <span>{recipe.nameEnglish || recipe.traditionalName}</span>
                 </h2>
+                {recipe.state === 'Kerala' && recipe.localName && /[\u0D00-\u0D7F]/.test(recipe.localName) && (
+                  <p className="text-sm font-semibold text-[#EFEFE9]/95 mt-0.5">
+                    {recipe.localName}
+                  </p>
+                )}
                 {recipe.traditionalName && recipe.traditionalName !== recipe.nameEnglish && (
                   <p className="text-xs font-semibold text-[#BBA58F]/90 mt-0.5">
                     Traditional Name: {recipe.traditionalName}

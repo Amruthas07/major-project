@@ -49,9 +49,13 @@ interface ProfileViewProps {
 }
 
 const INDIAN_STATES = [
-  'Karnataka', 'Tamil Nadu', 'Maharashtra', 'Gujarat', 'Uttar Pradesh', 
-  'Kerala', 'Andhra Pradesh', 'Telangana', 'West Bengal', 'Rajasthan', 
-  'Punjab', 'Madhya Pradesh', 'Bihar', 'Odisha', 'Assam', 'Delhi'
+  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 'Goa', 'Gujarat',
+  'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 'Kerala', 'Madhya Pradesh',
+  'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Punjab',
+  'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura', 'Uttar Pradesh',
+  'Uttarakhand', 'West Bengal',
+  'Andaman and Nicobar Islands', 'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu',
+  'Delhi', 'Jammu & Kashmir', 'Ladakh', 'Lakshadweep', 'Puducherry'
 ];
 
 export const ProfileView: React.FC<ProfileViewProps> = ({
@@ -68,7 +72,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
     deliveryDate: userProfile.deliveryDate || '',
     weightKg: userProfile.weightKg || 58,
     heightCm: userProfile.heightCm || 162,
-    state: userProfile.state || 'Karnataka',
+    state: userProfile.state || '',
     language: selectedLanguage || userProfile.language || 'en'
   });
   const [savedSuccess, setSavedSuccess] = useState<boolean>(false);
@@ -85,7 +89,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({
       deliveryDate: userProfile.deliveryDate || '',
       weightKg: userProfile.weightKg || 58,
       heightCm: userProfile.heightCm || 162,
-      state: userProfile.state || 'Karnataka',
+      state: userProfile.state || '',
       language: selectedLanguage || userProfile.language || 'en'
     });
   }, [userProfile, selectedLanguage]);

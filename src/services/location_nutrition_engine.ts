@@ -30,8 +30,12 @@ export class LocationNutritionEngine {
     let dataset = [...KAGGLE_PROCESSED_FOOD_DATABASE];
 
     // 1. STRICT STATE ISOLATION: Exclusively include foods verified for the user's active state
-    const userTargetState = location.state || 'Karnataka';
-    dataset = dataset.filter(item => isMatchingState(item.state, userTargetState));
+    const userTargetState = (location.state || '').trim();
+    dataset = dataset.filter(item =>
+      userTargetState
+        ? isMatchingState(item.state, userTargetState)
+        : (item.state === 'National' || item.region === 'National')
+    );
 
     // 2. Strict Diet Preference filtering:
     // Vegetarian user -> ONLY 100% vegetarian foods (no meat, poultry, fish, seafood, eggs)

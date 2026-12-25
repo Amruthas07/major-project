@@ -221,9 +221,12 @@ export const MealPlannerView: React.FC = () => {
 
   // Eligible foods for Quick Pick based on user state & diet preference
   const eligibleKaggleFoods = React.useMemo(() => {
-    const userState = userProfile?.state || globalLocation?.state || 'Karnataka';
+    const userState = (userProfile?.state || globalLocation?.state || '').trim();
     return KAGGLE_PROCESSED_FOOD_DATABASE.filter((f) =>
-      isMatchingState(f.state, userState) && isFoodEligibleForDiet(f, userDietPref)
+      (userState
+        ? isMatchingState(f.state, userState)
+        : (f.state === 'National' || f.region === 'National')) &&
+      isFoodEligibleForDiet(f, userDietPref)
     );
   }, [userDietPref, userProfile?.state, globalLocation?.state]);
 

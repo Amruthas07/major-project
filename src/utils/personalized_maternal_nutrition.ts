@@ -92,7 +92,7 @@ export function calculatePersonalizedMaternalNutrition(
   const currentTrimester: '1st Trimester' | '2nd Trimester' | '3rd Trimester' =
     stage.trimester || (stage.hasStageData || (profile.weeksPregnant && profile.weeksPregnant > 0) ? getTrimesterFromWeek(weeks) : '1st Trimester');
 
-  const userState = profile.state || 'Karnataka';
+  const userState = profile.state || '';
   const dietPreference = profile.dietPreference || 'Vegetarian';
   const medicalConditions = profile.medicalConditions || [];
   const allergies = profile.allergies || [];

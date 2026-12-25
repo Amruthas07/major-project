@@ -485,11 +485,11 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
   {
     id: "kcr_kit",
     name: {
-      en: "KCR Kit & Arogya Lakshmi Scheme",
-      kn: "KCR ಕಿಟ್ ಮತ್ತು ಆರೋಗ್ಯ ಲಕ್ಷ್ಮಿ ಯೋಜನೆ",
-      hi: "केसीआर किट एवं आरोग्य लक्ष्मी योजना (तेलंगाना)",
-      ta: "கே.சி.ஆர் கிட் மற்றும் ஆரோக்கிய லட்சுமி திட்டம்",
-      te: "కేసీఆర్ కిట్ & ఆరోగ్య లక్ష్మి పథకం"
+      en: "MCH Kit (formerly KCR Kit) & Arogya Lakshmi Scheme",
+      kn: "MCH ಕಿಟ್ (ಹಿಂದಿನ KCR ಕಿಟ್) ಮತ್ತು ಆರೋಗ್ಯ ಲಕ್ಷ್ಮಿ ಯೋಜನೆ",
+      hi: "एमसीएच किट (पूर्व नाम केसीआर किट) एवं आरोग्य लक्ष्मी योजना (तेलंगाना)",
+      ta: "MCH கிட் (முந்தைய KCR கிட்) மற்றும் ஆரோக்கிய லட்சுமி திட்டம்",
+      te: "ఎంసీహెచ్ కిట్ (పాత పేరు కేసీఆర్ కిట్) & ఆరోగ్య లక్ష్మి పథకం"
     },
     authority: {
       en: "State Government (Department of Health, Medical & Family Welfare / WDCW, Telangana)",
@@ -501,11 +501,11 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
     level: "State",
     state: "Telangana",
     purpose: {
-      en: "Aims to reduce infant mortality, promote institutional deliveries in government hospitals, and provide nutritious meals and essential newborn care items in Telangana.",
-      kn: "ತೆಲಂಗಾಣದಲ್ಲಿ ಸರ್ಕಾರಿ ಆಸ್ಪತ್ರೆಗಳಲ್ಲಿ ಹೆರಿಗೆ ಪ್ರೋತ್ಸಾಹಿಸಲು, ನವಜಾತ ಶಿಶು ಬೆಂಬಲಕ್ಕೆ ಕೆಸಿಆರ್ ಕಿಟ್ ಮತ್ತು ಆರ್ಥಿಕ ಸಹಾಯ ಒದಗಿಸುವುದು.",
-      hi: "तेलंगाना के सरकारी अस्पतालों में प्रसव को बढ़ावा देने, शिशु देखभाल के लिए केसीआर किट और नकद सहायता प्रदान करने की योजना।",
-      ta: "அரசு மருத்துவமனைகளில் பிரசவத்தை ஊக்குவிக்கவும், குழந்தை பராமரிப்பிற்காக கே.சி.ஆர் கிட் மற்றும் நிதி உதவி வழங்கவும் திட்டம்.",
-      te: "తెలంగాణలోని ప్రభుత్వ ఆసుపత్రులలో ప్రసవాలను ప్రోత్సహించడం, కేసీఆర్ కిట్ మరియు ఆర్థిక సహాయం అందించడం."
+      en: "Officially rebranded from KCR Kit to Mother and Child Health (MCH) Kit to reduce infant mortality, promote institutional deliveries in government hospitals, and provide nutritious meals in Telangana.",
+      kn: "ತೆಲಂಗಾಣದಲ್ಲಿ ಸರ್ಕಾರಿ ಆಸ್ಪತ್ರೆಗಳಲ್ಲಿ ಹೆರಿಗೆ ಪ್ರೋತ್ಸಾಹಿಸಲು, ನವಜಾತ ಶಿಶು ಬೆಂಬಲಕ್ಕೆ MCH ಕಿಟ್ ಮತ್ತು ಆರ್ಥಿಕ ಸಹಾಯ ಒದಗಿಸುವುದು.",
+      hi: "तेलंगाना के सरकारी अस्पतालों में प्रसव को बढ़ावा देने, शिशु देखभाल के लिए एमसीएच किट और नकद सहायता प्रदान करने की योजना।",
+      ta: "அரசு மருத்துவமனைகளில் பிரசவத்தை ஊக்குவிக்கவும், குழந்தை பராமரிப்பிற்காக MCH கிட் மற்றும் நிதி உதவி வழங்கவும் திட்டம்.",
+      te: "తెలంగాణలోని ప్రభుత్వ ఆసుపత్రులలో ప్రసవాలను ప్రోత్సహించడం, ఎంసీహెచ్ కిట్ మరియు ఆర్థిక సహాయం అందించడం."
     },
     eligibility: {
       en: "Pregnant women in Telangana delivering in government health facilities (up to two deliveries).",
@@ -515,11 +515,11 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
       te: "తెలంగాణ ప్రభుత్వ ఆసుపత్రులలో ప్రసవించే గర్భిణీలు (గరిష్టంగా రెండు ప్రసవాల వరకు)."
     },
     benefits: {
-      en: "Financial aid of ₹12,000 for a boy child / ₹13,000 for a girl child in 4 instalments, plus a 16-item 'KCR Kit' for newborn care and daily hot meals at Anganwadis.",
-      kn: "₹12,000 ಆರ್ಥಿಕ ಸಹಾಯ (ಹೆಣ್ಣು ಮಗುವಾದರೆ ₹13,000) ಹಾಗೂ ನವಜಾತ ಶಿಶುವಿಗೆ 16 ವಸ್ತುಗಳ ಉಚಿತ ಬೇಬಿ ಕಿಟ್.",
-      hi: "₹12,000 (बालिका होने पर ₹13,000) की वित्तीय सहायता और 16 आवश्यक वस्तुओं से युक्त 'केसीआर किट'।",
-      ta: "₹12,000 நிதியுதவி (பெண் குழந்தைக்கு ₹13,000) மற்றும் 16 அத்தியாவசிய பொருட்கள் அடங்கிய கே.சி.ஆர் கிட்.",
-      te: "₹12,000 ఆర్థిక సహాయం (ఆడపిల్ల పుడితే ₹13,000) మరియు 16 వస్తువులతో కూడిన కేసీఆర్ కిట్."
+      en: "Financial aid of ₹12,000 for a boy child / ₹13,000 for a girl child in instalments, plus a mother-and-newborn MCH Kit and daily hot meals at Anganwadis under Arogya Lakshmi.",
+      kn: "₹12,000 ಆರ್ಥಿಕ ಸಹಾಯ (ಹೆಣ್ಣು ಮಗುವಾದರೆ ₹13,000) ಹಾಗೂ ನವಜಾತ ಶಿಶುವಿಗೆ ಉಚಿತ MCH ಕಿಟ್ ಮತ್ತು ಅಂಗನವಾಡಿ ಬಿಸಿ ಊಟ.",
+      hi: "₹12,000 (बालिका होने पर ₹13,000) की वित्तीय सहायता, एमसीएच किट और आरोग्य लक्ष्मी के तहत दैनिक गर्म भोजन।",
+      ta: "₹12,000 நிதியுதவி (பெண் குழந்தைக்கு ₹13,000), MCH கிட் மற்றும் ஆரோக்கிய லட்சுமி சூடான உணவு.",
+      te: "₹12,000 ఆర్థిక సహాయం (ఆడపిల్ల పుడితే ₹13,000), ఎంసీహెచ్ కిట్ మరియు ఆరోగ్య లక్ష్మి వేడి భోజనం."
     },
     documents: {
       en: "Aadhaar Card, Bank Passbook, Mother Registration ID (RCH / MCTS ID), Government Hospital Delivery Certificate.",
@@ -528,10 +528,10 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
       ta: "ஆதார் அட்டை, வங்கி கணக்கு புத்தகம், தாய் பதிவு ஐடி, அரசு மருத்துவமனை பிரசவ சான்றிதழ்.",
       te: "ఆధಾರ್ కార్డు, బ్యాంక్ పాస్ బుక్, తల్లి రిజిస్ట్రేషన్ సంఖ్య, ప్రభుత్వ ఆసుపత్రి ప్రసవ ధృవీకరణ పత్రం."
     },
-    officialPortalUrl: "https://chfw.telangana.gov.in",
-    website: "https://chfw.telangana.gov.in",
+    officialPortalUrl: "https://mchkit.telangana.gov.in",
+    website: "https://mchkit.telangana.gov.in",
     sourceUrl: "https://chfw.telangana.gov.in",
-    lastVerified: "2026-08-12",
+    lastVerified: "2026-12-22",
     isActive: true
   },
   {
@@ -585,6 +585,420 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
     sourceUrl: "https://wcd.py.gov.in",
     lastVerified: "2026-08-12",
     isActive: true
+  },
+  {
+    id: "jssk",
+    name: {
+      en: "Janani Shishu Suraksha Karyakram (JSSK)",
+      kn: "ಜನನಿ ಶಿಶು ಸುರಕ್ಷಾ ಕಾರ್ಯಕ್ರಮ (JSSK)",
+      hi: "जननी शिशु सुरक्षा कार्यक्रम (JSSK)",
+      ta: "ஜனனி சிசு சுரக்ஷா காரியக்ரம் (JSSK)",
+      te: "జనని శిశు సురక్ష కార్యక్రమం (JSSK)"
+    },
+    authority: {
+      en: "Central Government (Ministry of Health & Family Welfare - NHM)",
+      kn: "ಕೇಂದ್ರ ಸರ್ಕಾರ (ಆರೋಗ್ಯ ಮತ್ತು ಕುಟುಂಬ ಕಲ್ಯಾಣ ಸಚಿವಾಲಯ - NHM)",
+      hi: "केंद्र सरकार (स्वास्थ्य एवं परिवार कल्याण मंत्रालय - NHM)",
+      ta: "மத்திய அரசு (சுகாதார அமைச்சகம் - NHM)",
+      te: "కేంద్ర ప్రభుత్వం (ఆరోగ్య శాఖ - NHM)"
+    },
+    level: "Central",
+    purpose: {
+      en: "Guarantees zero-expense institutional deliveries, caesarean sections, diagnostics, medicines, blood, diet, and transport in public health institutions across India.",
+      kn: "ಸರ್ಕಾರಿ ಆಸ್ಪತ್ರೆಗಳಲ್ಲಿ ಸಂಪೂರ್ಣ ಉಚಿತ ಹೆರಿಗೆ, ಸಿಸೇರಿಯನ್, ಔಷಧಿ, ಪರೀಕ್ಷೆ, ಆಹಾರ ಮತ್ತು ಸಾರಿಗೆ ಸೌಲಭ್ಯ.",
+      hi: "सरकारी अस्पतालों में पूरी तरह से मुफ्त प्रसव, सी-सेक्शन, दवाएं, जांच, आहार और परिवहन।",
+      ta: "அரசு மருத்துவமனைகளில் இலவச பிரசவம், சிசேரியன், மருந்துகள், உணவு மற்றும் போக்குவரத்து.",
+      te: "ప్రభుత్వ ఆసుపత్రులలో పూర్తిగా ఉచిత ప్రసవం, మందులు, పరీక్షలు, ఆహారం మరియు రవాణా."
+    },
+    eligibility: {
+      en: "All pregnant women delivering in public health institutions across all 28 states and 8 UTs.",
+      kn: "ದೇಶದ ಎಲ್ಲಾ 28 ರಾಜ್ಯಗಳು ಮತ್ತು 8 ಕೇಂದ್ರಾಡಳಿತ ಪ್ರದೇಶಗಳ ಸರ್ಕಾರಿ ಆಸ್ಪತ್ರೆಗಳಲ್ಲಿ ಹೆರಿಗೆ ಮಾಡಿಸುವ ಎಲ್ಲಾ ಗರ್ಭಿಣಿಯರು.",
+      hi: "सभी राज्यों और केंद्र शासित प्रदेशों के सरकारी स्वास्थ्य संस्थानों में प्रसव कराने वाली सभी गर्भवती महिलाएं।",
+      ta: "அனைத்து மாநிலங்களிலும் அரசு மருத்துவமனைகளில் பிரசவம் செய்து கொள்ளும் கர்ப்பிணிகள்.",
+      te: "అన్ని రాష్ట్రాలు, కేంద్రపాలిత ప్రాంతాలలో ప్రభుత్వ ఆసుపత్రులలో ప్రసవించే గర్భిణీలు."
+    },
+    benefits: {
+      en: "Free normal delivery & C-section, free drugs & consumables, free diagnostics, free diet (3 days normal / 7 days C-section), free blood if needed, and free transport.",
+      kn: "ಉಚಿತ ಹೆರಿಗೆ ಮತ್ತು ಸಿ-ಸೆಕ್ಷನ್, ಉಚಿತ ಔಷಧಿಗಳು, ಪರೀಕ್ಷೆಗಳು, ಊಟ, ರಕ್ತ ಮತ್ತು ಉಚಿತ ಸಾರಿಗೆ.",
+      hi: "मुफ्त सामान्य और सी-सेक्शन प्रसव, दवाएं, जांच, भोजन, रक्त और परिवहन।",
+      ta: "இலவச பிரசவம், மருந்துகள், பரிசோதனைகள், உணவு மற்றும் ஆம்புலன்ஸ் போக்குவரத்து.",
+      te: "ఉచిత ప్రసవం, మందులు, పరీక్షలు, భోజనం మరియు ఉచిత అంబులెన్స్ రవాణా."
+    },
+    documents: {
+      en: "MCP (Mother and Child Protection) Card and any valid government photo ID if available.",
+      kn: "ತಾಯಿ ಕಾರ್ಡ್ (MCP Card) ಮತ್ತು ಲಭ್ಯವಿರುವ ಸರ್ಕಾರಿ ಗುರುತಿನ ಚೀಟಿ.",
+      hi: "एमसीपी (MCP) कार्ड एवं कोई भी वैध सरकारी फोटो पहचान पत्र।",
+      ta: "MCP அட்டை மற்றும் அரசு புகைப்பட அடையாள அட்டை.",
+      te: "MCP కార్డు మరియు ప్రభుత్వ గుర్తింపు కార్డు."
+    },
+    officialPortalUrl: "https://nhm.gov.in/index1.php?lang=1&level=2&sublinkid=824&lid=223",
+    website: "https://nhm.gov.in/index1.php?lang=1&level=2&sublinkid=824&lid=223",
+    sourceUrl: "https://nhm.gov.in",
+    lastVerified: "2026-12-22",
+    isActive: true
+  },
+  {
+    id: "pmsma",
+    name: {
+      en: "Pradhan Mantri Surakshit Matritva Abhiyan (PMSMA)",
+      kn: "ಪ್ರಧಾನ ಮಂತ್ರಿ ಸುರಕ್ಷಿತ ಮಾತೃತ್ವ ಅಭಿಯಾನ (PMSMA)",
+      hi: "प्रधानमंत्री सुरक्षित मातृत्व अभियान (PMSMA)",
+      ta: "பிரதம மந்திரி சுரக்ஷித் மாத்ரித்வா அபியான் (PMSMA)",
+      te: "ప్రధాన మంత్రి సురక్షిత మాతృత్వ అభియాన్ (PMSMA)"
+    },
+    authority: {
+      en: "Central Government (Ministry of Health & Family Welfare)",
+      kn: "ಕೇಂದ್ರ ಸರ್ಕಾರ (ಆರೋಗ್ಯ ಮತ್ತು ಕುಟುಂಬ ಕಲ್ಯಾಣ ಸಚಿವಾಲಯ)",
+      hi: "केंद्र सरकार (स्वास्थ्य एवं परिवार कल्याण मंत्रालय)",
+      ta: "மத்திய அரசு (சுகாதார அமைச்சகம்)",
+      te: "కేంద్ర ప్రభుత్వం (ఆరోగ్య మరియు కుటుంబ సంక్షేమ శాఖ)"
+    },
+    level: "Central",
+    purpose: {
+      en: "Provides assured, comprehensive, free antenatal care checkups by OB/GYN specialists on the 9th of every month across India.",
+      kn: "ಪ್ರತಿ ತಿಂಗಳ 9 ರಂದು ತಜ್ಞ ವೈದ್ಯರಿಂದ ಉಚಿತ ಮತ್ತು ಸಮಗ್ರ ಗರ್ಭಿಣಿ ತಪಾಸಣೆ.",
+      hi: "हर महीने की 9 तारीख को विशेषज्ञ डॉक्टरों द्वारा मुफ्त और व्यापक प्रसवपूर्व जांच।",
+      ta: "ஒவ்வொரு மாதமும் 9-ஆம் தேதி சிறப்பு மருத்துவர்களால் இலவச கர்ப்பகால பரிசோதனை.",
+      te: "ప్రతి నెల 9వ తేదీన నిపుణులైన వైద్యులచే ఉచిత ప్రసవపూర్వ పరీక్షలు."
+    },
+    eligibility: {
+      en: "All pregnant women in their 2nd and 3rd trimesters across all states and UTs.",
+      kn: "ದೇಶದ ಎಲ್ಲಾ 2 ಮತ್ತು 3 ನೇ ತ್ರೈಮಾಸಿಕದ ಗರ್ಭಿಣಿಯರು.",
+      hi: "सभी राज्यों की दूसरी और तीसरी तिमाही की गर्भवती महिलाएं।",
+      ta: "2 மற்றும் 3-ஆம் முப்பருவ கர்ப்பிணி பெண்கள் அனைவரும்.",
+      te: "2 మరియు 3వ త్రైమాసికాలలోని గర్భిణీ మహిళలందరూ."
+    },
+    benefits: {
+      en: "Free specialist antenatal exam, ultrasound/lab diagnostics, anemia and blood pressure screening, and high-risk pregnancy flagging.",
+      kn: "ಉಚಿತ ತಜ್ಞ ವೈದ್ಯರ ತಪಾಸಣೆ, ಸ್ಕ್ಯಾನ್/ರಕ್ತ ಪರೀಕ್ಷೆ, ರಕ್ತಹೀನತೆ ಮತ್ತು ರಕ್ತದೊತ್ತಡ ತಪಾಸಣೆ.",
+      hi: "मुफ्त विशेषज्ञ जांच, अल्ट्रासाउंड/लैब टेस्ट, एनीमिया एवं उच्च जोखिम गर्भावस्था की पहचान।",
+      ta: "இலவச சிறப்பு மருத்துவர் பரிசோதனை, ஸ்கேன்/இரத்த பரிசோதனை மற்றும் அதிக ஆபத்து கர்ப்ப கண்காணிப்பு.",
+      te: "ఉచిత నిపుణుల పరీక్షలు, స్కాన్/ల్యాబ్ పరీక్షలు, రక్తహీనత మరియు హై-రిస్క్ గర్భధారణ గుర్తింపు."
+    },
+    documents: {
+      en: "MCP Card and previous antenatal reports if available.",
+      kn: "ತಾಯಿ ಕಾರ್ಡ್ (MCP Card) ಮತ್ತು ಹಿಂದಿನ ತಪಾಸಣಾ ವರದಿಗಳು.",
+      hi: "एमसीपी (MCP) कार्ड एवं पूर्व जांच रिपोर्ट।",
+      ta: "MCP அட்டை மற்றும் முந்தைய பரிசோதனை அறிக்கைகள்.",
+      te: "MCP కార్డు మరియు మునుపటి పరీక్షల నివేదికలు."
+    },
+    officialPortalUrl: "https://pmsma.mohfw.gov.in/",
+    website: "https://pmsma.mohfw.gov.in/",
+    sourceUrl: "https://pmsma.mohfw.gov.in/",
+    lastVerified: "2026-12-22",
+    isActive: true
+  },
+  {
+    id: "odisha_mamata",
+    name: {
+      en: "MAMATA-PMMVY Combined Scheme (Odisha)",
+      kn: "MAMATA-PMMVY ಸಂಯೋಜಿತ ಯೋಜನೆ (ಒಡಿಶಾ)",
+      hi: "ममता-पीएमएमवीवाई संयुक्त योजना (ओडिशा)",
+      ta: "மம்தா-பிஎம்எம்விஒய் திட்டம் (ஒடிசா)",
+      te: "మమత-పీఎంఎంవీవై పథకం (ఒడిశా)"
+    },
+    authority: {
+      en: "State Government (Department of Women & Child Development, Odisha)",
+      kn: "ಒಡಿಶಾ ಮಹಿಳಾ ಮತ್ತು ಮಕ್ಕಳ ಅಭಿವೃದ್ಧಿ ಇಲಾಖೆ",
+      hi: "ओडिशा महिला एवं बाल विकास विभाग",
+      ta: "ஒடிசா மகளிர் மற்றும் குழந்தைகள் மேம்பாட்டுத் துறை",
+      te: "ఒడిశా మహిళా మరియు శిశు అభివృద్ధి శాఖ"
+    },
+    level: "State",
+    state: "Odisha",
+    purpose: {
+      en: "Conditional cash transfer scheme integrated with PMMVY providing phased maternity wage compensation and nutrition support in Odisha.",
+      kn: "ಒಡಿಶಾದಲ್ಲಿ ಗರ್ಭಿಣಿಯರಿಗೆ ಹಂತ ಹಂತವಾಗಿ ನಗದು ಸಹಾಯ ಮತ್ತು ಪೌಷ್ಟಿಕ ಬೆಂಬಲ.",
+      hi: "ओडिशा में गर्भवती और स्तनपान कराने वाली माताओं को चरणबद्ध नकद और पोषण सहायता।",
+      ta: "ஒடிசா கர்ப்பிணிகளுக்கு கட்டம் கட்டமாக நிதி உதவி மற்றும் ஊட்டச்சத்து ஆதரவு.",
+      te: "ఒడిశా గర్భిణీలకు దశలవారీగా నగదు మరియు పోషకాహార సహాయం."
+    },
+    eligibility: {
+      en: "Pregnant and lactating women residing in Odisha registered at local Anganwadi Centres (excluding regular govt/PSU employees).",
+      kn: "ಒಡಿಶಾದ ಅಂಗನವಾಡಿ ಕೇಂದ್ರಗಳಲ್ಲಿ ನೋಂದಾಯಿತ ಗರ್ಭಿಣಿಯರು ಮತ್ತು ಬಾಣಂತಿಯರು.",
+      hi: "ओडिशा के आंगनवाड़ी केंद्रों में पंजीकृत गर्भवती और स्तनपान कराने वाली माताएं।",
+      ta: "ஒடிசா அங்கன்வாடிகளில் பதிவு செய்யப்பட்ட கர்ப்பிணி மற்றும் பாலூட்டும் தாய்மார்கள்.",
+      te: "ఒడిశా అంగన్‌వాడీ కేంద్రాలలో నమోదైన గర్భిణీలు మరియు బాలింతలు."
+    },
+    benefits: {
+      en: "Phased direct benefit transfer up to ₹10,000–₹12,000 (higher for girl child births) across pregnancy and immunization milestones.",
+      kn: "₹10,000–₹12,000 ವರೆಗೆ ನೇರ ಬ್ಯಾಂಕ್ ಜಮೆ.",
+      hi: "₹10,000–₹12,000 तक की प्रत्यक्ष बैंक सहायता (बालिका जन्म पर अधिक लाभ)।",
+      ta: "₹10,000–₹12,000 வரை நேரடி வங்கி பரிமாற்றம்.",
+      te: "₹10,000–₹12,000 వరకు నేరుగా బ్యాంక్ ఖాతాలో జమ."
+    },
+    documents: {
+      en: "MCP Card, Aadhaar Card, Bank Account Passbook, Anganwadi Registration.",
+      kn: "MCP ಕಾರ್ಡ್, ಆಧಾರ್ ಕಾರ್ಡ್, ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್.",
+      hi: "एमसीपी कार्ड, आधार कार्ड, बैंक पासबुक।",
+      ta: "MCP அட்டை, ஆதார் அட்டை, வங்கி கணக்கு புத்தகம்.",
+      te: "MCP కార్డు, ఆధార్ కార్డు, బ్యాంక్ పాస్ బుక్."
+    },
+    officialPortalUrl: "https://mamata-pmmvy.odisha.gov.in",
+    website: "https://mamata-pmmvy.odisha.gov.in",
+    sourceUrl: "https://wcd.odisha.gov.in",
+    lastVerified: "2026-12-22",
+    isActive: true
+  },
+  {
+    id: "gujarat_namo_shree",
+    name: {
+      en: "Namo Shree Yojana (Gujarat)",
+      kn: "ನಮೋ ಶ್ರೀ ಯೋಜನೆ (ಗುಜರಾತ್)",
+      hi: "नमो श्री योजना (गुजरात)",
+      ta: "நமோ ஸ்ரீ திட்டம் (குஜராத்)",
+      te: "నమో శ్రీ యోజన (గుజరాత్)"
+    },
+    authority: {
+      en: "State Government (Women & Child Development Department, Gujarat)",
+      kn: "ಗುಜರಾತ್ ಮಹಿಳಾ ಮತ್ತು ಮಕ್ಕಳ ಅಭಿವೃದ್ಧಿ ಇಲಾಖೆ",
+      hi: "गुजरात महिला एवं बाल विकास विभाग",
+      ta: "குஜராத் மகளிர் மற்றும் குழந்தைகள் மேம்பாட்டுத் துறை",
+      te: "గుజరాత్ మహిళా మరియు శిశు అభివృద్ధి శాఖ"
+    },
+    level: "State",
+    state: "Gujarat",
+    purpose: {
+      en: "Provides ₹12,000 financial assistance to eligible pregnant women and lactating mothers in Gujarat for nutritional security.",
+      kn: "ಗುಜರಾತ್‌ನ ಅರ್ಹ ಗರ್ಭಿಣಿಯರಿಗೆ ಪೌಷ್ಟಿಕಾಂಶ ಭದ್ರತೆಗಾಗಿ ₹12,000 ಆರ್ಥಿಕ ನೆರವು.",
+      hi: "गुजरात की पात्र गर्भवती महिलाओं को पोषण सुरक्षा के लिए ₹12,000 की वित्तीय सहायता।",
+      ta: "குஜராத் தகுதியுள்ள கர்ப்பிணிகளுக்கு ₹12,000 நிதியுதவி.",
+      te: "గుజరాత్ అర్హులైన గర్భిణీలకు ₹12,000 ఆర్థిక సహాయం."
+    },
+    eligibility: {
+      en: "Eligible SC/ST and designated-category pregnant women in Gujarat enrolled via ASHA/ANM at Anganwadi Centres.",
+      kn: "ಅಂಗನವಾಡಿ ಕೇಂದ್ರಗಳ ಮೂಲಕ ನೋಂದಾಯಿತ ಅರ್ಹ ಗರ್ಭಿಣಿಯರು.",
+      hi: "आशा/एएनएम के माध्यम से आंगनवाड़ी में पंजीकृत पात्र गर्भवती महिलाएं।",
+      ta: "அங்கன்வாடியில் பதிவு செய்யப்பட்ட தகுதியுள்ள கர்ப்பிணிகள்.",
+      te: "అంగన్‌వాడీలలో నమోదైన అర్హులైన గర్భిణీలు."
+    },
+    benefits: {
+      en: "₹12,000 financial assistance paid in instalments from conception through delivery and immunization.",
+      kn: "ಹಂತ ಹಂತವಾಗಿ ₹12,000 ಆರ್ಥಿಕ ನೆರವು.",
+      hi: "गर्भधारण से प्रसव और टीकाकरण तक किस्तों में ₹12,000 की सहायता।",
+      ta: "தவணைகளாக ₹12,000 நிதியுதவி.",
+      te: "విడతలవారీగా ₹12,000 ఆర్థిక సహాయం."
+    },
+    documents: {
+      en: "Mamta / MCP Card, Aadhaar Card, Bank Account Passbook, Eligibility Certificate.",
+      kn: "ಮಮತಾ/MCP ಕಾರ್ಡ್, ಆಧಾರ್ ಕಾರ್ಡ್, ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್.",
+      hi: "ममता/एमसीपी कार्ड, आधार कार्ड, बैंक पासबुक।",
+      ta: "மம்தா/MCP அட்டை, ஆதார் அட்டை, வங்கி கணக்கு புத்தகம்.",
+      te: "మమత/MCP కార్డు, ఆధార్ కార్డు, బ్యాంక్ పాస్ బుక్."
+    },
+    officialPortalUrl: "https://wcd.gujarat.gov.in",
+    website: "https://wcd.gujarat.gov.in",
+    sourceUrl: "https://cmogujarat.gov.in",
+    lastVerified: "2026-12-22",
+    isActive: true
+  },
+  {
+    id: "mp_prasuti_sahayata",
+    name: {
+      en: "Mukhya Mantri Shramik Seva Prasuti Sahayata Yojana (Madhya Pradesh)",
+      kn: "ಮುಖ್ಯಮಂತ್ರಿ ಶ್ರಮಿಕ್ ಸೇವಾ ಪ್ರಸೂತಿ ಸಹಾಯ ಯೋಜನೆ (ಮಧ್ಯಪ್ರದೇಶ)",
+      hi: "मुख्यमंत्री श्रमिक सेवा प्रसूति सहायता योजना (मध्य प्रदेश)",
+      ta: "மத்தியப் பிரதேச பிரசூதி சகாயதா திட்டம்",
+      te: "మధ్యప్రదేశ్ ప్రసూతి సహాయత యోజన"
+    },
+    authority: {
+      en: "State Government (Public Health & Family Welfare / Labour Department, Madhya Pradesh)",
+      kn: "ಮಧ್ಯಪ್ರದೇಶ ಆರೋಗ್ಯ ಮತ್ತು ಕಾರ್ಮಿಕ ಇಲಾಖೆ",
+      hi: "मध्य प्रदेश स्वास्थ्य एवं श्रम विभाग",
+      ta: "மத்தியப் பிரதேச சுகாதார மற்றும் தொழிலாளர் துறை",
+      te: "మధ్యప్రదేశ్ ఆరోగ్య మరియు కార్మిక శాఖ"
+    },
+    level: "State",
+    state: "Madhya Pradesh",
+    purpose: {
+      en: "Provides maternity financial support to registered unorganized and construction worker mothers delivering in government health institutions.",
+      kn: "ನೋಂದಾಯಿತ ಕಾರ್ಮಿಕ ಕುಟುಂಬಗಳ ಗರ್ಭಿಣಿಯರಿಗೆ ಹೆರಿಗೆ ಆರ್ಥಿಕ ಸಹಾಯ.",
+      hi: "पंजीकृत श्रमिक परिवारों की गर्भवती महिलाओं को संस्थागत प्रसव पर वित्तीय सहायता।",
+      ta: "பதிவு செய்யப்பட்ட தொழிலாளர் குடும்ப கர்ப்பிணிகளுக்கு நிதியுதவி.",
+      te: "నమోదిత కార్మిక కుటుంబాల గర్భిణీలకు ఆర్థిక సహాయం."
+    },
+    eligibility: {
+      en: "Registered female workers (or wives of registered workers) in Madhya Pradesh delivering in government hospitals.",
+      kn: "ಮಧ್ಯಪ್ರದೇಶದ ನೋಂದಾಯಿತ ಕಾರ್ಮಿಕ ಮಹಿಳೆಯರು / ಕಾರ್ಮಿಕರ ಪತ್ನಿಯರು.",
+      hi: "मध्य प्रदेश की पंजीकृत महिला श्रमिक या पंजीकृत श्रमिक की पत्नी।",
+      ta: "மத்தியப் பிரதேச பதிவு செய்யப்பட்ட தொழிலாளர் பெண்கள்.",
+      te: "మధ్యప్రదేశ్ నమోదిత కార్మిక మహిళలు."
+    },
+    benefits: {
+      en: "₹16,000 total maternity assistance paid in instalments linked to ANC checkups and institutional delivery.",
+      kn: "ಹಂತ ಹಂತವಾಗಿ ಒಟ್ಟು ₹16,000 ಹೆರಿಗೆ ಆರ್ಥಿಕ ಸಹಾಯ.",
+      hi: "एएनसी जांच और संस्थागत प्रसव पर किस्तों में कुल ₹16,000 की सहायता।",
+      ta: "மொத்தம் ₹16,000 நிதியுதவி.",
+      te: "మొత్తం ₹16,000 ఆర్థిక సహాయం."
+    },
+    documents: {
+      en: "MCP Card, Shramik/Labour Registration Card, Aadhaar Card, Bank Passbook.",
+      kn: "MCP ಕಾರ್ಡ್, ಕಾರ್ಮಿಕ ನೋಂದಣಿ ಕಾರ್ಡ್, ಆಧಾರ್ ಕಾರ್ಡ್, ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್.",
+      hi: "एमसीपी कार्ड, श्रमिक पंजीयन कार्ड, आधार कार्ड, बैंक पासबुक।",
+      ta: "MCP அட்டை, தொழிலாளர் பதிவு அட்டை, ஆதார் அட்டை.",
+      te: "MCP కార్డు, కార్మిక కార్డు, ఆధార్ కార్డు."
+    },
+    officialPortalUrl: "https://health.mp.gov.in",
+    website: "https://health.mp.gov.in",
+    sourceUrl: "https://health.mp.gov.in",
+    lastVerified: "2026-12-22",
+    isActive: true
+  },
+  {
+    id: "cg_kaushalya_matritva",
+    name: {
+      en: "Kaushalya Matritva Yojana (Chhattisgarh)",
+      kn: "ಕೌಶಲ್ಯ ಮಾತೃತ್ವ ಯೋಜನೆ (ಛತ್ತೀಸ್‌ಗಢ)",
+      hi: "कौशल्या मातृत्व योजना (छत्तीसगढ़)",
+      ta: "கௌசல்யா மாத்ரித்வா திட்டம் (சத்தீஸ்கர்)",
+      te: "కౌశల్య మాతృత్వ యోజన (ఛత్తీస్‌గఢ్)"
+    },
+    authority: {
+      en: "State Government (Women & Child Development Department, Chhattisgarh)",
+      kn: "ಛತ್ತೀಸ್‌ಗಢ ಮಹಿಳಾ ಮತ್ತು ಮಕ್ಕಳ ಅಭಿವೃದ್ಧಿ ಇಲಾಖೆ",
+      hi: "छत्तीसगढ़ महिला एवं बाल विकास विभाग",
+      ta: "சத்தீஸ்கர் மகளிர் மேம்பாட்டுத் துறை",
+      te: "ఛత్తీస్‌గఢ్ మహిళా అభివృద్ధి శాఖ"
+    },
+    level: "State",
+    state: "Chhattisgarh",
+    purpose: {
+      en: "Provides one-time financial assistance on the birth of a second girl child to support maternal recovery and newborn care.",
+      kn: "2ನೇ ಹೆಣ್ಣು ಮಗು ಜನನದ ಸಮಯದಲ್ಲಿ ತಾಯಿ ಮತ್ತು ಮಗುವಿನ ಆರೈಕೆಗೆ ₹5,000 ನೆರವು.",
+      hi: "दूसरी बालिका के जन्म पर माता और शिशु की देखभाल के लिए ₹5,000 की एकमुश्त सहायता।",
+      ta: "2வது பெண் குழந்தை பிறப்பிற்கு ₹5,000 ஒருமுறை நிதியுதவி.",
+      te: "రెండవ ఆడపిల్ల పుట్టినప్పుడు ₹5,000 ఒకేసారి సహాయం."
+    },
+    eligibility: {
+      en: "Eligible resident mothers in Chhattisgarh on the birth of a second girl child.",
+      kn: "ಛತ್ತೀಸ್‌ಗಢದ 2ನೇ ಹೆಣ್ಣು ಮಗುವಿಗೆ ಜನ್ಮ ನೀಡುವ ಅರ್ಹ ತಾಯಂದಿರು.",
+      hi: "छत्तीसगढ़ में दूसरी बालिका को जन्म देने वाली पात्र माताएं।",
+      ta: "சத்தீஸ்கரில் 2வது பெண் குழந்தை பெறும் தகுதியுள்ள தாய்மார்கள்.",
+      te: "ఛత్తీస్‌గఢ్‌లో రెండవ ఆడపిల్లకు జన్మనిచ్చే అర్హులైన తల్లులు."
+    },
+    benefits: {
+      en: "One-time financial assistance of ₹5,000.",
+      kn: "₹5,000 ಒಂದೇ ಕಂತಿನ ಆರ್ಥಿಕ ನೆರವು.",
+      hi: "₹5,000 की एकमुश्त आर्थिक सहायता।",
+      ta: "₹5,000 ஒருமுறை நிதியுதவி.",
+      te: "₹5,000 ఒకేసారి ఆర్థిక సహాయం."
+    },
+    documents: {
+      en: "MCP Card, Birth Certificates, Aadhaar Card, Bank Passbook.",
+      kn: "MCP ಕಾರ್ಡ್, ಜನನ ಪ್ರಮಾಣಪತ್ರ, ಆಧಾರ್, ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್.",
+      hi: "एमसीपी कार्ड, जन्म प्रमाण पत्र, आधार, बैंक पासबुक।",
+      ta: "MCP அட்டை, பிறப்பு சான்றிதழ், ஆதார், வங்கி கணக்கு புத்தகம்.",
+      te: "MCP కార్డు, జనన ధృవీకరణ పత్రం, ఆధార్, బ్యాంక్ పాస్ బుక్."
+    },
+    officialPortalUrl: "https://wcd.cg.gov.in",
+    website: "https://wcd.cg.gov.in",
+    sourceUrl: "https://wcd.cg.gov.in",
+    lastVerified: "2026-12-22",
+    isActive: true
+  },
+  {
+    id: "assam_tea_garden_wage",
+    name: {
+      en: "Wage Compensation Scheme for Pregnant Women in Tea Garden Areas (Assam)",
+      kn: "ಚಹಾ ತೋಟದ ಗರ್ಭಿಣಿಯರ ವೇತನ ಪರಿಹಾರ ಯೋಜನೆ (ಅಸ್ಸಾಂ)",
+      hi: "चाय बागान क्षेत्र गर्भवती महिला मजदूरी मुआवजा योजना (असम)",
+      ta: "தேயிலைத் தோட்ட கர்ப்பிணி ஊதிய இழப்பீட்டுத் திட்டம் (அசாம்)",
+      te: "తేయాకు తోటల గర్భిణీ వేతన పరిహార పథకం (అస్సాం)"
+    },
+    authority: {
+      en: "State Government (NHM Assam / Labour Welfare Department)",
+      kn: "NHM ಅಸ್ಸಾಂ / ಕಾರ್ಮಿಕ ಕಲ್ಯಾಣ ಇಲಾಖೆ",
+      hi: "एनएचएम असम / श्रम कल्याण विभाग",
+      ta: "NHM அசாம் / தொழிலாளர் நலத்துறை",
+      te: "NHM అస్సాం / కార్మిక సంక్షేమ శాఖ"
+    },
+    level: "State",
+    state: "Assam",
+    purpose: {
+      en: "Compensates wage loss for pregnant women in tea garden areas of Assam so they can access proper rest, nutrition, and antenatal care.",
+      kn: "ಅಸ್ಸಾಂ ಚಹಾ ತೋಟದ ಗರ್ಭಿಣಿಯರಿಗೆ ವಿಶ್ರಾಂತಿ ಮತ್ತು ಪೌಷ್ಟಿಕಾಂಶಕ್ಕಾಗಿ ವೇತನ ಪರಿಹಾರ.",
+      hi: "असम के चाय बागानों की गर्भवती महिलाओं को आराम और पोषण के लिए मजदूरी मुआवजा।",
+      ta: "அசாம் தேயிலைத் தோட்ட கர்ப்பிணிகளுக்கு ஓய்வு மற்றும் ஊட்டச்சத்திற்காக ஊதிய இழப்பீடு.",
+      te: "అస్సాం తేయాకు తోటల గర్భిణీలకు విశ్రాంతి మరియు పోషకాహారం కోసం వేతన పరిహారం."
+    },
+    eligibility: {
+      en: "Pregnant women residing in designated tea garden areas of Assam registered via ASHA/ANM workers.",
+      kn: "ಅಸ್ಸಾಂ ಚಹಾ ತೋಟ ಪ್ರದೇಶಗಳಲ್ಲಿ ನೋಂದಾಯಿತ ಗರ್ಭಿಣಿಯರು.",
+      hi: "असम के चाय बागान क्षेत्रों में आशा/एएनएम के माध्यम से पंजीकृत गर्भवती महिलाएं।",
+      ta: "அசாம் தேயிலைத் தோட்ட பகுதிகளில் பதிவு செய்யப்பட்ட கர்ப்பிணிகள்.",
+      te: "అస్సాం తేయాకు తోట ప్రాంతాలలో నమోదైన గర్భిణీలు."
+    },
+    benefits: {
+      en: "Up to ₹15,000 paid in instalments across pregnancy and postnatal milestones.",
+      kn: "ಹಂತ ಹಂತವಾಗಿ ₹15,000 ವರೆಗೆ ನೇರ ಬ್ಯಾಂಕ್ ಜಮೆ.",
+      hi: "गर्भावस्था और प्रसवोत्तर चरणों में किस्तों में ₹15,000 तक की सहायता।",
+      ta: "₹15,000 வரை தவணைகளாக நிதியுதவி.",
+      te: "₹15,000 వరకు విడతలవారీగా సహాయం."
+    },
+    documents: {
+      en: "MCP Card, Aadhaar Card, Bank Passbook, Tea Garden Residency Verification.",
+      kn: "MCP ಕಾರ್ಡ್, ಆಧಾರ್, ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್.",
+      hi: "एमसीपी कार्ड, आधार, बैंक पासबुक।",
+      ta: "MCP அட்டை, ஆதார், வங்கி கணக்கு புத்தகம்.",
+      te: "MCP కార్డు, ఆధార్, బ్యాంక్ పాస్ బుక్."
+    },
+    officialPortalUrl: "https://nhm.assam.gov.in",
+    website: "https://nhm.assam.gov.in",
+    sourceUrl: "https://nhm.assam.gov.in",
+    lastVerified: "2026-12-22",
+    isActive: true
+  },
+  {
+    id: "haryana_matritva_sahayata",
+    name: {
+      en: "Mukhyamantri Matritva Sahayata Yojana (Haryana)",
+      kn: "ಮುಖ್ಯಮಂತ್ರಿ ಮಾತೃತ್ವ ಸಹಾಯ ಯೋಜನೆ (ಹರಿಯಾಣ)",
+      hi: "मुख्यमंत्री मातृत्व सहायता योजना (हरियाणा)",
+      ta: "ஹரியானா மாத்ரித்வா சகாயதா திட்டம்",
+      te: "హర్యానా మాతృత్వ సహాయత యోజన"
+    },
+    authority: {
+      en: "State Government (Women & Child Development Department, Haryana)",
+      kn: "ಹರಿಯಾಣ ಮಹಿಳಾ ಮತ್ತು ಮಕ್ಕಳ ಅಭಿವೃದ್ಧಿ ಇಲಾಖೆ",
+      hi: "हरियाणा महिला एवं बाल विकास विभाग",
+      ta: "ஹரியானா மகளிர் மேம்பாட்டுத் துறை",
+      te: "హర్యానా మహిళా అభివృద్ధి శాఖ"
+    },
+    level: "State",
+    state: "Haryana",
+    purpose: {
+      en: "Provides maternity benefit cash transfer via Antyodaya-SARAL to complement central PMMVY support in Haryana.",
+      kn: "ಹರಿಯಾಣದಲ್ಲಿ PMMVY ಜೊತೆಗೆ ಹೆಚ್ಚುವರಿ ₹5,000 ಮಾತೃತ್ವ ನೆರವು.",
+      hi: "हरियाणा में पीएमएमवीवाई के पूरक के रूप में अंत्योदय-सरल के माध्यम से ₹5,000 की सहायता।",
+      ta: "ஹரியானாவில் ₹5,000 மகப்பேறு நிதியுதவி.",
+      te: "హర్యానాలో ₹5,000 మాతృత్వ ఆర్థిక సహాయం."
+    },
+    eligibility: {
+      en: "Eligible resident mothers in Haryana meeting state income and family criteria.",
+      kn: "ಹರಿಯಾಣದ ಅರ್ಹ ನಿವಾಸಿ ತಾಯಂದಿರು.",
+      hi: "राज्य आय एवं परिवार मानदंड पूरा करने वाली हरियाणा की पात्र माताएं।",
+      ta: "ஹரியானா தகுதியுள்ள தாய்மார்கள்.",
+      te: "హర్యానా అర్హులైన తల్లులు."
+    },
+    benefits: {
+      en: "One-time ₹5,000 direct benefit transfer.",
+      kn: "₹5,000 ನೇರ ಬ್ಯಾಂಕ್ ಜಮೆ.",
+      hi: "₹5,000 की एकमुश्त प्रत्यक्ष बैंक सहायता।",
+      ta: "₹5,000 நேரடி வங்கி பரிமாற்றம்.",
+      te: "₹5,000 నేరుగా బ్యాంక్ ఖాతాలో జమ."
+    },
+    documents: {
+      en: "MCP Card, Parivar Pehchan Patra (PPP), Aadhaar Card, Bank Passbook.",
+      kn: "MCP ಕಾರ್ಡ್, PPP ಗುರುತು, ಆಧಾರ್, ಬ್ಯಾಂಕ್ ಪಾಸ್‌ಬುಕ್.",
+      hi: "एमसीपी कार्ड, परिवार पहचान पत्र (PPP), आधार, बैंक पासबुक।",
+      ta: "MCP அட்டை, ஆதார், வங்கி கணக்கு புத்தகம்.",
+      te: "MCP కార్డు, ఆధార్, బ్యాంక్ పాస్ బుక్."
+    },
+    officialPortalUrl: "https://saralharyana.gov.in",
+    website: "https://saralharyana.gov.in",
+    sourceUrl: "https://saralharyana.gov.in",
+    lastVerified: "2026-12-22",
+    isActive: true
   }
 ];
 
@@ -592,14 +1006,15 @@ export const CENTRALIZED_GOVERNMENT_SCHEMES: GovernmentScheme[] = [
  * Single source of truth helper to retrieve active schemes for a user's location.
  */
 export function getCentralizedSchemes(stateName: string, cityName: string = 'Local', districtName: string = 'District'): GovernmentScheme[] {
-  const cleanState = stateName || 'Karnataka';
+  const cleanState = (stateName || '').trim();
   const finalCity = cityName || 'Local';
   const finalDistrict = districtName || 'District';
 
   return CENTRALIZED_GOVERNMENT_SCHEMES.filter(sch => {
     if (!sch.isActive) return false;
     if (sch.level === 'Central') return true;
-    return sch.state === cleanState;
+    if (!cleanState) return false;
+    return (sch.state || '').toLowerCase() === cleanState.toLowerCase();
   }).map(sch => {
     // Add dynamic nearest office info if applicable
     let officeObj: Record<string, string> = {};

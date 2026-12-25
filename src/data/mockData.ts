@@ -648,29 +648,29 @@ export const GOVERNMENT_WELFARE_SCHEMES: WelfareScheme[] = [
   },
   {
     id: 'kcr-nutrition-kit',
-    title: 'KCR NUTRITION KIT & MATERNITY BENEFIT (TELANGANA)',
-    shortName: 'KCR Kit & KCR Nutrition Scheme',
-    description: 'Telangana maternal welfare initiative aimed at curbing maternal anemia and malnutrition with dedicated nutritional provisions and financial aid.',
-    objective: 'Provide cash incentive and 16 essential newborn care items to encourage institutional deliveries in Telangana.',
-    eligibility: 'Pregnant women residing in Telangana attending government health centers for antenatal checkups in 2nd and 3rd trimesters.',
-    benefits: '₹12,000 for baby boy / ₹13,000 for baby girl + Nutrition kit containing Pure Ghee, Nutrition Mix powder, Medjool Dates, Iron-fortified tonic, and mother-baby care kit.',
-    mainBenefit: '₹12,000-₹13,000 cash in 4 instalments + 16-item newborn and mother nutrition kit.',
-    cashAmountHighlight: '₹13,000 + Nutrition Kits',
-    cashAssistance: '₹13,000 + Nutrition Kits',
+    title: 'MCH KIT (FORMERLY KCR KIT) & AROGYA LAKSHMI SCHEME (TELANGANA)',
+    shortName: 'MCH Kit & Arogya Lakshmi',
+    description: 'Telangana maternal welfare initiative (officially rebranded from KCR Kit to Mother and Child Health Kit) providing financial aid, newborn care items, and daily Anganwadi meals.',
+    objective: 'Provide cash incentive, 14-16 essential newborn/mother care items, and daily nutritious meals to encourage institutional deliveries in Telangana.',
+    eligibility: 'Pregnant women residing in Telangana attending government health centers for antenatal checkups and delivering in government hospitals (up to two deliveries).',
+    benefits: '₹12,000 for baby boy / ₹13,000 for baby girl in instalments + MCH mother-and-baby utility kit + daily full cooked meal (with milk and egg) under Arogya Lakshmi at Anganwadis.',
+    mainBenefit: '₹12,000-₹13,000 cash DBT + MCH mother-newborn kit + daily Arogya Lakshmi meal.',
+    cashAmountHighlight: '₹13,000 + MCH Kit',
+    cashAssistance: '₹13,000 + MCH Kit',
     documentsNeeded: [
-      'KCR Kit Registration Number / MCP ID',
+      'MCH Kit / RCH Registration Number (MCP ID)',
       'Telangana Food Security / Ration Card',
       'Aadhaar Card of Mother',
       'Hospital ANC Checkup Card'
     ],
     requiredDocuments: [
-      'KCR Kit Registration Number / MCP ID',
+      'MCH Kit / RCH Registration Number (MCP ID)',
       'Telangana Food Security / Ration Card',
       'Aadhaar Card of Mother',
       'Hospital ANC Checkup Card'
     ],
-    portalUrl: 'https://kcrkit.telangana.gov.in',
-    officialPortalUrl: 'https://kcrkit.telangana.gov.in',
+    portalUrl: 'https://mchkit.telangana.gov.in',
+    officialPortalUrl: 'https://mchkit.telangana.gov.in',
     category: 'State Government',
     state: 'Telangana',
     badgeColor: 'indigo',
@@ -678,22 +678,22 @@ export const GOVERNMENT_WELFARE_SCHEMES: WelfareScheme[] = [
   },
   {
     id: 'ysr-sampoorna',
-    title: 'YSR SAMPOORNA POSHANA (ANDHRA PRADESH)',
-    shortName: 'YSR Maternal Nutrition & Diet Scheme',
-    description: 'Andhra Pradesh state nutrition program providing enriched hot cooked meals, take-home nutrition kits, and micro-nutrient snacks through Anganwadis.',
-    objective: 'Combat anemia and malnutrition in pregnant women, lactating mothers, and children across Andhra Pradesh.',
-    eligibility: 'All pregnant and lactating women registered in rural, urban, and tribal Anganwadi centers in Andhra Pradesh.',
-    benefits: 'Daily hot meal, 25 days of take-home nutrition mix, 200ml milk, 1 boiled egg daily, peanut chikki, and free IFA tablets.',
-    mainBenefit: 'Free hot meal + 25-day Take Home Ration (THR), 200ml milk, boiled eggs, and nutrition powder.',
-    cashAmountHighlight: 'Daily Full Meal + Monthly THR',
-    cashAssistance: 'Daily Full Meal + Monthly THR',
+    title: 'BALA SANJEEVANI / ANGANWADI SUPPLEMENTARY NUTRITION & NTR BABY KIT (ANDHRA PRADESH)',
+    shortName: 'AP Maternal Nutrition & Baby Kit',
+    description: 'Andhra Pradesh WD&CW supplementary nutrition program (replacing the former YSR Sampoorna Poshana branding) providing hot cooked meals, take-home rations, and newborn baby kits.',
+    objective: 'Combat anemia and malnutrition in pregnant women, lactating mothers, and newborns across Andhra Pradesh.',
+    eligibility: 'Pregnant and lactating women registered in rural, urban, and tribal Anganwadi centers and government hospitals in Andhra Pradesh.',
+    benefits: 'Daily One Full Meal at Anganwadi, Take-Home Rations (THR), milk, eggs, IFA tablets, and NTR Baby Kit for deliveries in government hospitals.',
+    mainBenefit: 'Daily cooked meal + monthly Take-Home Ration (THR) + NTR Baby Kit at government delivery.',
+    cashAmountHighlight: 'Daily Meal + THR + Baby Kit',
+    cashAssistance: 'Daily Meal + THR + Baby Kit',
     documentsNeeded: [
-      'YSR Seva Card / MCP Registration',
+      'MCP Registration Card / Bala Sanjeevani Record',
       'AP Rice Card / Ration Card',
       'Aadhaar Card'
     ],
     requiredDocuments: [
-      'YSR Seva Card / MCP Registration',
+      'MCP Registration Card / Bala Sanjeevani Record',
       'AP Rice Card / Ration Card',
       'Aadhaar Card'
     ],
@@ -851,6 +851,214 @@ export const GOVERNMENT_WELFARE_SCHEMES: WelfareScheme[] = [
     state: 'West Bengal',
     badgeColor: 'emerald',
     badgeText: '📍 West Bengal State Scheme'
+  },
+  {
+    id: 'odisha-mamata-pmmvy',
+    title: 'MAMATA-PMMVY COMBINED SCHEME (ODISHA)',
+    shortName: 'MAMATA Maternity Benefit',
+    description: 'Odisha conditional cash transfer maternity benefit scheme integrated with PMMVY under the Department of Women & Child Development.',
+    objective: 'Provide partial wage compensation and promote safe motherhood, nutrition, and immunization across Odisha.',
+    eligibility: 'Pregnant and lactating women residing in Odisha registered at local Anganwadi Centres (excluding regular government/PSU employees).',
+    benefits: 'Phased direct benefit transfer up to ₹10,000–₹12,000 (higher for girl child births) across pregnancy and immunization milestones.',
+    mainBenefit: '₹10,000–₹12,000 phased cash DBT linked to ANC and immunization milestones.',
+    cashAmountHighlight: '₹10,000–₹12,000 Cash DBT',
+    cashAssistance: '₹10,000–₹12,000 Cash DBT',
+    documentsNeeded: [
+      'MCP Card',
+      'Aadhaar Card',
+      'Bank Account Passbook',
+      'Anganwadi Registration'
+    ],
+    requiredDocuments: [
+      'MCP Card',
+      'Aadhaar Card',
+      'Bank Account Passbook',
+      'Anganwadi Registration'
+    ],
+    portalUrl: 'https://mamata-pmmvy.odisha.gov.in',
+    officialPortalUrl: 'https://mamata-pmmvy.odisha.gov.in',
+    category: 'State Government',
+    state: 'Odisha',
+    badgeColor: 'emerald',
+    badgeText: '📍 Odisha State Scheme'
+  },
+  {
+    id: 'odisha-mspy',
+    title: 'MUKHYAMANTRI SAMPOORNA PUSHTI YOJANA - MSPY (ODISHA)',
+    shortName: 'MSPY Maternal Nutrition',
+    description: 'Odisha state nutrition scheme supplying nutrient-rich Take-Home Rations (THR) through Anganwadi Centres to pregnant women and lactating mothers.',
+    objective: 'Reduce maternal anemia and low birth weight by providing targeted protein- and micronutrient-rich food supplements.',
+    eligibility: 'Pregnant women and lactating mothers registered at Anganwadi Centres across Odisha.',
+    benefits: 'Nutrient-rich Take-Home Rations including til ladoo, roasted chana, paushtik bhel, dates, and eggs per state guidelines.',
+    mainBenefit: 'Monthly supplementary nutrition Take-Home Ration (THR) via Anganwadi.',
+    cashAmountHighlight: 'Monthly Nutrition THR',
+    cashAssistance: 'Monthly Nutrition THR',
+    documentsNeeded: [
+      'MCP Card',
+      'Aadhaar Card',
+      'Anganwadi Registration'
+    ],
+    requiredDocuments: [
+      'MCP Card',
+      'Aadhaar Card',
+      'Anganwadi Registration'
+    ],
+    portalUrl: 'https://wcd.odisha.gov.in',
+    officialPortalUrl: 'https://wcd.odisha.gov.in',
+    category: 'State Government',
+    state: 'Odisha',
+    badgeColor: 'amber',
+    badgeText: '📍 Odisha State Scheme'
+  },
+  {
+    id: 'gujarat-namo-shree',
+    title: 'NAMO SHREE YOJANA (GUJARAT)',
+    shortName: 'Namo Shree Maternity Aid',
+    description: 'Gujarat Women & Child Development scheme providing financial assistance to eligible pregnant women and lactating mothers for nutritional security.',
+    objective: 'Improve maternal nutrition and reduce maternal and infant mortality through phased cash assistance.',
+    eligibility: 'Eligible pregnant women and lactating mothers in Gujarat (SC/ST and designated categories) enrolled via ASHA/ANM at Anganwadi Centres.',
+    benefits: 'Financial assistance of ₹12,000 paid in instalments from conception through delivery and immunization.',
+    mainBenefit: '₹12,000 financial assistance in phased instalments.',
+    cashAmountHighlight: '₹12,000 Cash Assistance',
+    cashAssistance: '₹12,000 Cash Assistance',
+    documentsNeeded: [
+      'Mamta / MCP Card',
+      'Aadhaar Card',
+      'Bank Account Passbook',
+      'Eligibility Category Certificate'
+    ],
+    requiredDocuments: [
+      'Mamta / MCP Card',
+      'Aadhaar Card',
+      'Bank Account Passbook',
+      'Eligibility Category Certificate'
+    ],
+    portalUrl: 'https://wcd.gujarat.gov.in',
+    officialPortalUrl: 'https://wcd.gujarat.gov.in',
+    category: 'State Government',
+    state: 'Gujarat',
+    badgeColor: 'indigo',
+    badgeText: '📍 Gujarat State Scheme'
+  },
+  {
+    id: 'mp-prasuti-sahayata',
+    title: 'MUKHYA MANTRI SHRAMIK SEVA PRASUTI SAHAYATA YOJANA (MADHYA PRADESH)',
+    shortName: 'MP Prasuti Sahayata',
+    description: 'Madhya Pradesh maternity assistance scheme providing financial support to registered unorganized/construction worker mothers delivering in government health facilities.',
+    objective: 'Support maternal rest, nutrition, and institutional delivery for worker families across Madhya Pradesh.',
+    eligibility: 'Registered female unorganized/construction workers (or wives of registered workers) in Madhya Pradesh.',
+    benefits: 'Total maternity financial assistance of ₹16,000 paid in instalments linked to ANC checkups and institutional delivery.',
+    mainBenefit: '₹16,000 phased maternity financial assistance.',
+    cashAmountHighlight: '₹16,000 Maternity Aid',
+    cashAssistance: '₹16,000 Maternity Aid',
+    documentsNeeded: [
+      'MCP Card',
+      'Labour / Shramik Registration Card',
+      'Aadhaar Card',
+      'Bank Account Passbook'
+    ],
+    requiredDocuments: [
+      'MCP Card',
+      'Labour / Shramik Registration Card',
+      'Aadhaar Card',
+      'Bank Account Passbook'
+    ],
+    portalUrl: 'https://health.mp.gov.in',
+    officialPortalUrl: 'https://health.mp.gov.in',
+    category: 'State Government',
+    state: 'Madhya Pradesh',
+    badgeColor: 'blue',
+    badgeText: '📍 Madhya Pradesh State Scheme'
+  },
+  {
+    id: 'cg-kaushalya-matritva',
+    title: 'KAUSHALYA MATRITVA YOJANA (CHHATTISGARH)',
+    shortName: 'Kaushalya Matritva',
+    description: 'Chhattisgarh Women & Child Development scheme supporting safe motherhood and girl child nutrition on the birth of a second girl child.',
+    objective: 'Provide one-time financial support for maternal recovery and infant care on the birth of a second girl child.',
+    eligibility: 'Eligible resident mothers in Chhattisgarh upon the birth of a second girl child (applied via local Anganwadi Centre).',
+    benefits: 'One-time financial assistance of ₹5,000.',
+    mainBenefit: '₹5,000 one-time cash assistance.',
+    cashAmountHighlight: '₹5,000 One-Time Grant',
+    cashAssistance: '₹5,000 One-Time Grant',
+    documentsNeeded: [
+      'MCP Card',
+      'Birth Certificate of Children',
+      'Aadhaar Card',
+      'Bank Account Passbook'
+    ],
+    requiredDocuments: [
+      'MCP Card',
+      'Birth Certificate of Children',
+      'Aadhaar Card',
+      'Bank Account Passbook'
+    ],
+    portalUrl: 'https://wcd.cg.gov.in',
+    officialPortalUrl: 'https://wcd.cg.gov.in',
+    category: 'State Government',
+    state: 'Chhattisgarh',
+    badgeColor: 'emerald',
+    badgeText: '📍 Chhattisgarh State Scheme'
+  },
+  {
+    id: 'assam-tea-garden-wage',
+    title: 'WAGE COMPENSATION SCHEME FOR PREGNANT WOMEN IN TEA GARDEN AREAS (ASSAM)',
+    shortName: 'Assam Tea Garden Maternity Aid',
+    description: 'NHM Assam maternity wage-compensation program for pregnant women in tea garden areas to support proper rest and nutrition during pregnancy.',
+    objective: 'Reduce maternal and infant mortality in Assam tea garden communities through phased financial support.',
+    eligibility: 'Pregnant women residing in designated tea garden areas of Assam registered via ASHA/ANM workers.',
+    benefits: 'Financial assistance up to ₹15,000 disbursed in instalments across pregnancy and postnatal milestones.',
+    mainBenefit: 'Up to ₹15,000 wage-compensation cash support.',
+    cashAmountHighlight: 'Up to ₹15,000 Cash DBT',
+    cashAssistance: 'Up to ₹15,000 Cash DBT',
+    documentsNeeded: [
+      'MCP Card',
+      'Aadhaar Card',
+      'Bank Account Passbook',
+      'Tea Garden Residency Verification'
+    ],
+    requiredDocuments: [
+      'MCP Card',
+      'Aadhaar Card',
+      'Bank Account Passbook',
+      'Tea Garden Residency Verification'
+    ],
+    portalUrl: 'https://nhm.assam.gov.in',
+    officialPortalUrl: 'https://nhm.assam.gov.in',
+    category: 'State Government',
+    state: 'Assam',
+    badgeColor: 'indigo',
+    badgeText: '📍 Assam State Scheme'
+  },
+  {
+    id: 'haryana-matritva-sahayata',
+    title: 'MUKHYAMANTRI MATRITVA SAHAYATA YOJANA (HARYANA)',
+    shortName: 'Haryana Matritva Sahayata',
+    description: 'Haryana maternity benefit scheme processed via the Antyodaya-SARAL portal to supplement central PMMVY support.',
+    objective: 'Support maternal nutrition and wage-loss compensation for eligible mothers in Haryana.',
+    eligibility: 'Eligible resident mothers in Haryana meeting state income and family criteria.',
+    benefits: 'One-time financial assistance of ₹5,000 transferred directly to bank account.',
+    mainBenefit: '₹5,000 direct benefit transfer.',
+    cashAmountHighlight: '₹5,000 Cash DBT',
+    cashAssistance: '₹5,000 Cash DBT',
+    documentsNeeded: [
+      'MCP Card',
+      'Parivar Pehchan Patra (PPP) / ID',
+      'Aadhaar Card',
+      'Bank Account Passbook'
+    ],
+    requiredDocuments: [
+      'MCP Card',
+      'Parivar Pehchan Patra (PPP) / ID',
+      'Aadhaar Card',
+      'Bank Account Passbook'
+    ],
+    portalUrl: 'https://saralharyana.gov.in',
+    officialPortalUrl: 'https://saralharyana.gov.in',
+    category: 'State Government',
+    state: 'Haryana',
+    badgeColor: 'blue',
+    badgeText: '📍 Haryana State Scheme'
   }
 ];
 

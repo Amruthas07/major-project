@@ -865,7 +865,7 @@ export const DailyMealList: React.FC<DailyMealListProps> = ({
               </span>
             </div>
             <p className="text-[11px] text-[#523D35]">
-              Personalized {userProfile.state || globalLocation?.state || 'Karnataka'} clinical recommendations • Capture meals in Food Scanner for instant automatic routing
+              Personalized {userProfile.state || globalLocation?.state || 'regional'} clinical recommendations • Capture meals in Food Scanner for instant automatic routing
             </p>
           </div>
         </div>

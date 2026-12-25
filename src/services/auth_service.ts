@@ -738,7 +738,7 @@ class AuthService {
 
     if (!isExisting) {
       // Create initial profile in Firestore preserving any form dates/preferences provided (never assume a default week)
-      const selectedState = options?.state || 'Karnataka';
+      const selectedState = options?.state || '';
       const selectedDiet = options?.dietPreference
         ? (options.dietPreference.toLowerCase().includes('non') ? 'Non-Vegetarian' : 'Vegetarian')
         : 'Vegetarian';
@@ -829,7 +829,7 @@ class AuthService {
       // Existing user: Strictly preserve all existing Firestore data without overwriting
       const d = snap.data();
       const existingName = d?.name || displayName;
-      const existingState = d?.state || 'Karnataka';
+      const existingState = d?.state || '';
       const existingDiet = d?.dietPreference || 'Vegetarian';
 
       const prof: UserProfile = {

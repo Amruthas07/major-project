@@ -2,18 +2,61 @@ import type { KaggleFoodItem, IndianRegion } from '../types/index.ts';
 import { RAW_KAGGLE_FOOD_DATASET } from '../data/kaggle_food_database.ts';
 import { PROJECT_FOOD_DATASET } from '../data/project_food_dataset.ts';
 import type { ProjectFoodDatasetItem } from '../data/project_food_dataset.ts';
-import { getVerifiedDishPhoto } from '../data/food_image_registry.ts';
 import { regionalFoodDatabase } from '../data/foodDatabase.ts';
 import { REGIONAL_UPLOADED_FOOD_MAP } from '../data/regional_uploaded_images_map.ts';
+import { getVerifiedPhotoByFoodId } from '../data/verified_food_photos_by_id.ts';
 
-const GENERIC_STOCK_PLACEHOLDERS = new Set([
-  'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?w=600&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=600&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1626777552726-4a6b54c97e46?w=600&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1546833999-b9f581a1996d?w=600&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1536591375315-1988d696041a?w=600&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1547592166-23ac45744acd?w=600&auto=format&fit=crop&q=80',
-  'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=600&auto=format&fit=crop&q=80'
+// State-specific native names for canonical regionalFoodDatabase records
+// so non-Karnataka dishes never display Kannada names.
+const REGIONAL_DB_LOCAL_NAMES: Record<string, string> = {
+  'kerala_01': 'കേരള മീൻ കറി',
+  'kerala_02': 'അവിയലും ചുവന്ന അരി ചോറും',
+  'tamilnadu_01': 'காஞ்சிபுரம் இட்லி மற்றும் முருங்கைக்காய் சாம்பார்',
+  'tamilnadu_02': 'செட்டிநாடு மிளகு கோழி',
+  'andhra_01': 'గోంగూర పప్పు మరియు అన్నం',
+  'andhra_02': 'ఆంధ్ర రొయ్యల ఇగురు',
+  'telangana_01': 'జొన్న రొట్టె మరియు పాలకూర పప్పు',
+  'telangana_02': 'తెలంగాణ మటన్ కూర',
+  'puducherry_01': 'கிரியோல் காய்கறி ராகௌட்',
+  'puducherry_02': 'புதுச்சேரி தேங்காய் மீன்'
+};
+
+// Clean regionalName overrides for PROJECT_FOOD_DATASET items whose state is not Karnataka
+const PROJECT_LOCAL_NAME_OVERRIDES: Record<string, string> = {
+  'southindia-kala-chana-sundal-black-chickpea-salad': 'கொண்டைக்கடலை சுண்டல்',
+  'andhrapradesh-pesarattu-whole-moong-sprouted-crepe': 'పెసరట్టు',
+  'andhrapradesh-vankaya-pachadi-roasted-brinjal-chutney': 'వంకాయ పచ్చడి',
+  'maharashtra-kanda-batata-poha-flattened-rice-with-peas-peanuts': 'कांदा पोहा',
+  'punjab-kadai-paneer-mild-capsicum-paneer': 'ਕੜਾਹੀ ਪਨੀਰ',
+  'northindia-traditional-yellow-daal-tadka': 'दाल तड़का',
+  'punjab-sarson-ka-saag-mustard-spinach-greens': 'ਸਰ੍ਹੋਂ ਦਾ ਸਾਗ',
+  'punjab-gajar-ka-halwa-carrot-milk-pudding': 'ਗਾਜਰ ਦਾ ਹਲਵਾ',
+  'centralindia-soya-chunk-pulao-high-protein': 'सोया चंक पुलाव',
+  'northindia-spiced-vegetable-tikkis': 'वेज टिक्की',
+  'panindia-whole-wheat-toasted-vegetable-sandwich': 'टोस्टेड सैंडविच',
+  'national-fresh-maternal-sliced-fruit-platter': 'ताजे कटे फल',
+  'continental-fresh-avocado-guacamole-spread': 'एवोकैडो गुआकामोल',
+  'national-mango-chia-seed-pudding': 'मैंगो चिया पुडिंग',
+  'national-mango-banana-chia-smoothie-bowl': 'मैंगो बनाना चिया बाउल',
+  'national-roasted-makhana-fox-nuts-in-cow-ghee-rock-salt': 'मखाना',
+  'national-sprouted-moong-pomegranate-chaat': 'अंकुरित मूंग अनार चाट',
+  'national-dry-fruit-laddu-with-dates-almonds-walnuts': 'खजूर ड्राई फ्रूट लड्डू',
+  'national-haldi-kesar-doodh-golden-saffron-turmeric-milk': 'हल्दी केसर दूध',
+  'national-tender-coconut-water-with-malai': 'नारियल पानी',
+  'national-amla-murabba-fresh-indian-gooseberry': 'आंवला मुरब्बा',
+  'national-roasted-pumpkin-sunflower-seeds-mix': 'भुने कद्दू व सूरजमुखी बीज',
+  'national-ajwain-jeera-water-warm-carom-cumin-broth': 'अजवाइन जीरा पानी',
+  'national-soaked-munakka-black-raisins-in-water': 'भीगी मुनक्का',
+  'national-gond-katira-kheer-with-cardamom': 'गोंद कतीरा खीर'
+};
+
+// Pan-India / continental items mis-tagged with a single state in source data
+const NATIONAL_STATE_OVERRIDE_IDS = new Set([
+  'panindia-whole-wheat-toasted-vegetable-sandwich',
+  'national-fresh-maternal-sliced-fruit-platter',
+  'continental-fresh-avocado-guacamole-spread',
+  'national-mango-chia-seed-pudding',
+  'national-mango-banana-chia-smoothie-bowl'
 ]);
 
 /**
@@ -60,30 +103,25 @@ class KaggleFoodDataPipeline {
     const rawData = [...RAW_KAGGLE_FOOD_DATASET];
     this.stats.totalRawItems = rawData.length;
 
-    // Phase 1: Ingest Project Food Dataset (Primary Images & Authenticity)
     const seenIds = new Set<string>();
     const cleaned: KaggleFoodItem[] = [];
 
-    // Helper map from aliases/slugs to project food dataset items
-    const projectItemMap = new Map<string, ProjectFoodDatasetItem>();
-    for (const p of PROJECT_FOOD_DATASET) {
-      projectItemMap.set(p.foodId, p);
-      projectItemMap.set(p.slug, p);
-      p.aliases.forEach(a => projectItemMap.set(a.toLowerCase().trim(), p));
-    }
-
-    // 1. First add all 27 Project Food Dataset items as canonical verified entries
+    // 1. Add all 30 Project Food Dataset items linked strictly by foodId
     for (const p of PROJECT_FOOD_DATASET) {
       seenIds.add(p.foodId);
+      const verifiedPhoto = getVerifiedPhotoByFoodId(p.foodId);
+      const effectiveState = NATIONAL_STATE_OVERRIDE_IDS.has(p.foodId) ? 'National' : p.state;
+      const effectiveRegion: IndianRegion = effectiveState === 'National' ? 'National' : p.region;
+      const effectiveRegionalName = PROJECT_LOCAL_NAME_OVERRIDES[p.foodId] || p.regionalName;
       cleaned.push({
         id: p.foodId,
         name: p.foodName,
-        regionalName: p.regionalName,
+        regionalName: effectiveRegionalName,
         category: p.category,
-        cuisine: p.cuisine,
+        cuisine: effectiveState === 'National' ? 'Pan-Indian' : p.cuisine,
         country: 'India',
-        state: p.state,
-        region: p.region,
+        state: effectiveState,
+        region: effectiveRegion,
         ingredients: p.recipe.ingredients.map(ing => this.sanitizeString(ing)),
         calories: p.calories,
         protein: p.protein,
@@ -104,13 +142,13 @@ class KaggleFoodDataPipeline {
         maternalBenefits: p.maternalBenefits,
         maternalTip: p.maternalTip,
         dataSource: 'ICMR-NIN IFCT Standardized (PregNutri AI Project Dataset)',
-        image: p.imageUrl,
-        imageUrl: p.imageUrl,
-        imageSource: 'Project Food Dataset',
-        imageSourceType: 'project-dataset',
-        imageSourceName: p.imageSourceName,
-        imageAttribution: p.imageAttribution,
-        imageLicense: 'Project Dataset',
+        image: verifiedPhoto?.imagePath || '',
+        imageUrl: verifiedPhoto?.imagePath || '',
+        imageSource: verifiedPhoto?.sourceName || 'Image unavailable',
+        imageSourceType: verifiedPhoto ? verifiedPhoto.sourceType : 'unavailable',
+        imageSourceName: verifiedPhoto?.sourceName || 'No verified photo',
+        imageAttribution: verifiedPhoto?.author,
+        imageLicense: verifiedPhoto?.license,
         recipe: {
           ingredients: p.recipe.ingredients,
           instructions: p.recipe.instructions,
@@ -122,7 +160,7 @@ class KaggleFoodDataPipeline {
       });
     }
 
-    // 1b. Ingest verified regional database items (e.g., Puducherry, Telangana, Karnataka, etc.)
+    // 1b. Ingest verified regional database items (strict ID photo lookup & state-appropriate native name)
     for (const regItem of regionalFoodDatabase) {
       if (!regItem.id || seenIds.has(regItem.id)) continue;
       seenIds.add(regItem.id);
@@ -133,10 +171,14 @@ class KaggleFoodDataPipeline {
         missingFields.push(field);
         return 0;
       };
+      const verifiedPhoto = getVerifiedPhotoByFoodId(regItem.id);
+      const localName =
+        REGIONAL_DB_LOCAL_NAMES[regItem.id] ||
+        (regItem.state === 'Karnataka' ? regItem.name.kn : '');
       cleaned.push({
         id: regItem.id,
         name: regItem.name.en,
-        regionalName: regItem.name.kn || regItem.name.hi || '',
+        regionalName: localName,
         category: 'Traditional Dishes',
         cuisine: regItem.state,
         country: 'India',
@@ -164,13 +206,13 @@ class KaggleFoodDataPipeline {
         dataSource: 'INDB / ICMR-NIN IFCT 2017 (Regional Dataset)',
         datasetLicense: 'CC BY 4.0 / Public Scientific Reference',
         missingNutrientFields: missingFields,
-        image: regItem.imageUrl,
-        imageUrl: regItem.imageUrl,
-        imageSource: 'Verified Regional Culinary Dataset',
-        imageSourceType: 'verified-photography',
-        imageSourceName: 'PregNutri AI Regional Food Database',
-        imageAttribution: 'PregNutri AI Regional Culinary Photography',
-        imageLicense: 'Project Dataset',
+        image: verifiedPhoto?.imagePath || '',
+        imageUrl: verifiedPhoto?.imagePath || '',
+        imageSource: verifiedPhoto?.sourceName || 'Image unavailable',
+        imageSourceType: verifiedPhoto ? verifiedPhoto.sourceType : 'unavailable',
+        imageSourceName: verifiedPhoto?.sourceName || 'No verified photo',
+        imageAttribution: verifiedPhoto?.author,
+        imageLicense: verifiedPhoto?.license,
         recipe: {
           ingredients: [regItem.name.en, 'Tempering spices', 'Himalayan pink salt'],
           instructions: [regItem.recipe.en],
@@ -182,10 +224,11 @@ class KaggleFoodDataPipeline {
       });
     }
 
-    // 1c. Ingest verified Puducherry items from uploaded regional image map
-    for (const [key, cropItem] of Object.entries(REGIONAL_UPLOADED_FOOD_MAP)) {
+    // 1c. Ingest Puducherry items (only attach photo if verified local file exists by ID)
+    for (const [, cropItem] of Object.entries(REGIONAL_UPLOADED_FOOD_MAP)) {
       if (cropItem.state === 'Puducherry' && !seenIds.has(cropItem.dishId)) {
         seenIds.add(cropItem.dishId);
+        const verifiedPhoto = getVerifiedPhotoByFoodId(cropItem.dishId);
         cleaned.push({
           id: cropItem.dishId,
           name: cropItem.exactDishName,
@@ -217,13 +260,13 @@ class KaggleFoodDataPipeline {
           dataSource: 'INDB / ICMR-NIN IFCT 2017 (Nutrient lab data pending)',
           datasetLicense: 'CC BY 4.0 / Public Scientific Reference',
           missingNutrientFields: ['calories', 'protein', 'carbohydrates', 'fat', 'fiber', 'iron', 'calcium', 'folate'],
-          image: cropItem.primaryUrl,
-          imageUrl: cropItem.primaryUrl,
-          imageSource: cropItem.imageSource,
-          imageSourceType: 'verified-photography',
-          imageSourceName: cropItem.imageSourceName,
-          imageAttribution: cropItem.imageAttribution,
-          imageLicense: cropItem.imageLicense,
+          image: verifiedPhoto?.imagePath || '',
+          imageUrl: verifiedPhoto?.imagePath || '',
+          imageSource: verifiedPhoto?.sourceName || 'Image unavailable',
+          imageSourceType: verifiedPhoto ? verifiedPhoto.sourceType : 'unavailable',
+          imageSourceName: verifiedPhoto?.sourceName || 'No verified photo',
+          imageAttribution: verifiedPhoto?.author,
+          imageLicense: verifiedPhoto?.license,
           recipe: {
             ingredients: [cropItem.exactDishName, 'Fresh ingredients', 'Traditional herbs'],
             instructions: [cropItem.dishDescription || 'Gently steam or simmer with mild coastal herbs and served warm.'],
@@ -236,28 +279,17 @@ class KaggleFoodDataPipeline {
       }
     }
 
-    // 2. Ingest raw items, updating images if matching project dataset
+    // 2. Ingest raw items — strict food.id-only photo resolution (zero substring/cross-state/generic fallbacks)
     for (const item of rawData) {
       if (!item.id || seenIds.has(item.id)) continue;
       seenIds.add(item.id);
 
-      // Check if this item corresponds to any project dataset item
-      const itemLowerName = item.name.toLowerCase().trim();
-      let matchedProjectItem: ProjectFoodDatasetItem | undefined = projectItemMap.get(item.id);
-      if (!matchedProjectItem) {
-        matchedProjectItem = PROJECT_FOOD_DATASET.find(p => {
-          // Strict diet check: never match non-veg project item to veg raw item or vice versa
-          if (p.isVegetarian !== item.isVegetarian) return false;
-          const cleanName = itemLowerName.replace(/[\(\),-]/g, ' ');
-          return p.aliases.some(alias => cleanName.includes(alias) || alias.includes(cleanName));
-        });
-      }
+      const verifiedPhoto = getVerifiedPhotoByFoodId(item.id);
 
-      // Phase 2: Unit Normalization & Boundary Clamping
       const normalizedItem: KaggleFoodItem = {
         ...item,
         name: this.sanitizeString(item.name),
-        regionalName: item.regionalName ? this.sanitizeString(item.regionalName) : '',
+        regionalName: PROJECT_LOCAL_NAME_OVERRIDES[item.id] || (item.regionalName ? this.sanitizeString(item.regionalName) : ''),
         calories: Math.max(0, Math.round(item.calories || 0)),
         protein: Math.max(0, Number((item.protein || 0).toFixed(1))),
         carbohydrates: Math.max(0, Number((item.carbohydrates || 0).toFixed(1))),
@@ -273,58 +305,13 @@ class KaggleFoodDataPipeline {
         isVegetarian: item.isVegetarian !== false,
         dietType: item.isVegetarian !== false ? 'vegetarian' : 'non-vegetarian',
         dataSource: item.dataSource || 'Kaggle Indian Food & ICMR-NIN IFCT',
-        image: (() => {
-          if (matchedProjectItem) return matchedProjectItem.imageUrl;
-          const verified = getVerifiedDishPhoto(item.name, item.isVegetarian);
-          if (verified?.primaryUrl) return verified.primaryUrl;
-          if (item.image && !GENERIC_STOCK_PLACEHOLDERS.has(item.image) && (item.image.startsWith('/food-dataset/') || item.image.includes('wikimedia') || item.imageSourceType === 'ai-generated')) {
-            return item.image;
-          }
-          return '';
-        })(),
-        imageUrl: (() => {
-          if (matchedProjectItem) return matchedProjectItem.imageUrl;
-          const verified = getVerifiedDishPhoto(item.name, item.isVegetarian);
-          if (verified?.primaryUrl) return verified.primaryUrl;
-          if (item.image && !GENERIC_STOCK_PLACEHOLDERS.has(item.image) && (item.image.startsWith('/food-dataset/') || item.image.includes('wikimedia') || item.imageSourceType === 'ai-generated')) {
-            return item.image;
-          }
-          return '';
-        })(),
-        imageSource: (() => {
-          if (matchedProjectItem) return 'Project Food Dataset';
-          const verified = getVerifiedDishPhoto(item.name, item.isVegetarian);
-          if (verified) return verified.imageSource;
-          if (item.image && !GENERIC_STOCK_PLACEHOLDERS.has(item.image)) return item.imageSource || 'Verified Food Photography';
-          return 'Image unavailable';
-        })(),
-        imageSourceType: (() => {
-          if (matchedProjectItem) return 'project-dataset';
-          const verified = getVerifiedDishPhoto(item.name, item.isVegetarian);
-          if (verified) return verified.imageSourceType || 'verified-photography';
-          if (item.image && !GENERIC_STOCK_PLACEHOLDERS.has(item.image)) return (item.imageSourceType as any) || 'verified-photography';
-          return 'unavailable';
-        })(),
-        imageSourceName: (() => {
-          if (matchedProjectItem) return matchedProjectItem.imageSourceName;
-          const verified = getVerifiedDishPhoto(item.name, item.isVegetarian);
-          if (verified) return verified.imageSourceName || 'Verified Food Photography';
-          if (item.image && !GENERIC_STOCK_PLACEHOLDERS.has(item.image)) return item.imageSourceName || 'Authentic Culinary Photography';
-          return 'Clean Nutrition Placeholder';
-        })(),
-        imageAttribution: (() => {
-          if (matchedProjectItem) return matchedProjectItem.imageAttribution;
-          const verified = getVerifiedDishPhoto(item.name, item.isVegetarian);
-          if (verified) return verified.imageAttribution || verified.archiveUrl;
-          if (item.image && !GENERIC_STOCK_PLACEHOLDERS.has(item.image)) return item.imageAttribution;
-          return undefined;
-        })(),
-        imageLicense: (() => {
-          if (matchedProjectItem) return 'Project Dataset';
-          const verified = getVerifiedDishPhoto(item.name, item.isVegetarian);
-          if (verified) return verified.imageLicense;
-          return undefined;
-        })()
+        image: verifiedPhoto?.imagePath || '',
+        imageUrl: verifiedPhoto?.imagePath || '',
+        imageSource: verifiedPhoto?.sourceName || 'Image unavailable',
+        imageSourceType: verifiedPhoto ? verifiedPhoto.sourceType : 'unavailable',
+        imageSourceName: verifiedPhoto?.sourceName || 'No verified photo',
+        imageAttribution: verifiedPhoto?.author,
+        imageLicense: verifiedPhoto?.license
       };
 
       cleaned.push(normalizedItem);
